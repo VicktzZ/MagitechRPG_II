@@ -3,6 +3,7 @@
  * Decisões do dono (30/11/2026): só o mestre renova o estoque; limites de inventário só no Roguelite (2 armas e 1 armadura).
  */
 
+import { getWeaponDamageBonus } from './roguelite/damageBonus'
 import { spellCastDifficulty } from './spellDifficulty'
 
 export type ShopKind = 'weapon' | 'armor' | 'item' | 'spell' | 'skill' | 'upgrade' | 'other'
@@ -182,6 +183,31 @@ export function parseStockEdit(body: unknown): StockEdit | null {
     return { itemId, price }
 }
 
+export const MIN_PRICE_MULTIPLIER = 0.1
+export const MAX_PRICE_MULTIPLIER = 100
+
+/** O novo multiplicador pedido para o estoque que já está na loja; `null` se o pedido não é esse ou está fora da faixa */
+export function parseReprice(body: unknown): number | null {
+    const value = (body && typeof body === 'object' ? (body as Record<string, unknown>)['priceMultiplier'] : null)
+    return typeof value === 'number' && value >= MIN_PRICE_MULTIPLIER && value <= MAX_PRICE_MULTIPLIER ? value : null
+}
+
+/**
+ * O estoque com outro multiplicador, sem gerar itens novos. A conta parte do preço sem multiplicador (`basePrice`, guardado na
+ * primeira troca), então trocar várias vezes não acumula arredondamento e voltar ao valor de antes devolve o preço de antes.
+ * Preço mudado à mão pelo mestre vale como está e passa a ser a base da próxima troca
+ */
+export function repriceStock<T extends { price: number; basePrice?: number }>(
+    items: readonly T[],
+    from: number,
+    to: number
+): Array<T & { basePrice: number }> {
+    return items.map(item => {
+        const basePrice = item.basePrice ?? item.price / (from > 0 ? from : 1)
+        return { ...item, basePrice, price: Math.min(MAX_SHOP_PRICE, Math.round(basePrice * to)) }
+    })
+}
+
 /** O estoque depois da mexida; `null` se o item não está mais lá */
 export function applyStockEdit<T extends { id: string; price: number }>(
     items: readonly T[],
@@ -189,7 +215,13 @@ export function applyStockEdit<T extends { id: string; price: number }>(
 ): T[] | null {
     if (!items.some(item => item.id === edit.itemId)) return null
     if ('remove' in edit) return items.filter(item => item.id !== edit.itemId)
-    return items.map(item => (item.id === edit.itemId ? { ...item, price: edit.price } : item))
+    return items.map(item => {
+        if (item.id !== edit.itemId) return item
+        // O preço escrito à mão é o novo ponto de partida do multiplicador (o Firestore não aceita `undefined`: a chave sai)
+        const next: T & { basePrice?: number } = { ...item, price: edit.price }
+        delete next.basePrice
+        return next
+    })
 }
 
 export type ShopSort = 'default' | 'cheapest' | 'expensive' | 'name'
@@ -263,6 +295,31 @@ function spellDifficulties(level: unknown): string {
         .join('/')
 }
 
+/**
+ * Quanto a arma ou a armadura ganhou por sair naquela raridade. Conta o que está **mesmo** no item: o sorteio da loja guarda o
+ * valor de antes (`originalValue`) quando soma o bônus; item que já é daquela raridade no catálogo não recebe nada. Na armadura
+ * vale o AP que a compra entrega (`ap`, ou `value`). Comum e outros tipos de item não têm essa linha
+ */
+export function rarityBonusText(perkType: string, data: Record<string, any> | null | undefined): string {
+    const kind = shopKind(perkType)
+    if (kind !== 'weapon' && kind !== 'armor') return ''
+    const rarity = String(data?.['rogueliteRarity'] || data?.['rarity'] || 'Comum')
+    if (rarity === 'Comum') return ''
+
+    if (kind === 'weapon') {
+        const effect = data?.['effect']
+        const bonus = effect?.originalValue ? getWeaponDamageBonus(rarity) : 0
+        if (bonus <= 0) return 'Nenhum somado'
+        return [`+${bonus} no dano`, effect?.originalCritValue ? `+${bonus * 2} no crítico` : '']
+            .filter(Boolean)
+            .join(' · ')
+    }
+
+    const original = data?.['originalValue']
+    const gained = typeof original === 'number' ? Number(data?.['ap'] ?? data?.['value'] ?? 0) - original : 0
+    return gained > 0 ? `+${gained} de AP` : 'Nenhum somado'
+}
+
 /** Tudo que decide a compra, para ficar à vista no cartão: teste, dano, defesa, custo e peso, conforme o tipo. Campo vazio some */
 export function shopHighlights(
     perkType: string,
@@ -274,6 +331,7 @@ export function shopHighlights(
             ['Teste de acerto', joined(data?.['hit']?.toUpperCase?.(), data?.['bonus'])],
             ['Dano', joined(data?.['effect']?.value, data?.['effect']?.effectType)],
             ['Crítico', criticalText(data?.['effect'])],
+            ['Bônus da raridade', rarityBonusText(perkType, data)],
             ['Alcance', data?.['range']],
             ['Categoria', data?.['categ']],
             ['Munição', data?.['ammo']],
@@ -281,6 +339,7 @@ export function shopHighlights(
         ],
         armor: () => [
             ['AP', data?.['ap'] ?? data?.['value']],
+            ['Bônus da raridade', rarityBonusText(perkType, data)],
             ['Categoria', data?.['categ']],
             ['Deslocamento', data?.['displacementPenalty'] ? `−${data['displacementPenalty']} m` : ''],
             ['Peso', weightText(data?.['weight'], weightUnit)]

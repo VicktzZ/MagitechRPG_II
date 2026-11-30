@@ -8,7 +8,7 @@ import { selectRandomItems, generateRandomSeed } from '@utils/roguelite'
 import { handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
 import { badRequest, notFound } from '@utils/api/errors'
 import { adminUpdateDocInTransaction } from '@utils/firestore/adminDocs'
-import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion, proportionShortages } from '@utils/shop'
+import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion, proportionShortages, parseReprice, repriceStock } from '@utils/shop'
 
 /** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }` muda o preço, `{ itemId, remove: true }` tira o item */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -16,7 +16,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const { id } = await params
         const user = await requireUser()
         const { campaign } = await requireCampaignGM(id, user)
-        const edit = parseStockEdit(await readJsonBody(request))
+        const body = await readJsonBody(request)
+
+        // `{ priceMultiplier }`: refaz o preço de todo o estoque que já está na loja
+        const multiplier = parseReprice(body)
+        if (multiplier !== null) {
+            const repriced = await adminUpdateDocInTransaction<any[], Campaign>('campaigns', campaign.id, data => {
+                if (!data?.shop?.isOpen) throw badRequest('A loja está fechada')
+                const next = repriceStock<any>(data.shop.items ?? [], data.shop.priceMultiplier || 1, multiplier)
+                return { fields: { 'shop.items': next, 'shop.priceMultiplier': multiplier }, result: next }
+            })
+            return NextResponse.json({ success: true, items: repriced })
+        }
+
+        const edit = parseStockEdit(body)
         if (!edit) throw badRequest('Alteração inválida: informe o item e um preço inteiro, ou peça para removê-lo')
 
         const items = await adminUpdateDocInTransaction<any[], Campaign>('campaigns', campaign.id, data => {
@@ -382,7 +395,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                         const label = configuredTypes.find(type => toCanonicalPerkType(type) === each.type) ?? each.type
                         return `${label} ${each.got} de ${each.wanted}`
                     })
-                    warning = `A loja ficou com menos itens: com esses filtros o catálogo não tem o bastante (${parts.join(', ')}).`
+                    warning = `A loja ficou com menos itens: com esses filtros o catálogo não tem o bastante (${parts.join(
+                        ', '
+                    )}).`
                 }
             } else {
                 perks = selectRandomItems(filteredPerks, total, seed)

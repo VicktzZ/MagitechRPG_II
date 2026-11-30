@@ -180,7 +180,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                             min={1}
                             max={99}
                             step={1}
-                            marks={[ 1, 25, 50, 75, 99 ].map(value => ({ value, label: String(value) }))}
+                            marks={[1, 25, 50, 75, 99].map(value => ({ value, label: String(value) }))}
                             valueLabelDisplay="auto"
                             sx={{ color: 'primary.main' }}
                         />
@@ -403,6 +403,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                             currencySymbol={existingShop?.currency === 'YEN' ? 'mil ¥' : '¢'}
                             onRegenerate={async () => await generateStock(true)}
                             regenerating={isGenerating}
+                            priceMultiplier={existingShop?.priceMultiplier ?? 1}
                         />
                     )}
                 </Box>

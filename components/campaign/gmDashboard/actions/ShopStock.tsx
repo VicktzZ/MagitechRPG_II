@@ -4,7 +4,14 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Box, Button, IconButton, TextField, Typography } from '@mui/material'
 import { errorMessage } from '@utils/errors'
-import { SHOP_KIND_LABEL, shopKind, type StockEdit } from '@utils/shop'
+import {
+    MAX_PRICE_MULTIPLIER,
+    MIN_PRICE_MULTIPLIER,
+    parseReprice,
+    SHOP_KIND_LABEL,
+    shopKind,
+    type StockEdit
+} from '@utils/shop'
 import { useSnackbar } from 'notistack'
 import { useState, type ReactElement } from 'react'
 
@@ -84,6 +91,65 @@ export function StockControls({
     )
 }
 
+/** Muda o multiplicador de preço dos itens que já estão na loja, sem gerar outros */
+export function RepriceControl({ campaignId, current }: { campaignId: string; current: number }): ReactElement {
+    const { enqueueSnackbar } = useSnackbar()
+    const [draft, setDraft] = useState<string | null>(null)
+    const [saving, setSaving] = useState(false)
+    const value = draft ?? String(current)
+    const multiplier = parseReprice({ priceMultiplier: Number(value) })
+
+    const apply = async (): Promise<void> => {
+        if (multiplier === null || multiplier === current) return
+        setSaving(true)
+        try {
+            const response = await fetch(`/api/campaign/${campaignId}/shop/items`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ priceMultiplier: multiplier })
+            })
+            const result = await response.json().catch(() => ({}))
+            if (!response.ok) throw new Error(result.message || result.error || 'Erro ao mudar os preços')
+            setDraft(null)
+            enqueueSnackbar(`Preços refeitos com o multiplicador ${multiplier}x`, { variant: 'success' })
+        } catch (error) {
+            enqueueSnackbar(errorMessage(error, 'Erro ao mudar os preços'), { variant: 'error' })
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <TextField
+                size="small"
+                type="number"
+                label="Multiplicador de preço"
+                inputProps={{ min: MIN_PRICE_MULTIPLIER, max: MAX_PRICE_MULTIPLIER, step: 0.1 }}
+                value={value}
+                onChange={event => {
+                    setDraft(event.target.value)
+                }}
+                onKeyDown={event => {
+                    if (event.key === 'Enter') void apply()
+                }}
+                error={multiplier === null}
+                sx={{ width: 190 }}
+            />
+            <Button
+                size="small"
+                variant="outlined"
+                disabled={saving || multiplier === null || multiplier === current}
+                onClick={() => {
+                    void apply()
+                }}
+            >
+                {saving ? 'Aplicando...' : 'Aplicar aos itens'}
+            </Button>
+        </Box>
+    )
+}
+
 /** Troca o estoque inteiro; com itens na loja, pede um segundo clique */
 export function RegenerateStockButton({
     hasItems,
@@ -142,6 +208,8 @@ interface ShopStockProps {
     /** Gera um estoque novo com a configuração com que a loja foi aberta */
     onRegenerate: () => Promise<void>
     regenerating: boolean
+    /** O multiplicador com que os preços de agora foram feitos */
+    priceMultiplier: number
 }
 
 /** O mestre edita o estoque com a loja aberta: preço (na unidade do dinheiro da ficha), tirar item e gerar novos */
@@ -150,7 +218,8 @@ export default function ShopStock({
     items,
     currencySymbol,
     onRegenerate,
-    regenerating
+    regenerating,
+    priceMultiplier
 }: ShopStockProps): ReactElement {
     return (
         <Box
@@ -174,6 +243,8 @@ export default function ShopStock({
                     onRegenerate={onRegenerate}
                 />
             </Box>
+
+            {items.length > 0 && <RepriceControl campaignId={campaignId} current={priceMultiplier} />}
 
             {items.length === 0 && (
                 <Typography variant="body2" color="text.secondary">
