@@ -132,6 +132,8 @@ lote (senão alguém editou à mão), sobrescrever só os ids do lote e reler pa
   `signIn` do NextAuth grava `image: undefined` para esse usuário e o Firestore recusa, então o usuário de teste não pode
   ter `image` na hora do login.
 
+- **Rolagem privada do mestre** (interruptor "Rolar em privado" no chat, só para o mestre, lembrado no navegador por campanha; **entrou sem tela conferida: a primeira coisa a conferir se algo estranhar**): ligado, toda mensagem de **rolagem** que o navegador do mestre manda (tipos roll, dice, expertise e error: notação, Ctrl+K, dados e perícias de criatura, perícia rolada por jogador) sai com `isPrivate`; texto comum e log de combate continuam públicos. A decisão é um ponto só (`withRollPrivacy`, no `sendMessage` do `ChatProvider`). A mensagem privada mora em `campaigns/{id}/gmMessages` (nunca em `messages`), que **só o mestre lê** (`firestore.rules`; **publique a regra ANTES do código**); a rota recusa com 403 quem não é mestre e não manda a privada pelo Pusher. O chat do mestre junta as últimas 100 privadas (sem "carregar anteriores" para elas). **A iniciativa continua pública** (o servidor a escreve no log do combate). Excluir a campanha apaga a subcoleção.
+
 ## Campanha: layout da página
 
 - **Uma coluna só** (`CampaignComponent`): cabeçalho, avisos, ações do mestre, notas e o painel de quem está vendo.

@@ -6,10 +6,29 @@ import {
     latestMessageTimestamp,
     mergeChatMessages,
     oldestMessageId,
-    parseChatPageSize
+    parseChatPageSize,
+    withRollPrivacy
 } from '../chatMessages'
 
 const msg = (id: string, timestamp: string, extra: Record<string, unknown> = {}) => ({ id, timestamp, text: `texto ${id}`, ...extra })
+
+describe('withRollPrivacy', () => {
+    it('ligado: marca toda rolagem como privada', () => {
+        for (const type of [ 'roll', 'dice', 'expertise', 'error' ]) {
+            expect(withRollPrivacy({ type }, true)).toEqual({ type, isPrivate: true })
+        }
+    })
+
+    it('ligado: texto comum e log de combate continuam públicos', () => {
+        for (const type of [ 'text', 'combat_log', 'system', undefined ]) {
+            expect(withRollPrivacy({ type }, true)).toEqual({ type })
+        }
+    })
+
+    it('desligado: não marca nada', () => {
+        expect(withRollPrivacy({ type: 'roll' }, false)).toEqual({ type: 'roll' })
+    })
+})
 
 describe('compareChatMessages', () => {
     it('ordena pelo horário', () => {

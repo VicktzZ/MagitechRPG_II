@@ -162,6 +162,15 @@ describeEmulator('mensagens do chat (subcoleção)', () => {
         expect((await lib.listCampaignMessages(campaignId)).messages).toEqual([])
     })
 
+    it('rolagem privada fica fora do chat que os jogadores leem e é apagada junto', async () => {
+        await lib.appendCampaignMessage(campaignId, message(1, { isPrivate: true }))
+        const privates = db.collection('campaigns').doc(campaignId).collection('gmMessages')
+        expect((await lib.listCampaignMessages(campaignId)).messages).toEqual([])
+        expect((await privates.get()).size).toBe(1)
+        await lib.deleteCampaignMessages(campaignId)
+        expect((await privates.get()).size).toBe(0)
+    })
+
     describe('migração das mensagens antigas', () => {
         const legacy = (count: number) => Array.from({ length: count }, (_, i) => ({
             id: `old-${i}`, text: `antiga ${i}`, timestamp: new Date(Date.UTC(2025, 0, 1, 0, 0, i)).toISOString(), by: { id: 'ana', name: 'Ana', image: '' }, type: 'text'

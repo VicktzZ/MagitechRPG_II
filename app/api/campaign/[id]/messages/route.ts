@@ -26,7 +26,7 @@ export async function POST(
     try {
         const { id } = params;
         const user = await requireUser();
-        const { campaign } = await requireCampaignMember(id, user);
+        const { campaign, isGM } = await requireCampaignMember(id, user);
 
         const body: Message = await readJsonBody(req, { maxBytes: 64 * 1024 });
         assertMaxLength(body.text, TEXT_LIMITS.chatMessage, 'text');
@@ -48,6 +48,11 @@ export async function POST(
             return Response.json({ error: 'Campanha finalizada — o chat está bloqueado' }, { status: 403 });
         }
 
+        // Recusa em vez de gravar como pública: quem pediu segredo nunca pode vazar
+        if (dto.isPrivate && !isGM) {
+            return Response.json({ error: 'Apenas o mestre da campanha pode rolar em privado' }, { status: 403 });
+        }
+
         // O ID da mensagem é o ID do documento: um ID do cliente só vale se for um ID de documento
         // válido (UUIDs são); o horário é o do servidor, para a ordem do chat não depender dos relógios.
         // Só os campos de uma mensagem: o cliente também manda tempId/isPending, que não devem ser salvos.
@@ -57,17 +62,21 @@ export async function POST(
             type: dto.type,
             isHTML: dto.isHTML,
             by: dto.by,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            ...(dto.isPrivate ? { isPrivate: true } : {})
         }) };
 
         // Só cria um documento novo: não relê nem regrava a campanha, então não desfaz alterações simultâneas
         await appendCampaignMessage(campaign.id, messageWithId);
 
-        await triggerPusher(
-            `presence-${campaign.campaignCode}`,
-            PusherEvent.NEW_MESSAGE,
-            messageWithId
-        );
+        // O canal do Pusher é dos membros: rolagem privada não passa por ele
+        if (!messageWithId.isPrivate) {
+            await triggerPusher(
+                `presence-${campaign.campaignCode}`,
+                PusherEvent.NEW_MESSAGE,
+                messageWithId
+            );
+        }
 
         return Response.json(messageWithId, { status: 200 });
     } catch (error) {

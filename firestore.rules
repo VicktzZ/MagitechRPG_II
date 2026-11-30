@@ -80,6 +80,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Rolagens privadas do mestre (campaigns/{id}/gmMessages/{messageId}): ficam fora do chat, que todo logado lê. Só o mestre da
+    // campanha (e o administrador do site) lê, e só o servidor escreve (Admin SDK).
+    match /campaigns/{campaignId}/gmMessages/{messageId} {
+      allow read: if isAdmin() || isCampaignGM(campaignId);
+      allow write: if false;
+    }
+
     // O que só um jogador pode ver (campaigns/{id}/playerData/{userId}, o id do documento é o do usuário): hoje, de quem o jogador escondido está fora da vista (um recorte da matriz de
     // percepção, que é do mestre e mora em gmData). Lê o próprio usuário (o mestre e o administrador do site também), e só o servidor escreve (Admin SDK).
     match /campaigns/{campaignId}/playerData/{userId} {

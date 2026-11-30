@@ -15,7 +15,8 @@ import {
     MessageInput, 
     ChatWrapper, 
     ChatHeader, 
-    MessageList 
+    MessageList,
+    PrivateRollToggle
 } from './chatComponents';
 import { useUnreadMessages } from './chatComponents/useUnreadMessages';
 import { command } from './search/commands';
@@ -39,7 +40,9 @@ export default function SessionChat() {
         isChatOpen,
         setIsChatOpen,
         sendMessage: sendMsg,
-        handleSendMessage
+        handleSendMessage,
+        privateRolls,
+        setPrivateRolls
     } = useChatContext();
     const { messages, setMessages } = useChatMessages();
 
@@ -208,6 +211,8 @@ export default function SessionChat() {
                     />
 
                     <div ref={messagesEndRef} style={{ height: 0 }} />
+
+                    {isAdmin && <PrivateRollToggle checked={privateRolls} onChange={setPrivateRolls} />}
 
                     <MessageInput onSendMessage={handleSendMessage} />
 

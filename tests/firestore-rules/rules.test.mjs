@@ -327,6 +327,35 @@ describe('o que só um jogador vê (campaigns/{id}/playerData/{userId})', () => 
     });
 });
 
+describe('rolagens privadas do mestre (campaigns/{id}/gmMessages)', () => {
+    const path = 'campaigns/camp1/gmMessages/p1';
+
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async ctx => {
+            await setDoc(doc(ctx.firestore(), path), { id: 'p1', text: '1d20: [17] = 17', isPrivate: true, timestamp: '2026-01-01T10:00:00.000Z' });
+        });
+    });
+
+    it('o mestre da campanha e o administrador leem, inclusive a consulta do chat', async () => {
+        await assertSucceeds(getDoc(doc(bob(), path)));
+        await assertSucceeds(getDoc(doc(admin(), path)));
+        await assertSucceeds(getDocs(query(collection(bob(), 'campaigns/camp1/gmMessages'), orderBy('timestamp', 'desc'), limit(100))));
+    });
+
+    it('jogador e anônimo não leem nem por ID nem listando', async () => {
+        for (const user of [ alice(), anon() ]) {
+            await assertFails(getDoc(doc(user, path)));
+            await assertFails(getDocs(collection(user, 'campaigns/camp1/gmMessages')));
+        }
+    });
+
+    it('ninguém escreve pelo cliente, nem o mestre', async () => {
+        await assertFails(setDoc(doc(bob(), 'campaigns/camp1/gmMessages/novo'), { text: 'x' }));
+        await assertFails(updateDoc(doc(bob(), path), { text: 'x' }));
+        await assertFails(deleteDoc(doc(alice(), path)));
+    });
+});
+
 describe('notifications', () => {
     it('lê só as próprias', async () => {
         await assertSucceeds(getDocs(query(collection(alice(), 'notifications'), where('userId', '==', 'alice'), orderBy('timestamp', 'desc'))));

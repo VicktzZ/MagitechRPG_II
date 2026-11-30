@@ -13,6 +13,11 @@ export class Message {
     @IsBoolean()
     @IsOptional() 
         isHTML?: boolean;
+
+    /** Rolagem privada do mestre: gravada em campaigns/{id}/gmMessages, que os jogadores não leem */
+    @IsBoolean()
+    @IsOptional()
+        isPrivate?: boolean;
     
     @IsObject() by: {
         id: string;
