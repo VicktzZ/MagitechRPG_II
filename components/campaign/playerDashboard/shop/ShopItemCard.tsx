@@ -55,7 +55,14 @@ export function RarityMark({ rarity }: { rarity: string }): ReactElement {
     )
 }
 
-export function ShopStats({ item }: { item: ShopItemView }): ReactElement | null {
+export function ShopStats({
+    item,
+    quantityField
+}: {
+    item: ShopItemView
+    /** O campo do mestre, no lugar do número de "Quantidade" */
+    quantityField?: ReactNode
+}): ReactElement | null {
     const stats = shopHighlights(item.perkType, item.data)
     if (stats.length === 0) return null
 
@@ -67,7 +74,7 @@ export function ShopStats({ item }: { item: ShopItemView }): ReactElement | null
                         {stat.label}
                     </Typography>
                     <Typography component="dd" sx={{ m: 0, fontSize: 13, fontFamily: font.mono }}>
-                        {stat.value}
+                        {stat.label === 'Quantidade' && quantityField ? quantityField : stat.value}
                     </Typography>
                 </Box>
             ))}
@@ -89,6 +96,7 @@ interface ShopItemCardProps {
     load?: { text: string; over: boolean } | null
     /** O que só o mestre faz com o item (preço, tirar) */
     manage?: ReactNode
+    quantityField?: ReactNode
 }
 
 export default function ShopItemCard({
@@ -100,7 +108,8 @@ export default function ShopItemCard({
     onView,
     onBuy,
     load,
-    manage
+    manage,
+    quantityField
 }: ShopItemCardProps): ReactElement {
     const description = shopText(item.description)
     const blocked = restriction ?? (missing ? `Faltam ${missing}` : null)
@@ -149,7 +158,7 @@ export default function ShopItemCard({
                 </Typography>
             </Box>
 
-            <ShopStats item={item} />
+            <ShopStats item={item} quantityField={quantityField} />
 
             {load && (
                 <Typography sx={{ fontSize: 12, color: load.over ? 'warning.light' : 'text.secondary' }}>

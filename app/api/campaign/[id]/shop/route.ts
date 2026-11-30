@@ -42,6 +42,8 @@ interface ShopConfig {
     /** O item comprado sai do estoque (padrão) ou continua à venda para todos */
     depletes?: boolean
     typeWeights?: Record<string, number>
+    /** `typeWeights` são quantidades escolhidas à mão (a soma é o `itemCount`) */
+    manualCounts?: boolean
     /** Chance (0 a 100) de uma arma ou armadura vir com acessórios; 0 desliga */
     accessoryChance?: number
     /** Multiplica o preço dos acessórios */
@@ -99,6 +101,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             assertTypeWeights(config.typeWeights)
             if (config.depletes !== undefined && typeof config.depletes !== 'boolean')
                 throw badRequest('"depletes" inválido')
+            if (config.manualCounts !== undefined && typeof config.manualCounts !== 'boolean')
+                throw badRequest('"manualCounts" inválido')
             const { accessoryChance: chance, accessoryMultiplier: factor } = config
             if (chance !== undefined && (!Number.isInteger(chance) || chance < 0 || chance > 100))
                 throw badRequest('"accessoryChance" deve ser um inteiro entre 0 e 100')
@@ -122,6 +126,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                       visibleToPlayers: config.visibleToPlayers || [],
                       depletes: config.depletes !== false,
                       typeWeights: config.typeWeights || {},
+                      manualCounts: config.manualCounts === true,
                       accessoryChance: config.accessoryChance || 0,
                       accessoryMultiplier: config.accessoryMultiplier || 1,
                       lastUpdated: new Date().toISOString(),

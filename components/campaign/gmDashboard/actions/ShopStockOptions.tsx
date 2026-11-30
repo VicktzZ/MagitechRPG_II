@@ -1,7 +1,7 @@
 'use client'
 
-import { Box, FormControlLabel, Switch, TextField, Typography } from '@mui/material'
-import { allocateByWeight } from '@utils/shop'
+import { Box, FormControlLabel, Radio, RadioGroup, Switch, TextField, Typography } from '@mui/material'
+import { allocateByWeight, manualStock, MAX_SHOP_ITEMS } from '@utils/shop'
 import type { ReactElement } from 'react'
 import type { ShopConfig } from './types'
 
@@ -10,22 +10,61 @@ interface ShopStockOptionsProps {
     onChange: (change: Partial<ShopConfig>) => void
 }
 
-/** Como o estoque é montado e consumido: a proporção entre os tipos escolhidos (com 2 ou mais) e se o que é comprado esgota */
+/**
+ * Como o estoque é montado e consumido: quantos itens de cada tipo escolhido (por proporção, com 2 ou mais, ou à mão) e se o
+ * que é comprado esgota
+ */
 export default function ShopStockOptions({ config, onChange }: ShopStockOptionsProps): ReactElement {
     const weights = config.typeWeights ?? {}
+    const manual = Boolean(config.manualCounts) && config.types.length > 0
     const preview = allocateByWeight(config.itemCount, config.types, weights)
+    const { itemCount: total, typeWeights: counts } = manualStock(config.types, weights)
+    const invalidTotal = total < 1 || total > MAX_SHOP_ITEMS
+
+    // Ao trocar de modo a loja continua com a mesma divisão
+    const setManual = (next: boolean): void => {
+        if (next) onChange({ manualCounts: true, typeWeights: { ...weights, ...preview } })
+        else onChange({ manualCounts: false, itemCount: Math.min(MAX_SHOP_ITEMS, Math.max(1, total)) })
+    }
+
+    const shortageNote =
+        '0 deixa o tipo de fora. Se um tipo não tiver itens suficientes com os filtros escolhidos, a loja fica com menos itens.'
+    let help = 'Com um tipo só, todos os itens são dele.'
+    if (config.types.length === 0) help = 'Escolha os tipos de itens acima para dividir a loja entre eles.'
+    else if (manual)
+        help = `Total: ${total} ${total === 1 ? 'item' : 'itens'} (de 1 a ${MAX_SHOP_ITEMS}). ${shortageNote}`
+    else if (config.types.length > 1) help = `Em partes: 2 e 1 dão o dobro de itens ao primeiro. ${shortageNote}`
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {config.types.length > 1 && (
-                <Box>
-                    <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-                        Proporção entre os tipos
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        Em partes: 2 e 1 dão o dobro de itens ao primeiro. 0 deixa o tipo de fora. Se um tipo não tiver itens
-                        suficientes com os filtros escolhidos, a loja fica com menos itens.
-                    </Typography>
+            <Box>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                    Itens de cada tipo
+                </Typography>
+                <RadioGroup
+                    row
+                    aria-label="Como dividir os itens entre os tipos"
+                    value={manual ? 'manual' : 'proportion'}
+                    onChange={event => {
+                        setManual(event.target.value === 'manual')
+                    }}
+                >
+                    <FormControlLabel value="proportion" control={<Radio size="small" />} label="Por proporção" />
+                    <FormControlLabel
+                        value="manual"
+                        disabled={config.types.length === 0}
+                        control={<Radio size="small" />}
+                        label="Quantidade manual"
+                    />
+                </RadioGroup>
+                <Typography
+                    variant="body2"
+                    color={manual && invalidTotal ? 'error.light' : 'text.secondary'}
+                    sx={{ mb: 1 }}
+                >
+                    {help}
+                </Typography>
+                {(manual || config.types.length > 1) && (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
                         {config.types.map(type => (
                             <TextField
@@ -33,19 +72,26 @@ export default function ShopStockOptions({ config, onChange }: ShopStockOptionsP
                                 size="small"
                                 type="number"
                                 label={type}
-                                inputProps={{ min: 0, max: 100, 'aria-label': `Partes de ${type}` }}
-                                value={weights[type] ?? 1}
-                                onChange={event => {
-                                    const part = Math.min(100, Math.max(0, Math.floor(Number(event.target.value) || 0)))
-                                    onChange({ typeWeights: { ...weights, [type]: part } })
+                                inputProps={{
+                                    min: 0,
+                                    max: manual ? MAX_SHOP_ITEMS : 100,
+                                    'aria-label': manual ? `Quantidade de ${type}` : `Partes de ${type}`
                                 }}
-                                helperText={`${preview[type]} ${preview[type] === 1 ? 'item' : 'itens'}`}
+                                value={manual ? counts[type] : weights[type] ?? 1}
+                                onChange={event => {
+                                    const typed = Math.floor(Number(event.target.value) || 0)
+                                    const value = Math.min(manual ? MAX_SHOP_ITEMS : 100, Math.max(0, typed))
+                                    onChange({ typeWeights: { ...weights, [type]: value } })
+                                }}
+                                helperText={
+                                    manual ? undefined : `${preview[type]} ${preview[type] === 1 ? 'item' : 'itens'}`
+                                }
                                 sx={{ width: 130 }}
                             />
                         ))}
                     </Box>
-                </Box>
-            )}
+                )}
+            </Box>
 
             <Box>
                 <FormControlLabel

@@ -5,6 +5,7 @@ import type { Skill, Weapon, Armor, Item, Expertises } from '@models'
 import type { SpellDTO } from '@models/dtos/SpellDTO'
 import { charsheetEntity } from '@utils/firestoreEntities'
 import { armorBonusUpdate, withPaths } from '@utils/accessories'
+import { itemCargoWeight } from '@utils/cargo'
 import { applyPerkEffects } from './applyPerkEffects'
 
 type SkillType = Skill['type']
@@ -350,7 +351,7 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 // Outros itens adicionam peso ao cargo
                 updateData = { 
                     'inventory.items': [ ...currentItems, item ],
-                    'capacity.cargo': parseFloat((currentCargo + (item.weight || 0)).toFixed(1))
+                    'capacity.cargo': parseFloat((currentCargo + itemCargoWeight(item)).toFixed(1))
                 }
                 resultMessage = `Item "${item.name}" adicionado ao inventário!`
             }

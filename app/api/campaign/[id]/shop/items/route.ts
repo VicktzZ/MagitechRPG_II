@@ -9,9 +9,9 @@ import { handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMembe
 import { badRequest, notFound } from '@utils/api/errors'
 import { adminUpdateDocInTransaction } from '@utils/firestore/adminDocs'
 import { accessorize } from '@utils/accessories/shopStock'
-import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion, proportionShortages, parseReprice, repriceStock } from '@utils/shop'
+import { applyStockEdit, canSeeShop, hasStockQuantity, MAX_SHOP_QUANTITY, parseStockEdit, pickByProportion, proportionShortages, parseReprice, repriceStock } from '@utils/shop'
 
-/** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }` muda o preço, `{ itemId, remove: true }` tira o item */
+/** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }`, `{ itemId, quantity }` ou `{ itemId, remove: true }` */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
     try {
         const { id } = await params
@@ -31,12 +31,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         }
 
         const edit = parseStockEdit(body)
-        if (!edit) throw badRequest('Alteração inválida: informe o item e um preço inteiro, ou peça para removê-lo')
+        if (!edit)
+            throw badRequest(
+                `Alteração inválida: informe o item e um preço inteiro ou uma quantidade de 1 a ${MAX_SHOP_QUANTITY}, ou peça para removê-lo`
+            )
 
         const items = await adminUpdateDocInTransaction<any[], Campaign>('campaigns', campaign.id, data => {
             if (!data?.shop?.isOpen) throw badRequest('A loja está fechada')
             const next = applyStockEdit<any>(data.shop.items ?? [], edit)
             if (!next) throw notFound('Esse item não está mais na loja')
+            if ('quantity' in edit && !hasStockQuantity(next.find(item => item.id === edit.itemId)))
+                throw badRequest('Esse item não tem quantidade')
             return { fields: { 'shop.items': next }, result: next }
         })
 

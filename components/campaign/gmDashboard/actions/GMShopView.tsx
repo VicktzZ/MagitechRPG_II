@@ -2,11 +2,11 @@
 
 import { useCampaignContext } from '@contexts'
 import { Box, MenuItem, TextField, Typography } from '@mui/material'
-import { canSeeShop } from '@utils/shop'
+import { canSeeShop, hasStockQuantity } from '@utils/shop'
 import { useSnackbar } from 'notistack'
 import { useState, type ReactElement } from 'react'
 import ShopPanel, { type ShopBuyer } from '../../playerDashboard/shop/ShopPanel'
-import { RegenerateStockButton, RepriceControl, StockControls } from './ShopStock'
+import { RegenerateStockButton, RepriceControl, StockControls, StockQuantity } from './ShopStock'
 
 /**
  * A vitrine para o mestre: a mesma tela do jogador, com o que só ele pode. "Ver como" um jogador mostra o saldo, o que falta, os
@@ -87,6 +87,16 @@ export default function GMShopView({ open, onClose }: { open: boolean; onClose: 
                 </Box>
             }
             manageItem={item => <StockControls campaignId={campaign.id} item={item} currencySymbol={currencySymbol} />}
+            editQuantity={item =>
+                hasStockQuantity(item) ? (
+                    <StockQuantity
+                        campaignId={campaign.id}
+                        itemId={item.id}
+                        itemName={item.name}
+                        quantity={Number(item.data?.['quantity'])}
+                    />
+                ) : undefined
+            }
         />
     )
 }
