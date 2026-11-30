@@ -54,18 +54,18 @@ export const color = {
  * ponto, glifo ou filete, nunca como fundo cheio de cartão: o glifo identifica, a cor reforça.
  */
 export const element = {
-    'FOGO': '#e4572e',
-    'EXPLOSÃO': '#f28c28',
-    'LUZ': '#f3e3a0',
-    'TERRA': '#a98153',
-    'ÁGUA': '#3f8edb',
-    'AR': '#8fd0e8',
-    'ELETRICIDADE': '#8b7bff',
-    'TREVAS': '#9a6ad0',
-    'PSÍQUICO': '#e05fa8',
-    'SANGUE': '#c0353f',
-    'VÁCUO': '#7585a0',
-    'RADIAÇÃO': '#a7d129',
+    FOGO: '#e4572e',
+    EXPLOSÃO: '#f28c28',
+    LUZ: '#f3e3a0',
+    TERRA: '#a98153',
+    ÁGUA: '#3f8edb',
+    AR: '#8fd0e8',
+    ELETRICIDADE: '#8b7bff',
+    TREVAS: '#9a6ad0',
+    PSÍQUICO: '#e05fa8',
+    SANGUE: '#c0353f',
+    VÁCUO: '#7585a0',
+    RADIAÇÃO: '#a7d129',
     'NÃO-ELEMENTAL': '#c9c3b6'
 } as const
 
@@ -74,27 +74,28 @@ export const element = {
  * da classe vem sempre em texto). Todas passam de 3:1 sobre canvas, surface e surfaceRaised.
  */
 export const classMark = {
-    'Combatente': '#ef5350',
-    'Especialista': '#4d8fe0',
-    'Feiticeiro': '#26a69a',
-    'Bruxo': '#9575cd',
-    'Monge': '#4fc3f7',
-    'Druida': '#8bc34a',
-    'Arcano': '#ec407a',
-    'Ladino': '#9e9e9e'
+    Combatente: '#ef5350',
+    Especialista: '#4d8fe0',
+    Feiticeiro: '#26a69a',
+    Bruxo: '#9575cd',
+    Monge: '#4fc3f7',
+    Druida: '#8bc34a',
+    Arcano: '#ec407a',
+    Ladino: '#9e9e9e'
 } as const
 
 /** Cor de cada raridade; acompanha sempre o nome da raridade em texto */
 export const rarity = {
-    'Comum': '#9a968c',
-    'Incomum': '#62b583',
-    'Raro': '#4f94dc',
-    'Épico': '#a276d6',
-    'Lendário': '#f0883a',
-    'Único': '#e0605a',
-    'Mágico': '#3ab4e6',
-    'Especial': '#8b86f0',
-    'Amaldiçoado': '#d0629f'
+    Comum: '#9a968c',
+    Incomum: '#62b583',
+    Raro: '#4f94dc',
+    Épico: '#a276d6',
+    Lendário: '#f0883a',
+    Único: '#e0605a',
+    Mágico: '#3ab4e6',
+    Especial: '#8b86f0',
+    Amaldiçoado: '#d0629f',
+    Relíquia: '#e8c15a'
 } as const
 
 /**

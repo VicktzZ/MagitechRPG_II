@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import ShopStock, { type StockItem } from './ShopStock'
+import ShopStockOptions from './ShopStockOptions'
 import {
     alpha,
     Avatar,
@@ -73,7 +74,9 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                 priceMultiplier: existingShop.priceMultiplier ?? 1.0,
                 currency: existingShop.currency ?? DEFAULT_SHOP_CONFIG.currency,
                 visibleToAll: existingShop.visibleToAll ?? true,
-                visibleToPlayers: existingShop.visibleToPlayers ?? []
+                visibleToPlayers: existingShop.visibleToPlayers ?? [],
+                depletes: existingShop.depletes ?? true,
+                typeWeights: existingShop.typeWeights ?? {}
             })
         }
         // Só ao abrir o diálogo: a campanha muda o tempo todo e relê-la aqui apagava o que o mestre estava configurando
@@ -324,6 +327,11 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                                 ))}
                         </Box>
                     </Box>
+
+                    <ShopStockOptions
+                        config={shopConfig}
+                        onChange={change => setShopConfig(prev => ({ ...prev, ...change }))}
+                    />
 
                     {/* Visibilidade */}
                     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2 }}>

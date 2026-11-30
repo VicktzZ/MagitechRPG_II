@@ -4,7 +4,15 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { adminGetDoc, adminUpdateDoc } from '@utils/firestore/adminDocs'
 import type { Campaign } from '@models/entities'
 import { canSeeShop } from '@utils/shop'
-import { assertIdList, badRequest, handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
+import {
+    assertIdList,
+    badRequest,
+    handleRouteError,
+    readJsonBody,
+    requireCampaignGM,
+    requireCampaignMember,
+    requireUser
+} from '@utils/api'
 
 /** Lista opcional de textos curtos (raridades, tipos, categorias) */
 function assertShortStringList(value: unknown, field: string): void {
@@ -14,7 +22,26 @@ function assertShortStringList(value: unknown, field: string): void {
     }
 }
 
+/** A proporção entre os tipos, em partes inteiras de 0 a 100 */
+function assertTypeWeights(value: unknown): void {
+    if (value === undefined) return
+    const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null
+    if (
+        !entries ||
+        entries.length > 20 ||
+        entries.some(
+            ([key, part]) =>
+                key.length > 60 || !Number.isInteger(part) || (part as number) < 0 || (part as number) > 100
+        )
+    ) {
+        throw badRequest('"typeWeights" inválido')
+    }
+}
+
 interface ShopConfig {
+    /** O item comprado sai do estoque (padrão) ou continua à venda para todos */
+    depletes?: boolean
+    typeWeights?: Record<string, number>
     itemCount: number
     rarities: string[]
     types: string[]
@@ -33,10 +60,7 @@ interface ShopBody {
 /**
  * Endpoint para gerenciar a loja da campanha
  */
-export async function POST(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-): Promise<Response> {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
     try {
         const { id } = await params
         const user = await requireUser()
@@ -48,10 +72,18 @@ export async function POST(
         const { isOpen, config } = body
 
         if (config) {
-            if (config.itemCount !== undefined && (!Number.isInteger(config.itemCount) || config.itemCount < 1 || config.itemCount > 50)) {
+            if (
+                config.itemCount !== undefined &&
+                (!Number.isInteger(config.itemCount) || config.itemCount < 1 || config.itemCount > 50)
+            ) {
                 throw badRequest('"itemCount" deve ser um inteiro entre 1 e 50')
             }
-            if (config.priceMultiplier !== undefined && (typeof config.priceMultiplier !== 'number' || !(config.priceMultiplier > 0) || config.priceMultiplier > 100)) {
+            if (
+                config.priceMultiplier !== undefined &&
+                (typeof config.priceMultiplier !== 'number' ||
+                    !(config.priceMultiplier > 0) ||
+                    config.priceMultiplier > 100)
+            ) {
                 throw badRequest('"priceMultiplier" deve ser um número entre 0 e 100')
             }
             if (config.currency !== undefined && config.currency !== 'SCRAP' && config.currency !== 'YEN') {
@@ -60,26 +92,34 @@ export async function POST(
             assertShortStringList(config.rarities, 'rarities')
             assertShortStringList(config.types, 'types')
             assertShortStringList(config.itemKinds, 'itemKinds')
+            assertTypeWeights(config.typeWeights)
+            if (config.depletes !== undefined && typeof config.depletes !== 'boolean')
+                throw badRequest('"depletes" inválido')
             if (config.visibleToPlayers?.length) assertIdList(config.visibleToPlayers, 'visibleToPlayers')
         }
 
         // Atualiza a configuração da loja
-        const shopData = isOpen && config ? {
-            isOpen: true,
-            itemCount: config.itemCount || 5,
-            rarities: config.rarities || [],
-            types: config.types || [],
-            itemKinds: config.itemKinds || [],
-            priceMultiplier: config.priceMultiplier || 1.0,
-            currency: config.currency || 'SCRAP',
-            visibleToAll: config.visibleToAll ?? true,
-            visibleToPlayers: config.visibleToPlayers || [],
-            lastUpdated: new Date().toISOString(),
-            items: [] // Será preenchido quando jogadores acessarem
-        } : {
-            isOpen: false,
-            lastUpdated: new Date().toISOString()
-        }
+        const shopData =
+            isOpen && config
+                ? {
+                      isOpen: true,
+                      itemCount: config.itemCount || 5,
+                      rarities: config.rarities || [],
+                      types: config.types || [],
+                      itemKinds: config.itemKinds || [],
+                      priceMultiplier: config.priceMultiplier || 1.0,
+                      currency: config.currency || 'SCRAP',
+                      visibleToAll: config.visibleToAll ?? true,
+                      visibleToPlayers: config.visibleToPlayers || [],
+                      depletes: config.depletes !== false,
+                      typeWeights: config.typeWeights || {},
+                      lastUpdated: new Date().toISOString(),
+                      items: [] // Será preenchido quando jogadores acessarem
+                  }
+                : {
+                      isOpen: false,
+                      lastUpdated: new Date().toISOString()
+                  }
 
         await adminUpdateDoc('campaigns', campaignId, {
             shop: shopData
@@ -90,7 +130,6 @@ export async function POST(
             message: isOpen ? 'Loja aberta com sucesso!' : 'Loja fechada.',
             shop: shopData
         })
-
     } catch (error) {
         return handleRouteError(error, 'Erro ao gerenciar loja')
     }
@@ -99,10 +138,7 @@ export async function POST(
 /**
  * Endpoint para obter itens da loja para jogadores
  */
-export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-): Promise<Response> {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
     try {
         const { id } = await params
         const user = await requireUser()
@@ -110,10 +146,7 @@ export async function GET(
 
         const campaign = await adminGetDoc<Campaign>('campaigns', authorizedCampaign.id)
         if (!campaign) {
-            return NextResponse.json(
-                { error: 'Campanha não encontrada' },
-                { status: 404 }
-            )
+            return NextResponse.json({ error: 'Campanha não encontrada' }, { status: 404 })
         }
 
         if (!campaign.shop?.isOpen || !canSeeShop(campaign.shop, user.id, isGM)) {
@@ -130,7 +163,6 @@ export async function GET(
             isOpen: true,
             shop: campaign.shop
         })
-
     } catch (error) {
         return handleRouteError(error, 'Erro ao obter loja')
     }

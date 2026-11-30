@@ -1,75 +1,77 @@
-import type { PerkFilters } from '@models';
-import type { RarityType } from '@models/types/string';
+import type { PerkFilters } from '@models'
+import type { RarityType } from '@models/types/string'
 
 /** Vantagem adquirida por um jogador (formato salvo em charsheet.session[].perks) */
 export interface AcquiredPerk {
-    id?: string;
-    name: string;
-    rarity?: string;
-    description?: string;
-    perkType?: string;
+    id?: string
+    name: string
+    rarity?: string
+    description?: string
+    perkType?: string
 }
 
 export interface PlayerInfo {
-    id: string;
-    name: string;
-    avatar?: string;
+    id: string
+    name: string
+    avatar?: string
     charsheet?: {
-        id: string;
-        name: string;
-        level?: number;
+        id: string
+        name: string
+        level?: number
         stats?: {
-            lp?: number;
-            maxLp?: number;
-            mp?: number;
-            maxMp?: number;
-            agi?: number;
-        };
+            lp?: number
+            maxLp?: number
+            mp?: number
+            maxMp?: number
+            agi?: number
+        }
         inventory?: {
-            money?: number;
-        };
+            money?: number
+        }
         attributes?: {
-            agi?: number;
-            des?: number;
-            for?: number;
-            int?: number;
-            sab?: number;
-            car?: number;
-        };
+            agi?: number
+            des?: number
+            for?: number
+            int?: number
+            sab?: number
+            car?: number
+        }
         session?: Array<{
-            campaignCode: string;
+            campaignCode: string
             stats?: {
-                lp?: number;
-                maxLp?: number;
-                mp?: number;
-                maxMp?: number;
-            };
-        }>;
+                lp?: number
+                maxLp?: number
+                mp?: number
+                maxMp?: number
+            }
+        }>
         /** Vantagens adquiridas nesta campanha (extraídas da sessão correspondente) */
-        perks?: AcquiredPerk[];
-    };
+        perks?: AcquiredPerk[]
+    }
 }
 
 export interface ShopConfig {
-    itemCount: number;
-    rarities: RarityType[];
-    types: string[];
-    itemKinds: string[];
-    priceMultiplier: number;
-    currency?: 'SCRAP' | 'YEN';
-    visibleToAll: boolean;
-    visibleToPlayers: string[];
+    itemCount: number
+    rarities: RarityType[]
+    types: string[]
+    itemKinds: string[]
+    priceMultiplier: number
+    currency?: 'SCRAP' | 'YEN'
+    depletes?: boolean
+    typeWeights?: Record<string, number>
+    visibleToAll: boolean
+    visibleToPlayers: string[]
 }
 
-export type MassActionType = 'restoreLP' | 'restoreMP' | 'addMoney';
+export type MassActionType = 'restoreLP' | 'restoreMP' | 'addMoney'
 
 export interface BaseDialogProps {
-    open: boolean;
-    onClose: () => void;
+    open: boolean
+    onClose: () => void
 }
 
 export interface PlayerSelectionDialogProps extends BaseDialogProps {
-    players: PlayerInfo[];
+    players: PlayerInfo[]
 }
 
-export { type PerkFilters, type RarityType };
+export { type PerkFilters, type RarityType }

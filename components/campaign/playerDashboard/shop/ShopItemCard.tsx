@@ -6,7 +6,7 @@ import { ShoppingCart, Visibility } from '@mui/icons-material'
 import { Box, Button, Typography } from '@mui/material'
 import { color, font } from '@themes/tokens'
 import { SHOP_KIND_LABEL, shopHighlights, shopKind, shopText, type ShopKind } from '@utils/shop'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 export interface ShopItemView {
     id: string
@@ -32,13 +32,24 @@ export const KIND_COLOR: Record<ShopKind, string> = {
 
 export const kindLabel = (item: ShopItemView): string => {
     const kind = shopKind(item.perkType)
-    return kind === 'spell' && item.spellLevel ? `${SHOP_KIND_LABEL[kind]} nível ${item.spellLevel}` : SHOP_KIND_LABEL[kind]
+    return kind === 'spell' && item.spellLevel
+        ? `${SHOP_KIND_LABEL[kind]} nível ${item.spellLevel}`
+        : SHOP_KIND_LABEL[kind]
 }
 
 export function RarityMark({ rarity }: { rarity: string }): ReactElement {
     return (
         <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-            <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: rarityColor[rarity as RarityType] || color.inkMuted }} />
+            <Box
+                component="span"
+                aria-hidden
+                sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    bgcolor: rarityColor[rarity as RarityType] || color.inkMuted
+                }}
+            />
             {rarity}
         </Box>
     )
@@ -52,8 +63,12 @@ export function ShopStats({ item }: { item: ShopItemView }): ReactElement | null
         <Box component="dl" sx={{ m: 0, display: 'flex', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5 }}>
             {stats.map(stat => (
                 <Box key={stat.label} sx={{ display: 'flex', gap: 0.5, alignItems: 'baseline' }}>
-                    <Typography component="dt" sx={{ fontSize: 12, color: 'text.secondary' }}>{stat.label}</Typography>
-                    <Typography component="dd" sx={{ m: 0, fontSize: 13, fontFamily: font.mono }}>{stat.value}</Typography>
+                    <Typography component="dt" sx={{ fontSize: 12, color: 'text.secondary' }}>
+                        {stat.label}
+                    </Typography>
+                    <Typography component="dd" sx={{ m: 0, fontSize: 13, fontFamily: font.mono }}>
+                        {stat.value}
+                    </Typography>
                 </Box>
             ))}
         </Box>
@@ -68,10 +83,25 @@ interface ShopItemCardProps {
     restriction: string | null
     busy: boolean
     onView: () => void
-    onBuy: () => void
+    /** Sem comprador (o mestre olhando a vitrine) não há botão de comprar */
+    onBuy?: () => void
+    /** Como a carga de quem compra fica com o item */
+    load?: { text: string; over: boolean } | null
+    /** O que só o mestre faz com o item (preço, tirar) */
+    manage?: ReactNode
 }
 
-export default function ShopItemCard({ item, price, missing, restriction, busy, onView, onBuy }: ShopItemCardProps): ReactElement {
+export default function ShopItemCard({
+    item,
+    price,
+    missing,
+    restriction,
+    busy,
+    onView,
+    onBuy,
+    load,
+    manage
+}: ShopItemCardProps): ReactElement {
     const description = shopText(item.description)
     const blocked = restriction ?? (missing ? `Faltam ${missing}` : null)
 
@@ -95,36 +125,80 @@ export default function ShopItemCard({ item, price, missing, restriction, busy, 
         >
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, alignItems: 'flex-start' }}>
                 <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontFamily: font.display, fontWeight: 600, fontSize: 16 }}>{item.name}</Typography>
-                    <Typography component="p" sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography sx={{ fontFamily: font.display, fontWeight: 600, fontSize: 16 }}>
+                        {item.name}
+                    </Typography>
+                    <Typography
+                        component="p"
+                        sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, flexWrap: 'wrap' }}
+                    >
                         <span>{kindLabel(item)}</span>
                         <RarityMark rarity={item.rarity} />
                     </Typography>
                 </Box>
-                <Typography sx={{ fontFamily: font.mono, fontSize: 18, fontWeight: 600, whiteSpace: 'nowrap', color: missing ? 'error.light' : 'text.primary' }}>
+                <Typography
+                    sx={{
+                        fontFamily: font.mono,
+                        fontSize: 18,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        color: missing ? 'error.light' : 'text.primary'
+                    }}
+                >
                     {price}
                 </Typography>
             </Box>
 
             <ShopStats item={item} />
 
+            {load && (
+                <Typography sx={{ fontSize: 12, color: load.over ? 'warning.light' : 'text.secondary' }}>
+                    {load.text}
+                    {load.over ? ' (sobrepeso)' : ''}
+                </Typography>
+            )}
+
             {description && (
-                <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                >
                     {description}
                 </Typography>
             )}
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                {blocked && <Typography sx={{ fontSize: 12, color: 'error.light', fontWeight: 600 }}>{blocked}</Typography>}
+                {blocked && (
+                    <Typography sx={{ fontSize: 12, color: 'error.light', fontWeight: 600 }}>{blocked}</Typography>
+                )}
                 <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
-                    <Button size="small" variant="text" color="secondary" startIcon={<Visibility />} onClick={onView} aria-label={`Ver detalhes de ${item.name}`}>
+                    <Button
+                        size="small"
+                        variant="text"
+                        color="secondary"
+                        startIcon={<Visibility />}
+                        onClick={onView}
+                        aria-label={`Ver detalhes de ${item.name}`}
+                    >
                         Detalhes
                     </Button>
-                    <Button size="small" variant="contained" disabled={Boolean(blocked) || busy} startIcon={<ShoppingCart />} onClick={onBuy} aria-label={`Comprar ${item.name}`}>
-                        {busy ? 'Comprando...' : 'Comprar'}
-                    </Button>
+                    {onBuy && (
+                        <Button
+                            size="small"
+                            variant="contained"
+                            disabled={Boolean(blocked) || busy}
+                            startIcon={<ShoppingCart />}
+                            onClick={onBuy}
+                            aria-label={`Comprar ${item.name}`}
+                        >
+                            {busy ? 'Comprando...' : 'Comprar'}
+                        </Button>
+                    )}
                 </Box>
             </Box>
+
+            {manage}
         </Box>
     )
 }

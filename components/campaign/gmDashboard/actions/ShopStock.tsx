@@ -16,21 +16,18 @@ export interface StockItem {
     price: number
 }
 
-interface ShopStockProps {
+/** Preço (gravado ao sair do campo; valor inválido volta ao que estava) e tirar o item: o que o mestre faz com um item do estoque */
+export function StockControls({
+    campaignId,
+    item,
+    currencySymbol
+}: {
     campaignId: string
-    /** O estoque da campanha em tempo real: o que um jogador compra some daqui na hora */
-    items: StockItem[]
+    item: StockItem
     currencySymbol: string
-    /** Gera um estoque novo com a configuração com que a loja foi aberta */
-    onRegenerate: () => Promise<void>
-    regenerating: boolean
-}
-
-/** O mestre edita o estoque com a loja aberta: preço (na unidade do dinheiro da ficha), tirar item e gerar novos */
-export default function ShopStock({ campaignId, items, currencySymbol, onRegenerate, regenerating }: ShopStockProps): ReactElement {
+}): ReactElement {
     const { enqueueSnackbar } = useSnackbar()
-    const [drafts, setDrafts] = useState<Record<string, string>>({})
-    const [confirmRegenerate, setConfirmRegenerate] = useState(false)
+    const [draft, setDraft] = useState<string | null>(null)
 
     const send = async (edit: StockEdit): Promise<void> => {
         try {
@@ -46,61 +43,168 @@ export default function ShopStock({ campaignId, items, currencySymbol, onRegener
         }
     }
 
-    /** O preço é gravado ao sair do campo; valor inválido volta ao que estava */
-    const commitPrice = async (item: StockItem): Promise<void> => {
-        const draft = drafts[item.id]
-        if (draft === undefined) return
+    const commitPrice = async (): Promise<void> => {
+        if (draft === null) return
         const price = Number(draft)
         if (draft.trim() !== '' && Number.isInteger(price) && price >= 0 && price !== item.price) {
             await send({ itemId: item.id, price })
         }
-        setDrafts(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== item.id)))
+        setDraft(null)
     }
 
     return (
-        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography variant="subtitle2" fontWeight={600} sx={{ mr: 'auto' }}>Itens na loja ({items.length})</Typography>
-                {confirmRegenerate && <Typography variant="body2" color="text.secondary">Trocar todo o estoque?</Typography>}
-                {confirmRegenerate && <Button size="small" color="secondary" onClick={() => { setConfirmRegenerate(false) }}>Não</Button>}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
+            <TextField
+                size="small"
+                type="number"
+                label={`Preço (${currencySymbol})`}
+                inputProps={{ min: 0, 'aria-label': `Preço de ${item.name}` }}
+                value={draft ?? String(item.price)}
+                onChange={event => {
+                    setDraft(event.target.value)
+                }}
+                onBlur={() => {
+                    void commitPrice()
+                }}
+                onKeyDown={event => {
+                    if (event.key === 'Enter') void commitPrice()
+                }}
+                sx={{ width: 120 }}
+            />
+            <IconButton
+                size="small"
+                aria-label={`Tirar ${item.name} da loja`}
+                onClick={() => {
+                    void send({ itemId: item.id, remove: true })
+                }}
+            >
+                <DeleteIcon fontSize="small" />
+            </IconButton>
+        </Box>
+    )
+}
+
+/** Troca o estoque inteiro; com itens na loja, pede um segundo clique */
+export function RegenerateStockButton({
+    hasItems,
+    regenerating,
+    onRegenerate
+}: {
+    hasItems: boolean
+    regenerating: boolean
+    onRegenerate: () => Promise<void>
+}): ReactElement {
+    const [confirming, setConfirming] = useState(false)
+
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            {confirming && (
+                <Typography variant="body2" color="text.secondary">
+                    Trocar todo o estoque?
+                </Typography>
+            )}
+            {confirming && (
                 <Button
                     size="small"
-                    variant={confirmRegenerate ? 'contained' : 'outlined'}
-                    startIcon={<RefreshIcon />}
-                    disabled={regenerating}
+                    color="secondary"
                     onClick={() => {
-                        if (!confirmRegenerate && items.length > 0) { setConfirmRegenerate(true); return }
-                        setConfirmRegenerate(false)
-                        void onRegenerate()
+                        setConfirming(false)
                     }}
                 >
-                    {regenerating ? 'Gerando...' : confirmRegenerate ? 'Sim, trocar' : 'Gerar novos itens'}
+                    Não
                 </Button>
+            )}
+            <Button
+                size="small"
+                variant={confirming ? 'contained' : 'outlined'}
+                startIcon={<RefreshIcon />}
+                disabled={regenerating}
+                onClick={() => {
+                    if (!confirming && hasItems) {
+                        setConfirming(true)
+                        return
+                    }
+                    setConfirming(false)
+                    void onRegenerate()
+                }}
+            >
+                {regenerating ? 'Gerando...' : confirming ? 'Sim, trocar' : 'Gerar novos itens'}
+            </Button>
+        </Box>
+    )
+}
+
+interface ShopStockProps {
+    campaignId: string
+    /** O estoque da campanha em tempo real: o que um jogador compra some daqui na hora */
+    items: StockItem[]
+    currencySymbol: string
+    /** Gera um estoque novo com a configuração com que a loja foi aberta */
+    onRegenerate: () => Promise<void>
+    regenerating: boolean
+}
+
+/** O mestre edita o estoque com a loja aberta: preço (na unidade do dinheiro da ficha), tirar item e gerar novos */
+export default function ShopStock({
+    campaignId,
+    items,
+    currencySymbol,
+    onRegenerate,
+    regenerating
+}: ShopStockProps): ReactElement {
+    return (
+        <Box
+            sx={{
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2,
+                p: 2,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1
+            }}
+        >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="subtitle2" fontWeight={600} sx={{ mr: 'auto' }}>
+                    Itens na loja ({items.length})
+                </Typography>
+                <RegenerateStockButton
+                    hasItems={items.length > 0}
+                    regenerating={regenerating}
+                    onRegenerate={onRegenerate}
+                />
             </Box>
 
-            {items.length === 0 && <Typography variant="body2" color="text.secondary">Estoque vazio.</Typography>}
+            {items.length === 0 && (
+                <Typography variant="body2" color="text.secondary">
+                    Estoque vazio.
+                </Typography>
+            )}
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 280, overflow: 'auto' }}>
                 {items.map(item => (
-                    <Box key={item.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, bgcolor: 'background.raised', border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+                    <Box
+                        key={item.id}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1,
+                            p: 1,
+                            bgcolor: 'background.raised',
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            borderRadius: 1
+                        }}
+                    >
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" fontWeight={600}>{item.name}</Typography>
-                            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{SHOP_KIND_LABEL[shopKind(item.perkType)]} · {item.rarity}</Typography>
+                            <Typography variant="body2" fontWeight={600}>
+                                {item.name}
+                            </Typography>
+                            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                                {SHOP_KIND_LABEL[shopKind(item.perkType)]} · {item.rarity}
+                            </Typography>
                         </Box>
-                        <TextField
-                            size="small"
-                            type="number"
-                            label={`Preço (${currencySymbol})`}
-                            inputProps={{ min: 0, 'aria-label': `Preço de ${item.name}` }}
-                            value={drafts[item.id] ?? String(item.price)}
-                            onChange={event => { const { value } = event.target; setDrafts(current => ({ ...current, [item.id]: value })) }}
-                            onBlur={() => { void commitPrice(item) }}
-                            onKeyDown={event => { if (event.key === 'Enter') void commitPrice(item) }}
-                            sx={{ width: 120 }}
-                        />
-                        <IconButton size="small" aria-label={`Tirar ${item.name} da loja`} onClick={() => { void send({ itemId: item.id, remove: true }) }}>
-                            <DeleteIcon fontSize="small" />
-                        </IconButton>
+                        <StockControls campaignId={campaignId} item={item} currencySymbol={currencySymbol} />
                     </Box>
                 ))}
             </Box>
