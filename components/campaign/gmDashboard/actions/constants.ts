@@ -1,9 +1,17 @@
-import { PerkTypeEnum, SkillTypeEnum } from '@enums/rogueliteEnum';
-import type { RarityType } from '@models/types/string';
+import { PerkTypeEnum, SkillTypeEnum } from '@enums/rogueliteEnum'
+import type { RarityType } from '@models/types/string'
 
 export const RARITY_OPTIONS: RarityType[] = [
-    'Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Único', 'Mágico', 'Amaldiçoado', 'Especial'
-];
+    'Comum',
+    'Incomum',
+    'Raro',
+    'Épico',
+    'Lendário',
+    'Único',
+    'Mágico',
+    'Amaldiçoado',
+    'Especial'
+]
 
 export const TYPE_OPTIONS = [
     { value: PerkTypeEnum.WEAPON, label: 'Arma' },
@@ -15,21 +23,43 @@ export const TYPE_OPTIONS = [
     { value: PerkTypeEnum.BONUS, label: 'Bônus' },
     { value: PerkTypeEnum.UPGRADE, label: 'Upgrade' },
     { value: PerkTypeEnum.STATS, label: 'Stats' }
-];
+]
 
 export const ELEMENT_OPTIONS = [
-    'Fogo', 'Água', 'Ar', 'Terra', 'Eletricidade', 'Luz', 'Trevas', 'Não-Elemental',
-    'Sangue', 'Vácuo', 'Psíquico', 'Radiação', 'Explosão', 'Tóxico', 'Gelo', 'Planta', 'Metal'
-];
+    'Fogo',
+    'Água',
+    'Ar',
+    'Terra',
+    'Eletricidade',
+    'Luz',
+    'Trevas',
+    'Não-Elemental',
+    'Sangue',
+    'Vácuo',
+    'Psíquico',
+    'Radiação',
+    'Explosão',
+    'Tóxico',
+    'Gelo',
+    'Planta',
+    'Metal'
+]
 
-export const SPELL_LEVEL_OPTIONS = [ '1', '2', '3', '4' ];
+export const SPELL_LEVEL_OPTIONS = ['1', '2', '3', '4']
 
-export const EXECUTION_OPTIONS = [ 'Completa', 'Padrão', 'Movimento', 'Reação', 'Bônus' ];
+export const EXECUTION_OPTIONS = ['Completa', 'Padrão', 'Movimento', 'Reação', 'Bônus']
 
 export const ITEM_KIND_OPTIONS = [
-    'Especial', 'Utilidade', 'Consumível', 'Item Chave', 'Munição', 
-    'Capacidade', 'Padrão', 'Arremessável', 'Equipamento'
-];
+    'Especial',
+    'Utilidade',
+    'Consumível',
+    'Item Chave',
+    'Munição',
+    'Capacidade',
+    'Padrão',
+    'Arremessável',
+    'Equipamento'
+]
 
 export const SKILL_TYPE_OPTIONS = [
     { value: SkillTypeEnum.CLASSE, label: 'Classe' },
@@ -40,7 +70,7 @@ export const SKILL_TYPE_OPTIONS = [
     { value: SkillTypeEnum.SUBCLASSE, label: 'Subclasse' },
     { value: SkillTypeEnum.PODER_MAGICO, label: 'Poder Mágico' },
     { value: SkillTypeEnum.BONUS, label: 'Bônus' }
-];
+]
 
 export const DEFAULT_SHOP_CONFIG = {
     itemCount: 5,
@@ -49,9 +79,11 @@ export const DEFAULT_SHOP_CONFIG = {
     itemKinds: [] as string[],
     priceMultiplier: 1.0,
     currency: 'SCRAP' as const,
+    depletes: true,
+    typeWeights: {} as Record<string, number>,
     visibleToAll: true,
     visibleToPlayers: [] as string[]
-};
+}
 
 export const DEFAULT_PERK_FILTERS = {
     rarities: [],
@@ -61,4 +93,4 @@ export const DEFAULT_PERK_FILTERS = {
     execution: '',
     itemKinds: [],
     skillTypes: []
-};
+}

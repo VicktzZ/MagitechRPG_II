@@ -1,4 +1,17 @@
-import { applyStockEdit, canSeeShop, EMPTY_SHOP_FILTER, filterShopItems, parseStockEdit, purchaseRestriction, shopHighlights } from '../shop'
+import {
+    applyStockEdit,
+    carriedAfterPurchase,
+    canSeeShop,
+    EMPTY_SHOP_FILTER,
+    filterShopItems,
+    parseStockEdit,
+    purchaseRestriction,
+    shopHighlights,
+    allocateByWeight,
+    alreadyOwned,
+    pickByProportion
+} from '../shop'
+import { addToFormula, planUpgrade } from '../shopUpgrade'
 
 const items = [
     { id: 'a', name: 'Adaga', perkType: 'ARMA', rarity: 'Comum', price: 10 },
@@ -6,9 +19,65 @@ const items = [
 ]
 
 describe('loja', () => {
+    test('proporção entre os tipos soma o total; tipo sem itens cede a vaga', () => {
+        expect(allocateByWeight(10, ['ARMA', 'ITEM'], { ARMA: 3, ITEM: 2 })).toEqual({ ARMA: 6, ITEM: 4 })
+        expect(Object.values(allocateByWeight(5, ['a', 'b', 'c'])).reduce((x, y) => x + y)).toBe(5)
+        const pool = ['a1', 'b1', 'b2', 'b3']
+        const picked = pickByProportion(
+            pool,
+            4,
+            ['a', 'b'],
+            { a: 1, b: 1 },
+            entry => entry[0]!,
+            (list, count) => list.slice(0, count)
+        )
+        expect(picked.sort()).toEqual(['a1', 'b1', 'b2', 'b3'])
+    })
+
+    test('magia que a ficha já tem não se compra de novo', () => {
+        expect(alreadyOwned({ spells: ['s1'] }, 'MAGIA', { id: 's1' })).toBe('Essa magia já está na ficha')
+        expect(alreadyOwned({ spells: [] }, 'MAGIA', { id: 's1' })).toBeNull()
+        expect(alreadyOwned({ spells: ['s1'] }, 'ARMA', { id: 's1' })).toBeNull()
+    })
+
+    test('upgrade: +2 no dano, +4 no crítico, +1 no AP, e não cobra duas vezes', () => {
+        expect([
+            addToFormula('2d6', 2),
+            addToFormula('2d6+2', 2),
+            addToFormula('1d8 - 2', 2),
+            addToFormula('5', 2),
+            addToFormula('', 2)
+        ]).toEqual(['2d6+2', '2d6+4', '1d8', '7', ''])
+        const sheet = {
+            inventory: {
+                money: 100,
+                weapons: [{ id: 'w', name: 'Adaga', rarity: 'Comum', effect: { value: '1d4', critValue: '2d4' } }],
+                armors: [{ id: 'r', name: 'Colete', rarity: 'Incomum', ap: 3, value: 3 }]
+            },
+            stats: { ap: 8, maxAp: 8 }
+        }
+        const weapon = planUpgrade(sheet, 'weapon', 'w', 'Comum')
+        expect(
+            typeof weapon !== 'string' && [weapon.fields['inventory.money'], weapon.option.upgraded['effect']]
+        ).toEqual([70, { value: '1d4+2', critValue: '2d4+4' }])
+        const armor = planUpgrade(sheet, 'armor', 'r', 'Incomum')
+        expect(
+            typeof armor !== 'string' && [
+                armor.fields['stats.maxAp'],
+                armor.option.upgraded['ap'],
+                armor.option.upgraded['value']
+            ]
+        ).toEqual([9, 4, 4])
+        expect(planUpgrade(sheet, 'weapon', 'w', 'Raro')).toBe('Esse item mudou ou não está mais no inventário')
+    })
+
     test('visibilidade: o mestre vê tudo, o jogador só se a loja o inclui', () => {
         const shop = { visibleToAll: false, visibleToPlayers: ['u1'] }
-        expect([canSeeShop(shop, 'u1', false), canSeeShop(shop, 'u2', false), canSeeShop(shop, 'u2', true)]).toEqual([true, false, true])
+        expect([canSeeShop(shop, 'u1', false), canSeeShop(shop, 'u2', false), canSeeShop(shop, 'u2', true)]).toEqual([
+            true,
+            false,
+            true
+        ])
         expect(canSeeShop({}, 'u2', false)).toBe(true)
     })
 
@@ -28,7 +97,8 @@ describe('loja', () => {
     })
 
     test('filtros: busca sem acento, tipo, só o que dá para pagar e ordem', () => {
-        const names = (patch: object) => filterShopItems(items, { ...EMPTY_SHOP_FILTER, ...patch }, 50).map(item => item.name)
+        const names = (patch: object) =>
+            filterShopItems(items, { ...EMPTY_SHOP_FILTER, ...patch }, 50).map(item => item.name)
         expect(names({ search: 'epico' })).toEqual(['Colete'])
         expect(names({ kind: 'weapon' })).toEqual(['Adaga'])
         expect(names({ affordableOnly: true })).toEqual(['Adaga'])
@@ -36,9 +106,38 @@ describe('loja', () => {
     })
 
     test('destaques do cartão saem do tipo, sem campos vazios', () => {
-        expect(shopHighlights('ARMA', { effect: { value: '1d8' }, hit: 'des' })).toEqual([
+        expect(
+            shopHighlights('ARMA', {
+                effect: { value: '1d8', critValue: '2d8', critChance: 19 },
+                hit: 'des',
+                weight: 2
+            })
+        ).toEqual([
+            { label: 'Teste de acerto', value: 'DES' },
             { label: 'Dano', value: '1d8' },
-            { label: 'Acerto', value: 'DES' }
+            { label: 'Crítico', value: '2d8 · d20 ≥ 19' },
+            { label: 'Peso', value: '2 kg' }
         ])
+        expect(shopHighlights('MAGIA', { level: 1, mpCost: 2 })).toContainEqual({
+            label: 'DT por estágio',
+            value: '15/17/20'
+        })
+    })
+
+    test('carga depois da compra; o item de Capacidade soma ao máximo', () => {
+        const sheet = { capacity: { cargo: 9, max: 10 } }
+        expect(carriedAfterPurchase(sheet, 'ARMA', { weight: 2 })).toEqual({
+            before: 9,
+            after: 11,
+            max: 10,
+            over: true
+        })
+        expect(carriedAfterPurchase(sheet, 'ITEM', { weight: 5, kind: 'Capacidade' })).toEqual({
+            before: 9,
+            after: 9,
+            max: 15,
+            over: false
+        })
+        expect(carriedAfterPurchase(sheet, 'MAGIA', {})).toBeNull()
     })
 })

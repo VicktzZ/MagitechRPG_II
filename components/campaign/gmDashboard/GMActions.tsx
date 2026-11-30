@@ -1,28 +1,29 @@
-'use client';
+'use client'
 
-import { useCampaignContext } from '@contexts';
-import { useFirestoreRealtime } from '@hooks/useFirestoreRealtime';
-import AddItemModal from '@layout/AddItemModal';
-import type { Armor, Item, Weapon } from '@models';
+import { useCampaignContext } from '@contexts'
+import { useFirestoreRealtime } from '@hooks/useFirestoreRealtime'
+import AddItemModal from '@layout/AddItemModal'
+import type { Armor, Item, Weapon } from '@models'
 
 // Icons
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
-import NoteAddIcon from '@mui/icons-material/NoteAdd';
-import TrendingUpIcon from '@mui/icons-material/TrendingUp';
-import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
-import AutoGraphIcon from '@mui/icons-material/AutoGraph';
-import StorefrontIcon from '@mui/icons-material/Storefront';
-import FavoriteIcon from '@mui/icons-material/Favorite';
-import BoltIcon from '@mui/icons-material/Bolt';
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
-import PetsIcon from '@mui/icons-material/Pets';
-import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi';
-import FlagIcon from '@mui/icons-material/Flag';
-import ReplayIcon from '@mui/icons-material/Replay';
-import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
-import WidgetsIcon from '@mui/icons-material/Widgets';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import VisibilityIcon from '@mui/icons-material/Visibility';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
+import NoteAddIcon from '@mui/icons-material/NoteAdd'
+import TrendingUpIcon from '@mui/icons-material/TrendingUp'
+import CardGiftcardIcon from '@mui/icons-material/CardGiftcard'
+import AutoGraphIcon from '@mui/icons-material/AutoGraph'
+import StorefrontIcon from '@mui/icons-material/Storefront'
+import FavoriteIcon from '@mui/icons-material/Favorite'
+import BoltIcon from '@mui/icons-material/Bolt'
+import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
+import PetsIcon from '@mui/icons-material/Pets'
+import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi'
+import FlagIcon from '@mui/icons-material/Flag'
+import ReplayIcon from '@mui/icons-material/Replay'
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
+import WidgetsIcon from '@mui/icons-material/Widgets'
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import GMShopView from './actions/GMShopView'
 
 import {
     Box,
@@ -37,11 +38,11 @@ import {
     Stack,
     Tooltip,
     alpha
-} from '@mui/material';
-import { campaignService } from '@services';
-import { useQueryClient } from '@tanstack/react-query';
-import { useSnackbar } from 'notistack';
-import { useMemo, useState, type ReactElement } from 'react';
+} from '@mui/material'
+import { campaignService } from '@services'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSnackbar } from 'notistack'
+import { useMemo, useState, type ReactElement } from 'react'
 
 // Componentes modulares
 import {
@@ -57,211 +58,220 @@ import {
     FinishCampaignDialog,
     type PlayerInfo,
     type MassActionType
-} from './actions';
-import CreatureCreator from './CreatureCreator';
-import { buildPlayerInfos } from './playerInfos';
-import { usePlayersWithPerks } from './dashboard/usePlayersWithPerks';
-import CampaignStatsModal from '../CampaignStatsModal';
-import WidgetManagerDialog from '../widget/WidgetManagerDialog';
-import { errorMessage } from '@utils/errors';
-import { campaignRevealsSpellStages } from '@utils/spellReveal';
+} from './actions'
+import CreatureCreator from './CreatureCreator'
+import { buildPlayerInfos } from './playerInfos'
+import { usePlayersWithPerks } from './dashboard/usePlayersWithPerks'
+import CampaignStatsModal from '../CampaignStatsModal'
+import WidgetManagerDialog from '../widget/WidgetManagerDialog'
+import { errorMessage } from '@utils/errors'
+import { campaignRevealsSpellStages } from '@utils/spellReveal'
 
 /** Botões da barra de ações: altura mínima de 40px (alvo de toque confortável) */
-const barButtonSx = { minHeight: 40 } as const;
+const barButtonSx = { minHeight: 40 } as const
 
 export default function GMActions(): ReactElement {
-    const { campaign, isUserGM, users, charsheets } = useCampaignContext();
-    const { enqueueSnackbar } = useSnackbar();
-    const queryClient = useQueryClient();
+    const { campaign, isUserGM, users, charsheets } = useCampaignContext()
+    const { enqueueSnackbar } = useSnackbar()
+    const queryClient = useQueryClient()
 
     // Menu state
-    const [ anchorEl, setAnchorEl ] = useState<null | HTMLElement>(null);
-    const menuOpen = Boolean(anchorEl);
+    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
+    const menuOpen = Boolean(anchorEl)
 
     // Dialog states
-    const [ addNoteDialogOpen, setAddNoteDialogOpen ] = useState(false);
-    const [ levelUpDialogOpen, setLevelUpDialogOpen ] = useState(false);
-    const [ rogueliteLevelUpDialogOpen, setRogueliteLevelUpDialogOpen ] = useState(false);
-    const [ addItemModalOpen, setAddItemModalOpen ] = useState(false);
-    const [ creatureDialogOpen, setCreatureDialogOpen ] = useState(false);
-    const [ offerPerksDialogOpen, setOfferPerksDialogOpen ] = useState(false);
-    const [ acquiredPerksOpen, setAcquiredPerksOpen ] = useState(false);
-    const [ shopDialogOpen, setShopDialogOpen ] = useState(false);
-    const [ massActionDialogOpen, setMassActionDialogOpen ] = useState(false);
-    const [ massActionType, setMassActionType ] = useState<MassActionType | null>(null);
-    const [ combatDialogOpen, setCombatDialogOpen ] = useState(false);
-    const [ effectsCatalogOpen, setEffectsCatalogOpen ] = useState(false);
-    const [ finishDialogOpen, setFinishDialogOpen ] = useState(false);
-    const [ statsModalOpen, setStatsModalOpen ] = useState(false);
-    const [ widgetManagerOpen, setWidgetManagerOpen ] = useState(false);
-    const [ isReopening, setIsReopening ] = useState(false);
-    const [ isTogglingReveal, setIsTogglingReveal ] = useState(false);
+    const [addNoteDialogOpen, setAddNoteDialogOpen] = useState(false)
+    const [levelUpDialogOpen, setLevelUpDialogOpen] = useState(false)
+    const [rogueliteLevelUpDialogOpen, setRogueliteLevelUpDialogOpen] = useState(false)
+    const [addItemModalOpen, setAddItemModalOpen] = useState(false)
+    const [creatureDialogOpen, setCreatureDialogOpen] = useState(false)
+    const [offerPerksDialogOpen, setOfferPerksDialogOpen] = useState(false)
+    const [acquiredPerksOpen, setAcquiredPerksOpen] = useState(false)
+    const [shopDialogOpen, setShopDialogOpen] = useState(false)
+    const [shopViewOpen, setShopViewOpen] = useState(false)
+    const [massActionDialogOpen, setMassActionDialogOpen] = useState(false)
+    const [massActionType, setMassActionType] = useState<MassActionType | null>(null)
+    const [combatDialogOpen, setCombatDialogOpen] = useState(false)
+    const [effectsCatalogOpen, setEffectsCatalogOpen] = useState(false)
+    const [finishDialogOpen, setFinishDialogOpen] = useState(false)
+    const [statsModalOpen, setStatsModalOpen] = useState(false)
+    const [widgetManagerOpen, setWidgetManagerOpen] = useState(false)
+    const [isReopening, setIsReopening] = useState(false)
+    const [isTogglingReveal, setIsTogglingReveal] = useState(false)
 
-    const isFinished = campaign.status === 'finished';
+    const isFinished = campaign.status === 'finished'
 
     // Realtime charsheet data
     const { data: realtimeCharsheets } = useFirestoreRealtime('charsheet', {
-        filters: [ { field: 'id', operator: 'in', value: charsheets.map(c => c.id) } ],
+        filters: [{ field: 'id', operator: 'in', value: charsheets.map(c => c.id) }],
         enabled: charsheets.length > 0
-    });
+    })
 
     // Memoized player list with charsheet data
     const players: PlayerInfo[] = useMemo(
         () => buildPlayerInfos(users.players, campaign, realtimeCharsheets),
-        [ users.players, campaign, realtimeCharsheets ]
-    );
+        [users.players, campaign, realtimeCharsheets]
+    )
 
     // Quantos jogadores já receberam vantagens (o número do item "Vantagens adquiridas" do menu)
-    const playersWithPerksCount = usePlayersWithPerks(charsheets).length;
+    const playersWithPerksCount = usePlayersWithPerks(charsheets).length
 
     // Menu handlers
     const handleOpenMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
-        setAnchorEl(event.currentTarget);
-    };
+        setAnchorEl(event.currentTarget)
+    }
 
     const handleCloseMenu = () => {
-        setAnchorEl(null);
-    };
+        setAnchorEl(null)
+    }
 
     // Action handlers
     const openAddNote = () => {
-        setAddNoteDialogOpen(true);
-        handleCloseMenu();
-    };
+        setAddNoteDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openLevelUp = () => {
-        setLevelUpDialogOpen(true);
-        handleCloseMenu();
-    };
+        setLevelUpDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openRogueliteLevelUp = () => {
-        setRogueliteLevelUpDialogOpen(true);
-        handleCloseMenu();
-    };
+        setRogueliteLevelUpDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openAddItem = () => {
-        setAddItemModalOpen(true);
-        handleCloseMenu();
-    };
+        setAddItemModalOpen(true)
+        handleCloseMenu()
+    }
 
     const openCreatureCreator = () => {
-        setCreatureDialogOpen(true);
-        handleCloseMenu();
-    };
+        setCreatureDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openOfferPerks = () => {
-        setOfferPerksDialogOpen(true);
-        handleCloseMenu();
-    };
+        setOfferPerksDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openAcquiredPerks = () => {
-        setAcquiredPerksOpen(true);
-        handleCloseMenu();
-    };
+        setAcquiredPerksOpen(true)
+        handleCloseMenu()
+    }
 
     const openShop = () => {
-        setShopDialogOpen(true);
-        handleCloseMenu();
-    };
+        setShopDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openMassAction = (type: MassActionType) => {
-        setMassActionType(type);
-        setMassActionDialogOpen(true);
-        handleCloseMenu();
-    };
+        setMassActionType(type)
+        setMassActionDialogOpen(true)
+        handleCloseMenu()
+    }
 
     // Com combate em andamento o botão leva ao painel de combate (fixo no dashboard); sem combate abre o diálogo de início
     const openCombat = () => {
-        handleCloseMenu();
+        handleCloseMenu()
         if (campaign.session?.combat?.isActive) {
-            document.getElementById('combate')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            return;
+            document.getElementById('combate')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            return
         }
-        setCombatDialogOpen(true);
-    };
+        setCombatDialogOpen(true)
+    }
 
     const openWidgetManager = () => {
-        setWidgetManagerOpen(true);
-        handleCloseMenu();
-    };
+        setWidgetManagerOpen(true)
+        handleCloseMenu()
+    }
 
     const openEffectsCatalog = () => {
-        setEffectsCatalogOpen(true);
-        handleCloseMenu();
-    };
+        setEffectsCatalogOpen(true)
+        handleCloseMenu()
+    }
 
     const openFinishDialog = () => {
-        setFinishDialogOpen(true);
-        handleCloseMenu();
-    };
+        setFinishDialogOpen(true)
+        handleCloseMenu()
+    }
 
     const openStatsModal = () => {
-        setStatsModalOpen(true);
-        handleCloseMenu();
-    };
+        setStatsModalOpen(true)
+        handleCloseMenu()
+    }
 
     const handleReopenCampaign = async () => {
-        handleCloseMenu();
-        setIsReopening(true);
+        handleCloseMenu()
+        setIsReopening(true)
         try {
-            const response = await fetch(`/api/campaign/${campaign.id}/finish`, { method: 'DELETE' });
+            const response = await fetch(`/api/campaign/${campaign.id}/finish`, { method: 'DELETE' })
             if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || 'Erro ao reabrir campanha');
+                const data = await response.json()
+                throw new Error(data.error || 'Erro ao reabrir campanha')
             }
-            enqueueSnackbar('Campanha reaberta!', { variant: 'success' });
-            await queryClient.invalidateQueries({ queryKey: [ 'campaignData', campaign.campaignCode ] });
+            enqueueSnackbar('Campanha reaberta!', { variant: 'success' })
+            await queryClient.invalidateQueries({ queryKey: ['campaignData', campaign.campaignCode] })
         } catch (error) {
-            console.error('Erro ao reabrir campanha:', error);
-            enqueueSnackbar(errorMessage(error, 'Erro ao reabrir campanha'), { variant: 'error' });
+            console.error('Erro ao reabrir campanha:', error)
+            enqueueSnackbar(errorMessage(error, 'Erro ao reabrir campanha'), { variant: 'error' })
         } finally {
-            setIsReopening(false);
+            setIsReopening(false)
         }
-    };
+    }
 
     // Revelar os estágios de todas as magias aos jogadores (só visualização; ver utils/spellReveal.ts). Grava só este campo da campanha
-    const revealStages = campaignRevealsSpellStages(campaign) || campaign.revealSpellStages === true;
+    const revealStages = campaignRevealsSpellStages(campaign) || campaign.revealSpellStages === true
     const handleToggleRevealStages = async () => {
-        setIsTogglingReveal(true);
+        setIsTogglingReveal(true)
         try {
-            await campaignService.updateFields(campaign.id, { revealSpellStages: !revealStages });
-            await queryClient.invalidateQueries({ queryKey: [ 'campaignData', campaign.campaignCode ] });
-            enqueueSnackbar(revealStages ? 'Os estágios das magias voltaram a seguir o desbloqueio de cada jogador.' : 'Os jogadores agora veem todos os estágios das magias.', { variant: 'success' });
+            await campaignService.updateFields(campaign.id, { revealSpellStages: !revealStages })
+            await queryClient.invalidateQueries({ queryKey: ['campaignData', campaign.campaignCode] })
+            enqueueSnackbar(
+                revealStages
+                    ? 'Os estágios das magias voltaram a seguir o desbloqueio de cada jogador.'
+                    : 'Os jogadores agora veem todos os estágios das magias.',
+                { variant: 'success' }
+            )
         } catch (error) {
-            console.error('Erro ao alterar a revelação dos estágios:', error);
-            enqueueSnackbar(errorMessage(error, 'Não foi possível alterar a revelação dos estágios.'), { variant: 'error' });
+            console.error('Erro ao alterar a revelação dos estágios:', error)
+            enqueueSnackbar(errorMessage(error, 'Não foi possível alterar a revelação dos estágios.'), {
+                variant: 'error'
+            })
         } finally {
-            setIsTogglingReveal(false);
+            setIsTogglingReveal(false)
         }
-    };
+    }
     // A regra de estágios só existe no Magitech padrão: no Roguelite e em sistema customizado os estágios já ficam todos abertos
-    const showRevealStages = campaign.mode !== 'Roguelite' && !campaign.systemId;
+    const showRevealStages = campaign.mode !== 'Roguelite' && !campaign.systemId
 
     // Custom item handler
     const handleAddCustomItem = async (created: Weapon | Armor | Item) => {
         try {
-            const isWeapon = (it: object): it is Weapon => it && 'hit' in it && 'effect' in it && 'ammo' in it;
-            const isArmor = (it: object): it is Armor => it && 'displacementPenalty' in it && 'value' in it && 'categ' in it;
+            const isWeapon = (it: object): it is Weapon => it && 'hit' in it && 'effect' in it && 'ammo' in it
+            const isArmor = (it: object): it is Armor =>
+                it && 'displacementPenalty' in it && 'value' in it && 'categ' in it
 
-            const type: 'weapon' | 'armor' | 'item' = isWeapon(created) ? 'weapon' : isArmor(created) ? 'armor' : 'item';
+            const type: 'weapon' | 'armor' | 'item' = isWeapon(created) ? 'weapon' : isArmor(created) ? 'armor' : 'item'
 
-            await campaignService.addCustomItem(campaign.id, type, created);
-            
-            await queryClient.invalidateQueries({ queryKey: [ 'campaignData', campaign.campaignCode ] });
-            await queryClient.refetchQueries({ queryKey: [ 'campaignData', campaign.campaignCode ] });
+            await campaignService.addCustomItem(campaign.id, type, created)
 
-            setAddItemModalOpen(false);
-            enqueueSnackbar('Item customizado adicionado à campanha!', { variant: 'success' });
+            await queryClient.invalidateQueries({ queryKey: ['campaignData', campaign.campaignCode] })
+            await queryClient.refetchQueries({ queryKey: ['campaignData', campaign.campaignCode] })
+
+            setAddItemModalOpen(false)
+            enqueueSnackbar('Item customizado adicionado à campanha!', { variant: 'success' })
         } catch (error) {
-            console.error('Erro ao adicionar item customizado:', error);
-            enqueueSnackbar('Não foi possível adicionar o item customizado.', { variant: 'error' });
+            console.error('Erro ao adicionar item customizado:', error)
+            enqueueSnackbar('Não foi possível adicionar o item customizado.', { variant: 'error' })
         }
-    };
+    }
 
-    if (!isUserGM) return <></>;
+    if (!isUserGM) return <></>
 
-    const isCombatActive = Boolean(campaign.session?.combat?.isActive);
-    const widgetsCount = campaign.widgets?.length ?? 0;
+    const isCombatActive = Boolean(campaign.session?.combat?.isActive)
+    const widgetsCount = campaign.widgets?.length ?? 0
 
     return (
         <Box sx={{ width: '100%' }}>
@@ -274,12 +284,7 @@ export default function GMActions(): ReactElement {
                 role="group"
                 aria-label="Ações do mestre"
             >
-                <Button
-                    variant="contained"
-                    startIcon={<SportsKabaddiIcon />}
-                    onClick={openCombat}
-                    sx={barButtonSx}
-                >
+                <Button variant="contained" startIcon={<SportsKabaddiIcon />} onClick={openCombat} sx={barButtonSx}>
                     {isCombatActive ? `Combate · R${campaign.session?.combat?.round}` : 'Iniciar combate'}
                 </Button>
 
@@ -298,12 +303,26 @@ export default function GMActions(): ReactElement {
                             sx={{
                                 ml: 1,
                                 height: 20,
-                                bgcolor: (theme) => alpha(theme.palette.success.main, 0.14),
+                                bgcolor: theme => alpha(theme.palette.success.main, 0.14),
                                 color: 'success.main'
                             }}
                         />
                     )}
                 </Button>
+
+                {campaign.shop?.isOpen && (
+                    <Button
+                        variant="outlined"
+                        color="secondary"
+                        startIcon={<VisibilityIcon />}
+                        onClick={() => {
+                            setShopViewOpen(true)
+                        }}
+                        sx={barButtonSx}
+                    >
+                        Ver loja
+                    </Button>
+                )}
 
                 <Button
                     variant="outlined"
@@ -335,7 +354,9 @@ export default function GMActions(): ReactElement {
                                 variant={revealStages ? 'contained' : 'outlined'}
                                 color={revealStages ? 'primary' : 'secondary'}
                                 startIcon={<VisibilityIcon />}
-                                onClick={() => { void handleToggleRevealStages() }}
+                                onClick={() => {
+                                    void handleToggleRevealStages()
+                                }}
                                 disabled={isTogglingReveal || isFinished}
                                 aria-pressed={revealStages}
                                 sx={barButtonSx}
@@ -419,11 +440,7 @@ export default function GMActions(): ReactElement {
                     <MenuItemText>
                         {widgetsCount > 0 ? 'Administrar widgets' : 'Criar widget da campanha'}
                         {widgetsCount > 0 && (
-                            <Chip
-                                label={widgetsCount}
-                                size="small"
-                                sx={{ ml: 1, height: 18, fontSize: 12 }}
-                            />
+                            <Chip label={widgetsCount} size="small" sx={{ ml: 1, height: 18, fontSize: 12 }} />
                         )}
                     </MenuItemText>
                 </MenuItem>
@@ -471,11 +488,7 @@ export default function GMActions(): ReactElement {
                     <MenuItemText>
                         Vantagens adquiridas
                         {playersWithPerksCount > 0 && (
-                            <Chip
-                                label={playersWithPerksCount}
-                                size="small"
-                                sx={{ ml: 1, height: 18, fontSize: 12 }}
-                            />
+                            <Chip label={playersWithPerksCount} size="small" sx={{ ml: 1, height: 18, fontSize: 12 }} />
                         )}
                     </MenuItemText>
                 </MenuItem>
@@ -536,10 +549,7 @@ export default function GMActions(): ReactElement {
                 onConfirm={handleAddCustomItem}
             />
 
-            <CreatureCreator
-                open={creatureDialogOpen}
-                onClose={() => setCreatureDialogOpen(false)}
-            />
+            <CreatureCreator open={creatureDialogOpen} onClose={() => setCreatureDialogOpen(false)} />
 
             <OfferPerksDialog
                 open={offerPerksDialogOpen}
@@ -548,9 +558,13 @@ export default function GMActions(): ReactElement {
                 campaignId={campaign.id}
             />
 
-            <AcquiredPerksDialog
-                open={acquiredPerksOpen}
-                onClose={() => setAcquiredPerksOpen(false)}
+            <AcquiredPerksDialog open={acquiredPerksOpen} onClose={() => setAcquiredPerksOpen(false)} />
+
+            <GMShopView
+                open={shopViewOpen}
+                onClose={() => {
+                    setShopViewOpen(false)
+                }}
             />
 
             <ShopDialog
@@ -589,8 +603,8 @@ export default function GMActions(): ReactElement {
                 campaignId={campaign.id}
                 campaignTitle={campaign.title}
                 onFinished={async () => {
-                    await queryClient.invalidateQueries({ queryKey: [ 'campaignData', campaign.campaignCode ] });
-                    setStatsModalOpen(true);
+                    await queryClient.invalidateQueries({ queryKey: ['campaignData', campaign.campaignCode] })
+                    setStatsModalOpen(true)
                 }}
             />
 
@@ -601,10 +615,7 @@ export default function GMActions(): ReactElement {
                 campaignTitle={campaign.title}
             />
 
-            <WidgetManagerDialog
-                open={widgetManagerOpen}
-                onClose={() => setWidgetManagerOpen(false)}
-            />
+            <WidgetManagerDialog open={widgetManagerOpen} onClose={() => setWidgetManagerOpen(false)} />
         </Box>
-    );
+    )
 }
