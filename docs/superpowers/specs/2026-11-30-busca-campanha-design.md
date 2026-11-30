@@ -1,6 +1,6 @@
 # Busca na tela de campanha (Ctrl+K): plano
 
-Data: 30/11/2026. Estado: **aprovado pelo dono com as respostas padrão** das perguntas do fim. Fase 1 implementada e conferida num navegador contra os emuladores (sem combate ativo); fases 2 a 6 pendentes.
+Data: 30/11/2026. Estado: **aprovado pelo dono com as respostas padrão** das perguntas do fim. Fase 1 conferida num navegador contra os emuladores (sem combate ativo); fases 2 a 6 implementadas sem teste nem conferência na tela, a pedido do dono.
 
 ## Objetivo
 

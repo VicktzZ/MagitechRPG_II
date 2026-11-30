@@ -62,6 +62,8 @@ import {
 import CreatureCreator from './CreatureCreator'
 import { buildPlayerInfos } from './playerInfos'
 import { usePlayersWithPerks } from './dashboard/usePlayersWithPerks'
+import { gmBarCommands } from '../search/gmBarCommands'
+import { SearchSource } from '../search/SearchProvider'
 import CampaignStatsModal from '../CampaignStatsModal'
 import WidgetManagerDialog from '../widget/WidgetManagerDialog'
 import { errorMessage } from '@utils/errors'
@@ -275,6 +277,32 @@ export default function GMActions(): ReactElement {
 
     return (
         <Box sx={{ width: '100%' }}>
+            {/* Busca (Ctrl+K): os mesmos handlers dos botões */}
+            <SearchSource
+                source="gm:bar"
+                build={() => gmBarCommands([
+                    { id: 'combat', title: isCombatActive ? 'Ir para o combate' : 'Iniciar combate', run: openCombat },
+                    { id: 'shop', title: 'Loja', run: openShop, keywords: 'abrir fechar estoque' },
+                    { id: 'shop-view', title: 'Ver loja', run: () => { setShopViewOpen(true) }, hidden: !campaign.shop?.isOpen },
+                    { id: 'offer-perks', title: 'Oferecer vantagens', run: openOfferPerks },
+                    { id: 'note', title: 'Nova nota', run: openAddNote },
+                    { id: 'reveal', title: revealStages ? 'Ocultar estágios revelados' : 'Revelar estágios', run: () => { void handleToggleRevealStages() }, confirm: true, hidden: !showRevealStages || isFinished },
+                    { id: 'level', title: 'Aumentar nível de jogadores', run: openLevelUp },
+                    { id: 'roguelite-level', title: 'Evolução Roguelite (+5)', run: openRogueliteLevelUp, hidden: campaign.mode !== 'Roguelite' },
+                    { id: 'add-item', title: 'Adicionar item customizado', run: openAddItem },
+                    { id: 'add-creature', title: 'Adicionar criatura', run: openCreatureCreator },
+                    { id: 'widgets', title: 'Administrar widgets', run: openWidgetManager, keywords: 'criar widget' },
+                    { id: 'effects', title: 'Efeitos de combate', run: openEffectsCatalog, keywords: 'catalogo status' },
+                    { id: 'restore-lp', title: 'Restaurar LP', run: () => { openMassAction('restoreLP') }, keywords: 'massa vida' },
+                    { id: 'restore-mp', title: 'Restaurar MP', run: () => { openMassAction('restoreMP') }, keywords: 'massa mana' },
+                    { id: 'money', title: 'Adicionar dinheiro', run: () => { openMassAction('addMoney') }, keywords: 'massa' },
+                    { id: 'perks', title: 'Vantagens adquiridas', run: openAcquiredPerks },
+                    { id: 'stats', title: 'Ver estatísticas da campanha', run: openStatsModal },
+                    { id: 'finish', title: 'Finalizar campanha', run: openFinishDialog, hidden: isFinished },
+                    { id: 'reopen', title: 'Reabrir campanha', run: () => { void handleReopenCampaign() }, confirm: true, hidden: !isFinished }
+                ])}
+            />
+
             {/* Barra de ações rápidas: o que o mestre usa a toda hora fica a um clique */}
             <Stack
                 direction="row"

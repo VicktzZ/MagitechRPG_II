@@ -67,8 +67,8 @@ export function useWeaponRolls() {
     const lightKey = (weapon: Weapon): string => `${markKey(weapon)}:leve`;
     const awaitingAttack = (weapon: Weapon) => (charsheet?.id ? findAwaitingDamage(campaign?.session?.combat?.pendingAttacks, charsheet.id, weapon.name, 'weapon') : undefined);
 
-    const handleWeaponHit = async (weapon: Weapon, e: ReactMouseEvent, light: boolean = false) => {
-        e.stopPropagation();
+    const handleWeaponHit = async (weapon: Weapon, e?: ReactMouseEvent, light: boolean = false) => {
+        e?.stopPropagation();
         if (light && targeting.opportunity.active) {
             enqueueSnackbar('O ataque leve usa a ação Bônus: não serve como ataque de oportunidade nem contra-ataque. Desmarque a oportunidade para usar.', { variant: 'warning' });
             return;
@@ -143,8 +143,8 @@ export function useWeaponRolls() {
         }
     };
 
-    const handleWeaponDamage = async (weapon: Weapon, isCritical: boolean, e: ReactMouseEvent) => {
-        e.stopPropagation();
+    const handleWeaponDamage = async (weapon: Weapon, isCritical: boolean, e?: ReactMouseEvent) => {
+        e?.stopPropagation();
         // O botão "Dano" rola crítico sozinho quando o acerto foi crítico; "Crítico" continua forçando o crítico na mão
         const critical = isCritical || isWeaponCritical(weapon);
         const context = contextFor(targeting.targetId);

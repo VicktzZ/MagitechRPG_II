@@ -6,6 +6,8 @@ import { Badge, IconButton, Tooltip } from '@mui/material'
 import { canSeeShop } from '@utils/shop'
 import { useSession } from 'next-auth/react'
 import { useState, type ReactElement } from 'react'
+import { command } from '../search/commands'
+import { SearchSource } from '../search/SearchProvider'
 import ShopPanel from './shop/ShopPanel'
 
 /** A loja do jogador: o botão flutuante que abre a vitrine (`ShopPanel`), só com a loja aberta e visível para ele */
@@ -22,6 +24,7 @@ export default function ShopDrawer(): ReactElement | null {
 
     return (
         <>
+            <SearchSource source="player:shop" build={() => [ command('player:shop', 'Ir para', 'Loja', () => { setOpen(true) }, { keywords: 'comprar vender melhorar', suggested: true }) ]} />
             <Tooltip title="Loja aberta" placement="left">
                 <Badge
                     badgeContent={count}

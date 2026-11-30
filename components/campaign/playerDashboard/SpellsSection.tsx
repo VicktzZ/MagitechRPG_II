@@ -31,6 +31,9 @@ import { type ReactElement, useState } from 'react';
 import { canEvolve, formatEvolutionPoints, getEvolutionPoints, getSpellProgress, spellStageLabel, withoutSpell, type SpellStage } from '@utils/spellStages';
 import CastModifiersPanel from './spells/CastModifiersPanel';
 import { useSpellCasting } from './spells/SpellCastingContext';
+import { spellCommands } from '../search/spellCommands';
+import { scrollToId } from '../search/navCommands';
+import { SearchSource } from '../search/SearchProvider';
 
 /** Nível e estágio são escalas ordenadas: neutros que clareiam até o âmbar no topo (o número vai sempre em texto) */
 function getSpellLevelColor(level: number) {
@@ -146,6 +149,27 @@ export default function SpellsSection(): ReactElement {
 
     return (
         <Box sx={{ width: '100%' }}>
+            {/* Busca (Ctrl+K): os mesmos caminhos dos botões, então MP, limite e bloqueios continuam valendo */}
+            <SearchSource
+                source="player:spells"
+                build={() => spellCommands(allSpells, {
+                    stages: spell => getSpellProgress(spell, charsheet, { enabled: stageRule }).stages
+                        .filter(info => info.status === 'unlocked' || fixationStage(spell) === info.stage)
+                        .map(info => ({
+                            stage: info.stage,
+                            label: `${spellStageLabel(spell.level, info.stage, spell.element)} · ${planFor(spell, info.stage).cost} MP`
+                        })),
+                    pending: spell => pendingEffects[spell.id || spell.name],
+                    sustained: spell => Boolean(sustainedActive[spell.id || spell.name]),
+                    cast: (spell, stage) => { void handleCastSpell(spell, stage) },
+                    effect: (spell, stage) => { void handleEffectSpell(spell, stage) },
+                    end: spell => { void handleEndSustained(spell) },
+                    see: spell => {
+                        setExpandedSpell(spell.name)
+                        scrollToId('magias')
+                    }
+                })}
+            />
             {/* A moldura e o título vêm do Section da campanha */}
             <Paper elevation={0} sx={{ bgcolor: 'transparent' }}>
                 <Stack spacing={3}>

@@ -19,6 +19,10 @@ import type { Weapon } from '@models'
 import { errorMessage } from '@utils/errors'
 import { normalizeToArray } from '@utils/normalizeToArray'
 import { weaponSaveFields } from '@utils/weaponEdit'
+import { command, confirmStep } from '../search/commands'
+import { scrollToId } from '../search/navCommands'
+import { useSearchCommands } from '../search/SearchProvider'
+import { collectEntries } from './inventory/inventoryList'
 import { useSnackbar } from 'notistack'
 
 /** Inventário do jogador na campanha: capacidade, filtro por tipo, busca, ordem e os itens (a moldura e o título vêm do `Section`) */
@@ -77,6 +81,31 @@ export default function InventorySection(): ReactElement {
             setConfirmOpen(false)
         }
     }
+
+    // Busca (Ctrl+K): armas (acerto, dano) e itens do próprio inventário
+    useSearchCommands('player:inventory', () => collectEntries(charsheet.inventory).flatMap((entry, index) => {
+        const item = entry.item as unknown as Weapon
+        const id = `player:item:${item.id || item.name}:${index}`
+        const see = (): void => {
+            view.setActiveTab('all')
+            view.setSearchQuery(item.name)
+            scrollToId('inventario')
+        }
+        if (entry.type !== 'weapon') return [ command(id, 'Inventário', item.name, see) ]
+        return [ {
+            id,
+            group: 'Armas',
+            title: item.name,
+            keywords: 'atacar acerto dano critico',
+            children: () => [
+                confirmStep(`${id}:hit`, item.name, 'Teste de acerto', () => { void handleWeaponHit(item) }),
+                confirmStep(`${id}:light`, item.name, 'Ataque leve', () => { void handleWeaponHit(item, undefined, true) }),
+                command(`${id}:damage`, item.name, isWeaponCritical(item) ? 'Dano crítico' : 'Dano', () => { void handleWeaponDamage(item, false) }),
+                command(`${id}:critical`, item.name, 'Crítico', () => { void handleWeaponDamage(item, true) }),
+                command(`${id}:see`, item.name, 'Ver no inventário', see)
+            ]
+        } ]
+    }))
 
     return (
         <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>

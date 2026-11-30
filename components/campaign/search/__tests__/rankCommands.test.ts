@@ -45,7 +45,7 @@ describe('rankCommands', () => {
             command('Ver Magias', { group: 'A' })
         ]
         expect(rankCommands(all, 'mag').map(each => each.group)).toEqual([ 'A', 'A', 'B' ])
-        expect(rankCommands(all, 'mag', 2)).toHaveLength(2)
+        expect(rankCommands(all, 'mag', { limit: 2 })).toHaveLength(2)
     })
 })
 
@@ -68,7 +68,7 @@ describe('comandos de navegação', () => {
             openChat: () => undefined
         })
         for (const title of [ 'Aria: Magias', 'Orc: ficha da criatura', 'Orc (2): em combate' ])
-            commands.find(each => each.title === title)?.run()
+            commands.find(each => each.title === title)?.run?.()
         expect(opened).toEqual([ 'spells:s1', 'creature:c1', 'combatant:c1-1' ])
         expect(titles(commands)).toContain('Painel de combate')
         expect(new Set(commands.map(each => each.id)).size).toBe(commands.length)
@@ -84,7 +84,7 @@ describe('vazamento', () => {
 
     it('nada do painel do jogador usa as fontes do mestre', () => {
         const offenders = files(join(__dirname, '../../playerDashboard')).filter(file =>
-            /GmSearchSource|gmNavCommands/.test(readFileSync(file, 'utf8'))
+            /GmSearchSource|gmNavCommands|gmRollCommands|gmBarCommands/.test(readFileSync(file, 'utf8'))
         )
         expect(offenders).toEqual([])
     })

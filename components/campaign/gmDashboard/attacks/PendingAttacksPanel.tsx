@@ -3,7 +3,7 @@
 import { useCampaignContext } from '@contexts';
 import { Add, Bolt, Close, DirectionsRun, VisibilityOff } from '@mui/icons-material';
 import { Button, Stack, Typography } from '@mui/material';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import LeaveReachDialog from '../../opportunity/LeaveReachDialog';
 import { useLeaveReach } from '../../opportunity/useLeaveReach';
 import OpenReactionDialog from '../../reaction/OpenReactionDialog';
@@ -21,7 +21,13 @@ import { useAwareness } from './useAwareness';
  * de alcance). Só aparece com combate na fase de ação; mora na aba "Ataques" do painel de combate. O jogador declara pelo "Acerto" da arma; cada ataque abre a
  * proposta do motor para o mestre confirmar ou trocar.
  */
-export default function PendingAttacksPanel(): ReactElement | null {
+export type AttackTool = 'hide' | 'reaction' | 'leave' | 'manual';
+
+export default function PendingAttacksPanel({ request, onRequestDone }: {
+    /** Ferramenta pedida de fora (a busca): abre o diálogo ou o formulário e avisa que atendeu */
+    request?: AttackTool | null;
+    onRequestDone?: () => void;
+} = {}): ReactElement | null {
     const { campaign } = useCampaignContext();
     const [ manualOpen, setManualOpen ] = useState(false);
     const [ leaveOpen, setLeaveOpen ] = useState(false);
@@ -31,6 +37,15 @@ export default function PendingAttacksPanel(): ReactElement | null {
     const { busy, declare } = useLeaveReach();
     const awareness = useAwareness();
     const combat = campaign.session?.combat;
+
+    useEffect(() => {
+        if (!request) return;
+        if (request === 'hide') setHideOpen(true);
+        else if (request === 'reaction') setReactionOpen(true);
+        else if (request === 'leave') setLeaveOpen(true);
+        else setManualOpen(true);
+        onRequestDone?.();
+    }, [ request, onRequestDone ]);
 
     if (!combat?.isActive || combat.phase !== 'ACTION') return null;
     const pending = combat.pendingAttacks ?? [];

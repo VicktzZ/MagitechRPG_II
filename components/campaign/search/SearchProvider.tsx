@@ -12,6 +12,8 @@ import {
     type ReactElement,
     type ReactNode
 } from 'react'
+import { useChatContext } from '@contexts/chatContext'
+import { freeRollCommands } from './commands'
 import SearchDialog from './SearchDialog'
 import type { SearchCommand } from './types'
 
@@ -38,7 +40,36 @@ export function useSearchCommands(source: string, build: () => SearchCommand[]):
     useEffect(() => register?.(source, builder), [ register, source ])
 }
 
+/** O mesmo que `useSearchCommands`, como elemento: vale depois de um retorno antecipado do componente */
+export function SearchSource({ source, build }: { source: string; build: () => SearchCommand[] }): null {
+    useSearchCommands(source, build)
+    return null
+}
+
+const RECENT_KEY = 'campaign-search-recent'
+const MAX_RECENT = 5
+
+function readRecent(): string[] {
+    try {
+        const saved: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? '[]')
+        return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+        return []
+    }
+}
+
+function rememberRecent(id: string): void {
+    try {
+        const next = [ id, ...readRecent().filter(each => each !== id) ].slice(0, MAX_RECENT)
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+    } catch {
+        // sem armazenamento: só não há recentes
+    }
+}
+
 export function SearchProvider({ children }: { children: ReactNode }): ReactElement {
+    const { handleSendMessage, setIsChatOpen } = useChatContext()
+    const [ recent, setRecent ] = useState<string[]>([])
     const sources = useRef(new Map<string, Builder>())
     // Os comandos são uma foto tirada na abertura; null = busca fechada
     const [ commands, setCommands ] = useState<SearchCommand[] | null>(null)
@@ -55,6 +86,7 @@ export function SearchProvider({ children }: { children: ReactNode }): ReactElem
 
     const open = useCallback(() => {
         setCommands([ ...sources.current.values() ].flatMap(builder => builder.current()))
+        setRecent(readRecent())
         setChosen(null)
         setIsOpen(true)
     }, [])
@@ -88,14 +120,22 @@ export function SearchProvider({ children }: { children: ReactNode }): ReactElem
                     onClose={() => {
                         setIsOpen(false)
                     }}
+                    recent={recent}
+                    fromQuery={query =>
+                        freeRollCommands(query, notation => {
+                            setIsChatOpen(true)
+                            void handleSendMessage(notation)
+                        })
+                    }
                     onChoose={command => {
+                        rememberRecent(command.id)
                         setChosen(command)
                         setIsOpen(false)
                     }}
                     onExited={() => {
                         setCommands(null)
                         setChosen(null)
-                        chosen?.run()
+                        chosen?.run?.()
                     }}
                 />
             )}

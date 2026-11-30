@@ -1,7 +1,7 @@
 'use client'
 
-import { Close, Search } from '@mui/icons-material'
-import { Box, Dialog, IconButton, InputBase, Typography, useMediaQuery, type Theme } from '@mui/material'
+import { ArrowBack, Close, Search } from '@mui/icons-material'
+import { Box, Button, Dialog, IconButton, InputBase, Typography, useMediaQuery, type Theme } from '@mui/material'
 import useAutocomplete from '@mui/material/useAutocomplete'
 import { Fragment, useState, type HTMLAttributes, type ReactElement } from 'react'
 import { rankCommands } from './rankCommands'
@@ -15,21 +15,38 @@ interface SearchDialogProps {
     onClose: () => void
     onChoose: (command: SearchCommand) => void
     onExited: () => void
+    /** Ids escolhidos há pouco, para o grupo "Recentes" */
+    recent?: readonly string[]
+    /** Comandos que nascem do que foi digitado (rolagem livre) */
+    fromQuery?: (query: string) => SearchCommand[]
 }
 
 function SearchList({
     commands,
     onClose,
-    onChoose
-}: Pick<SearchDialogProps, 'commands' | 'onClose' | 'onChoose'>): ReactElement {
+    onChoose,
+    recent,
+    fromQuery
+}: Pick<SearchDialogProps, 'commands' | 'onClose' | 'onChoose' | 'recent' | 'fromQuery'>): ReactElement {
     const [ query, setQuery ] = useState('')
-    const results = rankCommands(commands, query)
+    // Segundo passo (e os seguintes): uma pilha; vazia = a lista principal
+    const [ steps, setSteps ] = useState<Array<{ title: string; commands: SearchCommand[] }>>([])
+    const step = steps[steps.length - 1]
+    const results = step
+        ? rankCommands(step.commands, query, { all: true, limit: 100 })
+        : [ ...(fromQuery?.(query) ?? []), ...rankCommands(commands, query, { recent }) ]
+
+    const back = (): void => {
+        setSteps(current => current.slice(0, -1))
+        setQuery('')
+    }
 
     const { getRootProps, getInputProps, getListboxProps, getOptionProps } = useAutocomplete<SearchCommand>({
         id: 'campaign-search',
         open: true,
         options: results,
         filterOptions: options => options,
+        getOptionDisabled: option => Boolean(option.disabled),
         getOptionLabel: option => option.title,
         isOptionEqualToValue: (option, value) => option.id === value.id,
         value: null,
@@ -38,10 +55,18 @@ function SearchList({
             if (reason !== 'reset') setQuery(value)
         },
         onChange: (_, option) => {
-            if (option) onChoose(option)
+            if (!option) return
+            if (!option.children) {
+                onChoose(option)
+                return
+            }
+            setSteps(current => [ ...current, { title: option.title, commands: option.children?.() ?? [] } ])
+            setQuery('')
         },
         onClose: (_, reason) => {
-            if (reason === 'escape') onClose()
+            if (reason !== 'escape') return
+            if (step) back()
+            else onClose()
         },
         autoHighlight: true,
         disableCloseOnSelect: true,
@@ -67,12 +92,29 @@ function SearchList({
                     autoFocus
                     fullWidth
                     inputProps={{ ...getInputProps(), 'aria-label': 'Pesquisar na campanha' }}
-                    placeholder="Pesquisar na campanha"
+                    onKeyDown={event => {
+                        if (event.key === 'Backspace' && step && query === '') back()
+                    }}
+                    placeholder={step ? `Escolha em ${step.title}` : 'Pesquisar na campanha'}
                 />
                 <IconButton onClick={onClose} aria-label="Fechar a busca" sx={{ width: 44, height: 44 }}>
                     <Close />
                 </IconButton>
             </Box>
+
+            {/* Fora da raiz do autocomplete: dentro dela o Enter no botão escolheria o item destacado */}
+            {step && (
+                <Button
+                    onClick={back}
+                    // O foco continua no campo
+                    onMouseDown={event => event.preventDefault()}
+                    startIcon={<ArrowBack />}
+                    color="secondary"
+                    sx={{ alignSelf: 'flex-start', minHeight: 44, mx: 1, mt: 0.5, textTransform: 'none' }}
+                >
+                    Voltar
+                </Button>
+            )}
 
             {results.length === 0 && (
                 <Typography role="status" variant="body2" sx={{ color: 'text.secondary', p: 2 }}>
@@ -123,7 +165,8 @@ function SearchList({
                                     px: 1.5,
                                     borderRadius: 1,
                                     cursor: 'pointer',
-                                    '&.Mui-focused, &.Mui-focusVisible': { bgcolor: 'action.selected' }
+                                    '&.Mui-focused, &.Mui-focusVisible': { bgcolor: 'action.selected' },
+                                    '&[aria-disabled="true"]': { opacity: 0.5, cursor: 'default' }
                                 }}
                             >
                                 <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -150,7 +193,9 @@ export default function SearchDialog({
     hasChosen,
     onClose,
     onChoose,
-    onExited
+    onExited,
+    recent,
+    fromQuery
 }: SearchDialogProps): ReactElement {
     const mobile = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'))
 
@@ -168,7 +213,13 @@ export default function SearchDialog({
             sx={{ zIndex: 1400, '& .MuiDialog-container': { alignItems: mobile ? 'stretch' : 'flex-start' } }}
             PaperProps={{ sx: { mt: { sm: 10 }, maxHeight: { sm: '70vh' } } }}
         >
-            <SearchList commands={commands} onClose={onClose} onChoose={onChoose} />
+            <SearchList
+                commands={commands}
+                onClose={onClose}
+                onChoose={onChoose}
+                recent={recent}
+                fromQuery={fromQuery}
+            />
         </Dialog>
     )
 }

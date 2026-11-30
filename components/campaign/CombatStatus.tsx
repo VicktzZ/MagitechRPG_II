@@ -29,6 +29,8 @@ import LeaveReachButton from './opportunity/LeaveReachButton';
 import OpportunityOffers from './opportunity/OpportunityOffers';
 import ReactionOffers from './reaction/ReactionOffers';
 import IncomingAttacks from './playerDashboard/attacks/IncomingAttacks';
+import { command, confirmStep } from './search/commands';
+import { SearchSource } from './search/SearchProvider';
 
 interface CombatStatusProps {
     campaignId: string;
@@ -185,6 +187,18 @@ function CombatStatus({
 
     return (
         <>
+            {/* Busca (Ctrl+K): os controles do card, só quando o card os oferece */}
+            <SearchSource
+                source="player:combat"
+                build={() => [
+                    ...(needsToRollInitiative ? [ command('player:combat:initiative', 'Combate', 'Rolar iniciativa', () => { setInitiativeDialogOpen(true); }, { suggested: true }) ] : []),
+                    ...(isUserTurn ? [
+                        command('player:combat:damage', 'Combate', 'Causar dano', () => { setActionDialog('damage'); }),
+                        command('player:combat:heal', 'Combate', 'Curar', () => { setActionDialog('heal'); }),
+                        confirmStep('player:combat:pass', 'Combate', 'Passar turno', () => { void calls.passTurn(); })
+                    ] : [])
+                ]}
+            />
             <Paper
                 elevation={0}
                 sx={{

@@ -11,6 +11,8 @@ import type { Combat } from '@models';
 import { font } from '@themes/tokens';
 import { pendingInitiative } from '@utils/combat/combatPanel';
 import { useState, type ReactElement } from 'react';
+import { command, confirmStep } from '../../search/commands';
+import { SearchSource } from '../../search/SearchProvider';
 import TurnOrderStrip from '../../combat/TurnOrderStrip';
 import { useTurnOrder } from '../../combat/useTurnOrder';
 import type { DamageHealKind } from './useDamageHealDialog';
@@ -56,6 +58,17 @@ export default function CombatPanelHeader({ combat, controls, onDamageHeal }: Co
                 borderColor: 'divider'
             }}
         >
+            {/* Busca (Ctrl+K): turno, dano, cura e encerrar (que mantém a confirmação) */}
+            <SearchSource
+                source="gm:combat-header"
+                build={() => [
+                    ...(initiative && waiting === 0 ? [ confirmStep('gm:combat:order', 'Combate', 'Definir ordem', () => { void controls.setInitiativeOrder(); }) ] : []),
+                    ...(initiative ? [] : [ confirmStep('gm:combat:next', 'Combate', 'Passar turno', () => { void controls.nextTurn(); }) ]),
+                    command('gm:combat:damage', 'Combate', 'Causar dano', () => { onDamageHeal('damage'); }),
+                    command('gm:combat:heal', 'Combate', 'Curar', () => { onDamageHeal('heal'); }),
+                    command('gm:combat:end', 'Combate', 'Encerrar combate', () => { setConfirmEnd(true); })
+                ]}
+            />
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                 <SportsKabaddiIcon sx={{ color: 'text.secondary' }} />
                 <Typography variant="h6" component="h2" sx={{ fontFamily: font.display }}>Combate</Typography>

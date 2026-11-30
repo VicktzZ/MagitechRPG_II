@@ -28,6 +28,9 @@ import DiceRollModal from '../misc/DiceRollModal'
 import { Add, Casino, Delete, Edit, Remove } from '@mui/icons-material'
 import type { Attributes, Expertises } from '@models'
 import { Dice } from '@models'
+import { scrollToId } from '../campaign/search/navCommands'
+import { diceCommands } from '../campaign/search/rollCommands'
+import { useSearchCommands } from '../campaign/search/SearchProvider'
 
 interface DicePersonalizationProps {
     onClose?: () => void
@@ -67,6 +70,16 @@ export default function CustomDices({ onClose, realtime = false, enableChatInteg
         setEditingDiceId,
         handleRollDice
     } = useCustomDices({ onClose, enableChatIntegration, realtime })
+
+    // Busca (Ctrl+K) da campanha; fora dela não há provedor e nada é registrado
+    useSearchCommands('player:dice', () =>
+        diceCommands(dices, {
+            roll: handleRollDice,
+            view: () => {
+                scrollToId('dados')
+            }
+        })
+    )
 
     const attributes: Array<keyof Attributes> = [ 'des', 'vig', 'log', 'sab', 'foc', 'car' ]
 

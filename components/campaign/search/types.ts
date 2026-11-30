@@ -9,5 +9,10 @@ export interface SearchCommand {
     keywords?: string
     /** Aparece com a busca vazia */
     suggested?: boolean
-    run: () => void
+    /** Aparece apagado e não pode ser escolhido; o motivo vai em `detail` */
+    disabled?: boolean
+    /** O que fazer ao escolher. Sem `run`, o comando tem um segundo passo */
+    run?: () => void
+    /** Segundo passo: perícias, "Rolar ou ver na ficha"... Só é montado ao escolher o item */
+    children?: () => SearchCommand[]
 }

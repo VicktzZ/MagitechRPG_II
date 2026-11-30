@@ -30,6 +30,12 @@ import { useSetMpSpent } from './actions/useSetMpSpent'
 import { campaignService } from '@services'
 import { errorMessage } from '@utils/errors'
 import { enqueueSnackbar } from 'notistack'
+import { combatantEffects } from '@utils/combat/effectDice'
+import { describeSheetPlan } from '@utils/sheetRoll'
+import { gmExpertiseCommand } from '../search/gmRollCommands'
+import { command, confirmStep } from '../search/commands'
+import { useSearchCommands } from '../search/SearchProvider'
+import { useGMExpertiseRoll } from './windows/useGMExpertiseRoll'
 
 /** Texto só para leitor de tela (o rótulo do número ao lado, que a tela mostra por ícone) */
 const srOnly = {
@@ -58,6 +64,45 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
     const metrics = getSheetMetrics(charsheet, campaign.mode, campaign.session?.combat)
     const [ playerAnchorEl, setPlayerAnchorEl ] = useState<null | HTMLElement>(null)
     const [ sectionAnchorEl, setSectionAnchorEl ] = useState<null | HTMLElement>(null)
+
+    // Busca (Ctrl+K): o mestre rola uma perícia pelo jogador, pela mesma regra da janela de perícias
+    const { planFor, roll } = useGMExpertiseRoll(charsheet, combatantEffects(campaign.session?.combat, charsheet.id))
+    useSearchCommands(`gm:expertise:${charsheet.id}`, () => [
+        gmExpertiseCommand({
+            sheetId: charsheet.id ?? '',
+            name: charsheet.name || 'Sem nome',
+            expertises: Object.keys(charsheet.expertises ?? {}),
+            describe: expertise => {
+                const plan = planFor(expertise)
+                return plan ? describeSheetPlan(plan) : null
+            },
+            roll: expertise => {
+                void roll(expertise)
+            }
+        })
+    ])
+
+    // Busca (Ctrl+K): as ações do menu do cartão
+    useSearchCommands(`gm:player:${charsheet.id}`, () => {
+        const group = 'Ações do jogador'
+        const who = charsheet.name || 'Sem nome'
+        const id = (action: string): string => `gm:player:${charsheet.id}:${action}`
+        return [
+            command(id('item'), group, `${who}: adicionar item`, actions.openAddItem),
+            ...(actions.canGrantEvolution
+                ? [
+                    confirmStep(id('evolution'), group, `${who}: conceder ponto de evolução`, () => {
+                        void actions.grantEvolutionPoint()
+                    })
+                ]
+                : []),
+            command(id('notify'), group, `${who}: enviar notificação`, actions.openNotification),
+            command(id('reductions'), group, `${who}: redução temporária`, actions.openReductions),
+            command(id('remove'), group, `${who}: remover da campanha`, actions.openRemove, {
+                keywords: 'banir expulsar'
+            })
+        ]
+    })
 
     const stats = charsheet.stats
     const spacedMoney = useNumbersWithSpaces()

@@ -18,6 +18,8 @@ import {
     MessageList 
 } from './chatComponents';
 import { useUnreadMessages } from './chatComponents/useUnreadMessages';
+import { command } from './search/commands';
+import { SearchSource } from './search/SearchProvider';
 
 export default function SessionChat() {
     const { campaign } = useCampaignContext();
@@ -165,78 +167,83 @@ export default function SessionChat() {
     const closeSnackbar = useCallback(() => setSnackbarOpen(false), []);
 
     return (
-        <ChatWrapper 
-            isChatOpen={isChatOpen} 
-            setIsChatOpen={setIsChatOpen}
-            unreadCount={unreadCount}
-        >
-            <Paper 
-                elevation={0}
-                sx={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    bgcolor: 'transparent',
-                    borderRadius: 0
-                }}
+        <>
+            {isAdmin && (
+                <SearchSource source="gm:test" build={() => [ command('gm:test', 'Mestre', 'Solicitar teste', openTestModal, { keywords: 'pedir rolagem pericia' }) ]} />
+            )}
+            <ChatWrapper 
+                isChatOpen={isChatOpen} 
+                setIsChatOpen={setIsChatOpen}
+                unreadCount={unreadCount}
             >
-                <ChatHeader
-                    messageCount={messages.length}
-                    isAdmin={!!isAdmin}
-                    combat={campaign.session?.combat}
-                    campaignId={campaign.id}
-                    onTestClick={openTestModal}
-                />
-
-                <MessageList
-                    ref={chatBoxRef}
-                    messages={messages}
-                    currentUserId={session?.user?.id}
-                    adminIds={campaign.admin || []}
-                    onScroll={handleScroll}
-                    hasMore={hasMore}
-                    loadingOlder={loadingOlder}
-                    onLoadOlder={handleLoadOlder}
-                    loadError={!!chatError}
-                />
-
-                <div ref={messagesEndRef} style={{ height: 0 }} />
-
-                <MessageInput onSendMessage={handleSendMessage} />
-
-                {/* Modais e Snackbar */}
-                <TestModal
-                    open={isTestModalOpen}
-                    onClose={closeTestModal}
-                    onConfirm={(data) => { void requestTest(data); }}
-                    campaign={campaign}
-                />
-
-                <TestDialog
-                    open={!!pendingTest}
-                    expertise={pendingTest?.expertise}
-                    rolling={rolling}
-                    onRoll={() => { void rollPending(); }}
-                    onClose={dismissPending}
-                />
-
-                <Snackbar
-                    open={snackbarOpen}
-                    autoHideDuration={6000}
-                    onClose={closeSnackbar}
-                    anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+                <Paper 
+                    elevation={0}
+                    sx={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        bgcolor: 'transparent',
+                        borderRadius: 0
+                    }}
                 >
-                    <Alert
-                        onClose={closeSnackbar}
-                        severity={snackbarSeverity}
-                        sx={{ width: '100%', whiteSpace: 'pre-line' }}
-                    >
-                        {snackbarMessage}
-                    </Alert>
-                </Snackbar>
+                    <ChatHeader
+                        messageCount={messages.length}
+                        isAdmin={!!isAdmin}
+                        combat={campaign.session?.combat}
+                        campaignId={campaign.id}
+                        onTestClick={openTestModal}
+                    />
 
-            </Paper>
-        </ChatWrapper>          
+                    <MessageList
+                        ref={chatBoxRef}
+                        messages={messages}
+                        currentUserId={session?.user?.id}
+                        adminIds={campaign.admin || []}
+                        onScroll={handleScroll}
+                        hasMore={hasMore}
+                        loadingOlder={loadingOlder}
+                        onLoadOlder={handleLoadOlder}
+                        loadError={!!chatError}
+                    />
+
+                    <div ref={messagesEndRef} style={{ height: 0 }} />
+
+                    <MessageInput onSendMessage={handleSendMessage} />
+
+                    {/* Modais e Snackbar */}
+                    <TestModal
+                        open={isTestModalOpen}
+                        onClose={closeTestModal}
+                        onConfirm={(data) => { void requestTest(data); }}
+                        campaign={campaign}
+                    />
+
+                    <TestDialog
+                        open={!!pendingTest}
+                        expertise={pendingTest?.expertise}
+                        rolling={rolling}
+                        onRoll={() => { void rollPending(); }}
+                        onClose={dismissPending}
+                    />
+
+                    <Snackbar
+                        open={snackbarOpen}
+                        autoHideDuration={6000}
+                        onClose={closeSnackbar}
+                        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+                    >
+                        <Alert
+                            onClose={closeSnackbar}
+                            severity={snackbarSeverity}
+                            sx={{ width: '100%', whiteSpace: 'pre-line' }}
+                        >
+                            {snackbarMessage}
+                        </Alert>
+                    </Snackbar>
+
+                </Paper>
+            </ChatWrapper>          
+        </>
     );
 }

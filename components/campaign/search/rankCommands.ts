@@ -11,13 +11,26 @@ function score(command: SearchCommand, query: string): number {
 }
 
 /** Os resultados, melhores primeiro e com cada grupo junto (o grupo entra na posição do seu melhor item) */
-export function rankCommands(commands: readonly SearchCommand[], query: string, limit = MAX_RESULTS): SearchCommand[] {
+export function rankCommands(
+    commands: readonly SearchCommand[],
+    query: string,
+    /** `all`: com a busca vazia mostra tudo, não só os sugeridos (segundo passo) */
+    /** `recent`: ids escolhidos há pouco; com a busca vazia vêm primeiro, no grupo "Recentes" */
+    {
+        limit = MAX_RESULTS,
+        all = false,
+        recent = []
+    }: { limit?: number; all?: boolean; recent?: readonly string[] } = {}
+): SearchCommand[] {
     const needle = normalizeSearchText(query)
+    const recents = needle
+        ? []
+        : recent.flatMap(id => commands.filter(each => each.id === id).map(each => ({ ...each, group: 'Recentes' })))
     const found = needle
         ? commands
             .filter(each => matchesSearch(`${each.title} ${each.group} ${each.keywords ?? ''}`, needle))
             .sort((a, b) => score(a, needle) - score(b, needle))
-        : commands.filter(each => each.suggested)
+        : [ ...recents, ...commands.filter(each => (all || each.suggested) && !recent.includes(each.id)) ]
 
     const groups = new Map<string, SearchCommand[]>()
     for (const each of found.slice(0, limit)) {
