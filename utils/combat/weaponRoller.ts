@@ -5,6 +5,7 @@ import { buildActionRollText } from './actionRollMessage';
 import { applyCritMultiplier, critMargin, critMarginLabel, DEFAULT_CRIT_MULTIPLIER } from './critical';
 import { effectDice, type EffectDice } from './effectDice';
 import { rollHitTest, type HitTestResult } from './hitTest';
+import { halveDiceFormula, halveExtraSpec } from './lightAttack';
 import { rollExtraDice } from './passives/roller';
 import { rollSpecs, sumSegments, type ExtraSegment, type ExtraSpec } from './passives/rolls';
 import { STEALTH_DAMAGE_MULTIPLIER, STEALTH_EXTRA_D20 } from './stealth';
@@ -26,9 +27,13 @@ export interface WeaponDamageResult {
     critMultiplier?: number;
     /** Atacou furtivo: `total` já é o dano rolado vezes `STEALTH_DAMAGE_MULTIPLIER` */
     stealth?: boolean;
+    /** Ataque leve: os dados e o dano adicional já saíram pela metade (`lightAttack.ts`) */
+    light?: boolean;
 }
 
 export interface WeaponRollOptions {
+    /** Ataque leve (ação Bônus): metade dos dados e do dano adicional */
+    light?: boolean;
     /** O atacante está com o efeito Furtivo (ver `stealth.ts`) */
     stealth?: boolean;
     /** O que as passivas e os efeitos de habilidade somam ao dano (`passives/rolls.ts`); o Furtivo dobra a soma toda */
@@ -79,11 +84,17 @@ export function rollWeaponDamage(weapon: Weapon, isCritical: boolean, options: W
     const trimmed = String(formula ?? '').trim();
     if (!trimmed) return null;
 
-    const result = rollDice(trimmed);
+    const light = Boolean(options.light);
+    const halved = light ? halveDiceFormula(trimmed) : null;
+    const used = halved ?? trimmed;
+    // Fórmula que não dá para cortar nos dados: rola inteira e corta o total
+    const cut = (value: number): number => (light && halved === null ? Math.floor(value / 2) : value);
+
+    const result = rollDice(used);
 
     // Os acréscimos (passivas e habilidades) entram no dano; o Furtivo dobra a soma toda
     const withExtras = (rolled: number, notation: string, display: string): WeaponDamageResult => {
-        const extras = rollSpecs(options.extras ?? [], rollExtraDice);
+        const extras = rollSpecs(light ? (options.extras ?? []).map(halveExtraSpec) : options.extras ?? [], rollExtraDice);
         return {
             notation,
             display,
@@ -92,14 +103,15 @@ export function rollWeaponDamage(weapon: Weapon, isCritical: boolean, options: W
             extras,
             isCritical,
             ...(byMultiplier ? { critMultiplier: multiplier } : {}),
-            ...(stealth ? { stealth } : {})
+            ...(stealth ? { stealth } : {}),
+            ...(light ? { light } : {})
         };
     };
 
-    if (result && !result.error) return withExtras(result.total, trimmed, result.display ?? `[${result.rolls.join(', ')}]`);
+    if (result && !result.error) return withExtras(cut(result.total), used, result.display ?? `[${result.rolls.join(', ')}]`);
 
-    const numeric = Number(trimmed);
-    if (Number.isFinite(numeric)) return withExtras(numeric, trimmed, `${numeric}`);
+    const numeric = Number(used);
+    if (Number.isFinite(numeric)) return withExtras(cut(numeric), used, `${numeric}`);
 
     return null;
 }
@@ -128,7 +140,7 @@ export function buildDamageMessageText(playerName: string, weapon: Weapon, damag
         kind: 'arma',
         player: playerName,
         title: weapon.name,
-        detail: [ damage.isCritical ? 'Dano crítico' : 'Dano', weapon.effect?.effectType ].filter(Boolean).join(' · '),
+        detail: [ damage.light ? 'Ataque leve' : null, damage.isCritical ? 'Dano crítico' : 'Dano', weapon.effect?.effectType ].filter(Boolean).join(' · '),
         critical: damage.isCritical,
         ...(damage.critMultiplier ? { multiplier: damage.critMultiplier } : {}),
         ...(damage.stealth ? { stealth: true } : {}),

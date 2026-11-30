@@ -35,6 +35,18 @@ export default function WeaponCombatActions({ weapon, onHit, onDamage, variant =
                     Acerto
                 </Button>
             </Tooltip>
+            <Tooltip title="Ataque leve: gasta a ação Bônus e causa metade dos dados e do dano adicional. O dano rolado depois já sai pela metade.">
+                <Button
+                    size="small"
+                    variant="outlined"
+                    color="secondary"
+                    aria-label={`Rolar ataque leve de ${weapon.name}`}
+                    onClick={(event) => { void onHit(weapon, event, true) }}
+                    sx={{ textTransform: 'none' }}
+                >
+                    Leve
+                </Button>
+            </Tooltip>
             <Tooltip title={hitCritical ? `Acerto crítico: o dano sai crítico (${weapon.effect?.critValue || `${weapon.effect?.value || '—'} × 2`})` : `Rolar dano (${weapon.effect?.value || '—'})`}>
                 <Button
                     size="small"

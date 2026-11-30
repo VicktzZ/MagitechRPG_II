@@ -63,8 +63,18 @@ export function useWeaponRolls() {
         if (!isChatOpen) setIsChatOpen(true);
     };
 
-    const handleWeaponHit = async (weapon: Weapon, e: ReactMouseEvent) => {
+    // Ataque leve (ação Bônus, metade do dano): a marca vale para o dano até o próximo acerto desta arma
+    const lightKey = (weapon: Weapon): string => `${markKey(weapon)}:leve`;
+    const awaitingAttack = (weapon: Weapon) => (charsheet?.id ? findAwaitingDamage(campaign?.session?.combat?.pendingAttacks, charsheet.id, weapon.name, 'weapon') : undefined);
+
+    const handleWeaponHit = async (weapon: Weapon, e: ReactMouseEvent, light: boolean = false) => {
         e.stopPropagation();
+        if (light && targeting.opportunity.active) {
+            enqueueSnackbar('O ataque leve usa a ação Bônus: não serve como ataque de oportunidade nem contra-ataque. Desmarque a oportunidade para usar.', { variant: 'warning' });
+            return;
+        }
+        // Lido antes de declarar: trocar um ataque normal por um leve (ou o contrário) gasta a ação do novo
+        const wasLight = awaitingAttack(weapon)?.light === true;
         // Ataque de oportunidade (um inimigo saiu do alcance dele): só arma branca, e a ação gasta é a Reação. Antes de rolar, para não deixar rolagem solta no chat
         const opportunity = targeting.opportunity.active;
         // Contra-ataque dado por uma reação (Xeque-Mate, Resposta Tática...): bônus no acerto, crítico garantido; a habilidade já gastou a Reação e pode liberar qualquer arma
@@ -89,13 +99,15 @@ export function useWeaponRolls() {
                     ...hitBonus.notes,
                     ...(counter && counterBonus !== 0 ? [ `${counter.source}: ${counterBonus > 0 ? '+' : '−'}${Math.abs(counterBonus)} no acerto` ] : []),
                     ...marginCut.fromPassives.notes,
-                    ...marginCut.fromEffects.notes
+                    ...marginCut.fromEffects.notes,
+                    ...(light ? [ 'ataque leve (ação Bônus)' ] : [])
                 ]
             },
             critMarginReduction: marginCut.fromPassives.reduction + marginCut.fromEffects.reduction
         });
         const critical = hit.critical || counter?.guaranteedCrit === true;
         setHitCritical(markKey(weapon), critical);
+        setHitCritical(lightKey(weapon), light);
         const playerName = charsheet?.name || session?.user?.name || 'Jogador';
         await sendCombatChatMessage(buildHitMessageText(playerName, weapon, hit, counter?.guaranteedCrit ? counter.source : undefined));
 
@@ -110,14 +122,15 @@ export function useWeaponRolls() {
             bonus: hit.bonus,
             ...(hit.keep === 'lowest' ? { keep: 'lowest' } : {}),
             ...(critical ? { critical: true } : {}),
+            ...(light ? { light: true } : {}),
             // Corpo a corpo (arma branca): as reações do alvo Resposta Tática e Retaliação só valem contra ele
             ...(isOpportunityWeapon(weapon) ? { melee: true } : {})
         }, { opportunity });
-        if (!declared || !isNew || !campaign?.id || !charsheet?.id) return;
+        if (!declared || (!isNew && wasLight === light) || !campaign?.id || !charsheet?.id) return;
 
-        // Atacar gasta a ação Padrão (a Reação, no ataque de oportunidade): é aviso, nunca trava (o mestre decide). O contra-ataque não gasta ação: a reação que o deu já gastou a Reação
+        // Atacar gasta a ação Padrão (Bônus no ataque leve; Reação no ataque de oportunidade): é aviso, nunca trava (o mestre decide). O contra-ataque não gasta ação: a reação que o deu já gastou a Reação
         if (counter) return;
-        const execution = opportunity ? 'Reação' : 'Padrão';
+        const execution = light ? 'Bônus' : opportunity ? 'Reação' : 'Padrão';
         try {
             await campaignService.spendCombatAction(campaign.id, { combatantId: charsheet.id, execution });
         } catch (error) {
@@ -140,6 +153,7 @@ export function useWeaponRolls() {
         const counterExtras = awaiting?.counter?.extraDice ? [ { source: awaiting.counter.source, dice: [ awaiting.counter.extraDice ], flat: 0, sameDie: 0 } ] : [];
         const extras = [ ...weaponDamageSpecs(passives, context, weapon), ...effectDamageSpecs(myEffects, context, 'weapon', weapon), ...counterExtras ];
         const result = rollWeaponDamage(weapon, critical, {
+            light: hitMarks.has(lightKey(weapon)) || awaiting?.light === true,
             stealth: isCombatantStealthy(campaign?.session?.combat, charsheet?.id),
             extras,
             critMultiplier: critMultiplier(critMultiplierSources(passives, context, 'weapon'))

@@ -29,6 +29,8 @@ export interface AttackDeclaration {
     /** Vale o **menor** d20 (a desvantagem dos efeitos passou das vantagens); sem isso vale o maior. O mestre precisa saber para refazer o total com d20 extras */
     keep?: 'lowest';
     critical?: boolean;
+    /** Ataque leve (ação Bônus): o dano que se juntar a ele já vem pela metade */
+    light?: boolean;
     /** Tamanho da área do ataque em metros; vazio = alvo único */
     areaMeters?: number;
     /** O ataque é corpo a corpo (arma branca): as reações Resposta Tática e Retaliação só valem contra ele. Quem declara a arma sabe; sem isto vale "não é" */
@@ -123,6 +125,7 @@ export function sanitizeAttackDeclaration(raw: unknown): AttackDeclaration | nul
         ...(entry['keep'] === 'lowest' ? { keep: 'lowest' as const } : {}),
         ...(attackType ? { attackType } : {}),
         ...(entry['critical'] === true ? { critical: true } : {}),
+        ...(entry['light'] === true ? { light: true } : {}),
         ...(areaMeters ? { areaMeters } : {}),
         ...(entry['melee'] === true ? { melee: true } : {})
     };

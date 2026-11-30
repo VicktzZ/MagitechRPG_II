@@ -264,6 +264,10 @@ do efeito, e não pode ser conjurado. O MP extra por estágio ao conjurar (`calc
 - Onde aparece: cartão da ficha (`subcomponents/Magic.tsx`, `Magics.tsx`), tela do jogador na campanha (`SpellsSection.tsx`, que também recusa
   conjurar estágio bloqueado) e detalhe da ficha do mestre (`SpellsTab.tsx`, `charsheetEdit.ts`).
 
+## Ataque leve com arma
+
+Regra do dono (29/11/2026): como ação **Bônus**, o jogador faz um ataque com a arma que causa **metade dos dados e do dano adicional** (`utils/combat/lightAttack.ts`; **entrou sem teste rodado, build ou tela: a primeira coisa a conferir se algo estranhar**). Botão **"Leve"** nas ações da arma (inventário) e no quadrado da arma na seção Ações. O teste de acerto é o normal; o dano rolado depois (e o crítico) sai pela metade até o próximo acerto daquela arma, e o ataque pendente leva `light` (chip no cartão do mestre). **Premissas minhas, a rever:** de cada `NdF` sai metade da quantidade e o dado ímpar entra com metade das faces (1d8 vira 1d4, 3d6 vira 1d6+1d3); fixo para baixo; o Furtivo e o multiplicador do crítico valem sobre o valor já cortado; não serve de ataque de oportunidade nem contra-ataque; sem limite de armas nas mãos. O ataque manual do mestre não tem o botão (ele digita o dano).
+
 ## Reduções temporárias (mestre)
 
 LP, MP e AP máximos e perícias podem ser reduzidos pelo menu do cartão do jogador e pelo resumo ("Redução temporária"; **entrou sem teste de rota, build ou tela: a primeira coisa a conferir se algo estranhar**). Regra pura em `utils/tempReductions.ts`, rota `POST /api/charsheet/[id]/reductions` (transação). A redução é aplicada **no valor gravado** (`stats.max*` e `expertises.<nome>.value`) e `reductions` na ficha guarda quanto está tirado; por isso barras, cura, combate e rolagens já a respeitam. O pedido diz o **total** reduzido (0 devolve). LP e MP atuais só são cortados para caber no máximo novo (devolver não cura); o AP atual anda junto com o máximo. Sem duração automática: o mestre devolve. Não vale para criaturas.
