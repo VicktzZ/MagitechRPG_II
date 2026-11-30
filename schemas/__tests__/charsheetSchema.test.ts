@@ -22,11 +22,19 @@ describe('charsheetSchema', () => {
             expect(paths(create.safeParse(sheet))).toEqual(expect.arrayContaining([ 'points.attributes', 'points.expertises' ]));
         });
 
-        test('atributo acima de 30 e perícia acima de 10 são recusados', () => {
+        test('atributo acima de 30 e perícia acima de 15 são recusados', () => {
             const sheet = healthy();
             sheet.attributes.foc = 31;
-            sheet.expertises.Luta.value = 11;
+            sheet.expertises.Luta.value = 16;
             expect(paths(create.safeParse(sheet))).toEqual(expect.arrayContaining([ 'attributes.foc', 'expertises.Luta.value' ]));
+        });
+
+        test('perícia aceita até +15, e o piso negativo continua -10', () => {
+            const sheet = healthy();
+            sheet.expertises.Luta.value = 15;
+            expect(paths(create.safeParse(sheet))).not.toContain('expertises.Luta.value');
+            sheet.expertises.Luta.value = -11;
+            expect(paths(create.safeParse(sheet))).toContain('expertises.Luta.value');
         });
 
         test('sistema padrão exige classe, raça e linhagem; sistema customizado e edição não', () => {
