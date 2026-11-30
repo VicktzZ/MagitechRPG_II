@@ -8,6 +8,14 @@
 export const CHAT_PAGE_SIZE = 100;
 export const CHAT_MAX_PAGE_SIZE = 200;
 
+/** Tipos de mensagem que são rolagem (valores de MessageType); o texto comum e o log de combate nunca são */
+const ROLL_MESSAGE_TYPES: readonly string[] = [ 'roll', 'dice', 'expertise', 'error' ];
+
+/** Com "Rolar em privado" ligado, toda rolagem sai marcada como privada. 'error' entra porque repete a notação digitada */
+export function withRollPrivacy<T extends { type?: string, isPrivate?: boolean }>(message: T, privateRolls: boolean): T {
+    return privateRolls && ROLL_MESSAGE_TYPES.includes(message.type ?? '') ? { ...message, isPrivate: true } : message;
+}
+
 interface TimedMessage {
     id?: string;
     timestamp?: string;

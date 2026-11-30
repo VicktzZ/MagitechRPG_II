@@ -13,7 +13,7 @@ import {
     Typography,
     useTheme
 } from '@mui/material';
-import { Chat, SmartToy, AdminPanelSettings, Casino } from '@mui/icons-material';
+import { Chat, SmartToy, AdminPanelSettings, Casino, Lock } from '@mui/icons-material';
 import { DiceMessage } from '@components/misc';
 import { MessageType } from '@enums';
 import { color } from '@themes/tokens';
@@ -158,6 +158,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>(function M
                                         border: isCombatLog || isDiceMessage
                                             ? '2px solid'
                                             : '1px solid',
+                                        borderStyle: msg.isPrivate ? 'dashed' : 'solid',
                                         borderColor: isCombatLog
                                             ? alpha(theme.palette.error.main, 0.5)
                                             : isDiceMessage 
@@ -243,6 +244,17 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>(function M
                                             />
                                         )}
                                             
+                                        {msg.isPrivate && (
+                                            <Chip
+                                                icon={<Lock />}
+                                                label="PRIVADO"
+                                                title="Só o mestre vê esta mensagem"
+                                                size="small"
+                                                variant="outlined"
+                                                sx={{ fontWeight: 600, fontSize: '0.75rem', height: 20 }}
+                                            />
+                                        )}
+
                                         {/* Timestamp */}
                                         {msg.timestamp && (
                                             <Typography 

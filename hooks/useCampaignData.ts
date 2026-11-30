@@ -118,11 +118,11 @@ export function useCampaignData({ campaignCode, userId, onChange }: UseCampaignD
     // O chat só abre para membros: quem ainda escolhe a ficha para entrar não precisa do histórico
     const isMember =
         !!userId && !!c && (c.admin?.includes(userId) || c.players?.some(player => player.userId === userId))
-    const { messages, chat } = useCampaignChatFeed({ campaignId: c?.id, enabled: !!isMember, legacyMessages })
+    const isGM = !!userId && !!c?.admin?.includes(userId)
+    const { messages, chat } = useCampaignChatFeed({ campaignId: c?.id, enabled: !!isMember, legacyMessages, isGM })
 
     // Dados que só o mestre vê (defesas das criaturas e matriz de percepção): moram à parte, nunca no documento da campanha, e o navegador do mestre os junta de volta
     // nas criaturas e no combate, então o resto da tela continua lendo `campaign.custom.creatures` e `session.combat.unseen` como sempre. Os jogadores não abrem esse listener.
-    const isGM = !!userId && !!c?.admin?.includes(userId)
     const { creatureDefenses, awareness } = useGmData({ campaignId: c?.id, enabled: isGM })
 
     // Campanha sem as mensagens, estabilizada por conteúdo: um snapshot que só

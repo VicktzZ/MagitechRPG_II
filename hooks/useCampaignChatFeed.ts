@@ -23,6 +23,8 @@ interface UseCampaignChatFeedOptions {
     enabled: boolean;
     /** Mensagens antigas que ainda estão na lista `session.messages` da campanha */
     legacyMessages: Message[];
+    /** O usuário é mestre: acompanha também as rolagens privadas (os jogadores nem abrem esse listener) */
+    isGM: boolean;
 }
 
 /**
@@ -32,7 +34,7 @@ interface UseCampaignChatFeedOptions {
  * CHAT_PAGE_SIZE em tempo real e `loadOlder` busca páginas anteriores pela API. As antigas
  * (lista dentro da campanha, até serem migradas) entram na mesma lista, sem repetir.
  */
-export function useCampaignChatFeed({ campaignId, enabled, legacyMessages }: UseCampaignChatFeedOptions) {
+export function useCampaignChatFeed({ campaignId, enabled, legacyMessages, isGM }: UseCampaignChatFeedOptions) {
     const { ready: authReady, uid } = useFirebaseAuth();
 
     // Tudo o que o listener já entregou. Acumula: quando chega mensagem nova, a mais velha da
@@ -77,6 +79,30 @@ export function useCampaignChatFeed({ campaignId, enabled, legacyMessages }: Use
         );
     }, [ campaignId, enabled, authReady, uid ]);
 
+    // ponytail: só as últimas CHAT_PAGE_SIZE privadas; paginar se o mestre precisar de histórico mais antigo.
+    // Ficam fora de `live`/`older` porque o cursor de "carregar anteriores" é um ID da coleção pública.
+    const [ privates, setPrivates ] = useState<Message[]>([]);
+
+    useEffect(() => {
+        setPrivates([]);
+        if (!campaignId || !enabled || !isGM || !authReady) return;
+
+        const recent = query(
+            collection(db, 'campaigns', campaignId, 'gmMessages'),
+            orderBy('timestamp', 'desc'),
+            limit(CHAT_PAGE_SIZE)
+        );
+
+        return onSnapshot(
+            recent,
+            (snapshot) => { setPrivates(snapshot.docs.map(doc => doc.data() as Message)); },
+            (snapshotError) => {
+                console.error('[Chat] Erro ao ler as rolagens privadas do mestre:', snapshotError);
+                setError(snapshotError);
+            }
+        );
+    }, [ campaignId, enabled, isGM, authReady, uid ]);
+
     const loadOlder = useCallback(async () => {
         if (!campaignId || loadingRef.current) return;
 
@@ -104,8 +130,8 @@ export function useCampaignChatFeed({ campaignId, enabled, legacyMessages }: Use
     }, [ campaignId, older, live ]);
 
     const messages = useMemo(
-        () => mergeChatMessages(legacyMessages, older, live),
-        [ legacyMessages, older, live ]
+        () => mergeChatMessages(legacyMessages, older, live, privates),
+        [ legacyMessages, older, live, privates ]
     );
 
     const chat: CampaignChat = useMemo(() => ({

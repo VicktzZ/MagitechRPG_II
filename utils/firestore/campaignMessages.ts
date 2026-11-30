@@ -30,6 +30,9 @@ function campaignRef(campaignId: string) {
 
 const messagesOf = (campaignId: string) => campaignRef(campaignId).collection('messages');
 
+/** Rolagens privadas do mestre: campaigns/{campaignId}/gmMessages, que só o mestre lê (firestore.rules) */
+const privateMessagesOf = (campaignId: string) => campaignRef(campaignId).collection('gmMessages');
+
 const isAlreadyExists = (error: unknown): boolean => (error as { code?: unknown })?.code === ALREADY_EXISTS;
 
 /**
@@ -37,8 +40,10 @@ const isAlreadyExists = (error: unknown): boolean => (error as { code?: unknown 
  * clique duplo) não duplica nem sobrescreve. Devolve false se o ID já existia.
  */
 export async function appendCampaignMessage(campaignId: string, message: Message): Promise<boolean> {
+    // A marca `isPrivate` decide a coleção: mensagem privada nunca entra no chat que os jogadores leem
+    const collection = message.isPrivate ? privateMessagesOf(campaignId) : messagesOf(campaignId);
     try {
-        await messagesOf(campaignId).doc(message.id).create(stripUndefined({ ...message }));
+        await collection.doc(message.id).create(stripUndefined({ ...message }));
         return true;
     } catch (error) {
         if (isAlreadyExists(error)) return false;
@@ -81,6 +86,7 @@ export async function listCampaignMessages(
 /** Apaga todas as mensagens da campanha (o Firestore não apaga subcoleções junto com o documento) */
 export async function deleteCampaignMessages(campaignId: string): Promise<void> {
     await admin.firestore().recursiveDelete(messagesOf(campaignId));
+    await admin.firestore().recursiveDelete(privateMessagesOf(campaignId));
 }
 
 // ─────────────────────────────────────────────

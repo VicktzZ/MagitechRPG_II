@@ -1,6 +1,6 @@
 import { messageService } from '@services'
 import { useCampaignContext } from './campaignContext'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { createDiceMessage, rollDice, rollSeparateDice } from '@utils/diceRoller'
 import { MessageType } from '@enums'
@@ -9,6 +9,7 @@ import { chatContext, chatMessagesContext } from './chatContext'
 import { useMediaQuery, type Theme } from '@mui/material'
 import type { TempMessage } from '@models/types/session'
 import type { Message } from '@models'
+import { withRollPrivacy } from '@utils/chatMessages'
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
     // Aberto por padrão só quando cabe ao lado do conteúdo (lg+); abaixo disso ele cobre a página
@@ -20,9 +21,36 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const campaignCode = campaign.campaignCode
 
+    // "Rolar em privado" do mestre, lembrado neste navegador por campanha
+    const isGM = !!session?.user?.id && !!campaign.admin?.includes(session.user.id)
+    const storageKey = `gm-private-rolls:${campaign.id}`
+    const [ storedPrivateRolls, setStoredPrivateRolls ] = useState(false)
+    const privateRolls = isGM && storedPrivateRolls
+    // Lido por referência: um botão que guardou um `sendMessage` antigo nunca manda em público depois de a chave ser ligada
+    const privateRollsRef = useRef(privateRolls)
+    privateRollsRef.current = privateRolls
+
+    useEffect(() => {
+        try {
+            setStoredPrivateRolls(window.localStorage.getItem(storageKey) === '1')
+        } catch {
+            setStoredPrivateRolls(false)
+        }
+    }, [ storageKey ])
+
+    const setPrivateRolls = useCallback((on: boolean) => {
+        setStoredPrivateRolls(on)
+        try {
+            window.localStorage.setItem(storageKey, on ? '1' : '0')
+        } catch {
+            // sem armazenamento: a escolha vale só até recarregar
+        }
+    }, [ storageKey ])
+
     const sendMessage = useCallback(async (newMessage: Message, scrollToBottom: () => void = () => {}) => {
+        // Ponto único por onde passa tudo o que o navegador manda ao chat: a privacidade se decide aqui
         const messageWithTimestamp = {
-            ...newMessage,
+            ...withRollPrivacy(newMessage, privateRollsRef.current),
             timestamp: new Date().toISOString(),
             tempId: Date.now().toString(),
             isPending: true
@@ -119,8 +147,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         isChatOpen,
         setIsChatOpen,
         sendMessage,
-        handleSendMessage
-    }), [ isChatOpen, sendMessage, handleSendMessage ])
+        handleSendMessage,
+        privateRolls,
+        setPrivateRolls
+    }), [ isChatOpen, sendMessage, handleSendMessage, privateRolls, setPrivateRolls ])
 
     const messagesValue = useMemo(() => ({
         messages,

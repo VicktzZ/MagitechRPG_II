@@ -8,6 +8,9 @@ interface ChatContextData {
     setIsChatOpen: (open: boolean) => void
     sendMessage: (message: Message, scrollToBottom?: () => void) => Promise<boolean>
     handleSendMessage: (textOrMessage: string | Message, type?: MessageType) => Promise<void>
+    /** Só vale para o mestre: ligado, as rolagens dele saem privadas */
+    privateRolls: boolean
+    setPrivateRolls: (on: boolean) => void
 }
 
 interface ChatMessagesContextData {
