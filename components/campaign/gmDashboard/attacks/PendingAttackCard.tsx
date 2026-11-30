@@ -34,6 +34,7 @@ export default function PendingAttackCard({ attack }: { attack: PendingAttackDat
                 <Typography sx={{ fontFamily: font.display, fontWeight: 600 }}>{attack.attackerName} → {attack.targetName}</Typography>
                 <Chip size="small" label={`${attack.name}${attack.attackType ? ` · ${attack.attackType}` : ''}`} />
                 {attack.critical && <Chip size="small" color="warning" label="Crítico" />}
+                {attack.light && <Chip size="small" variant="outlined" label="Ataque leve (metade do dano)" />}
                 {attack.opportunity && !attack.counter && <Chip size="small" color="info" variant="outlined" label="Ataque de oportunidade" />}
                 {attack.counter && <Chip size="small" color="info" label={`Contra-ataque (${attack.counter.source}): ${describeCounter(attack.counter)}`} />}
                 {attack.melee && <Chip size="small" variant="outlined" label="Corpo a corpo" />}

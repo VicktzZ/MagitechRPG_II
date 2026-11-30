@@ -191,9 +191,28 @@ export default function ActionsSection(): ReactElement | null {
 
     /** Dano e Crítico da arma que já acertou e espera o dano; Efetuar da magia conjurada com sucesso */
     const extrasOf = (tile: ActionTile): ReactElement | undefined => {
-        if (tile.kind === 'weapon' && findAwaitingDamage(combat.pendingAttacks, me.id, tile.weapon.name, 'weapon')) {
+        if (tile.kind === 'weapon') {
+            const awaitingDamage = Boolean(findAwaitingDamage(combat.pendingAttacks, me.id, tile.weapon.name, 'weapon'));
+            // Ataque leve: gasta a Bônus, então continua disponível mesmo com o quadrado cinza (Padrão gasta). Não serve de ataque de oportunidade
+            const canLight = acting && !noActions && Boolean(targeting.targetId) && !opportunityActive && !isTileSpent({ execution: 'Bônus' }, budget);
+            if (!awaitingDamage && !canLight) return undefined;
             return (
                 <>
+                    {canLight && (
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="secondary"
+                            title="Ataque leve: gasta a ação Bônus e causa metade do dano"
+                            aria-label={`Ataque leve com ${tile.weapon.name}`}
+                            onClick={(event) => { void handleWeaponHit(tile.weapon, event, true); }}
+                            sx={{ textTransform: 'none', minWidth: 0, px: 1 }}
+                        >
+                            Leve
+                        </Button>
+                    )}
+                    {awaitingDamage && (
+                        <>
                     <Button
                         size="small"
                         variant={isWeaponCritical(tile.weapon) ? 'contained' : 'outlined'}
@@ -212,6 +231,8 @@ export default function ActionsSection(): ReactElement | null {
                     >
                         Crítico
                     </Button>
+                        </>
+                    )}
                 </>
             );
         }
