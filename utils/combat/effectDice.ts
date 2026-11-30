@@ -1,8 +1,8 @@
-import type { AppliedEffect, Combat } from '@models';
-import { MAX_TEST_DICE } from '@utils/campaignTest';
-import { normalizeSearchText } from '@utils/searchText';
-import { advantagesFor, collectModifiers, disadvantagesFor } from './engine/modifiers';
-import { isStealthEffect } from './stealth';
+import type { AppliedEffect, Combat } from '@models'
+import { MAX_TEST_DICE } from '@utils/campaignTest'
+import { normalizeSearchText } from '@utils/searchText'
+import { advantagesFor, collectModifiers, disadvantagesFor } from './engine/modifiers'
+import { isStealthEffect } from './stealth'
 
 /**
  * Vantagem e desvantagem **dos efeitos aplicados** nas rolagens (catálogo `CombatEffect`: `advantage` e `disadvantage` com um alvo do teste). Cada efeito que mexe no
@@ -15,53 +15,57 @@ import { isStealthEffect } from './stealth';
  * dobraria a vantagem. O catálogo `seed-furtivo` segue só informativo, como já era.
  */
 
-export type DiceScope = 'attack' | 'dodge' | 'resistance' | 'perception' | 'stealth' | 'initiative';
+/** `spell` é o teste de magia de qualquer magia (só a Exaustão de Mana usa); `attack` pega o das magias de ataque */
+export type DiceScope = 'attack' | 'dodge' | 'resistance' | 'perception' | 'stealth' | 'initiative' | 'spell'
 
 export interface DiceBalance {
-    advantages: number;
-    disadvantages: number;
+    advantages: number
+    disadvantages: number
 }
 
 export interface EffectDice extends DiceBalance {
     /** De onde vem cada d20, para o chat e as telas dizerem: "Cegueira: desvantagem, −1d20" */
-    notes: string[];
+    notes: string[]
 }
 
-export const NO_EFFECT_DICE: EffectDice = { advantages: 0, disadvantages: 0, notes: [] };
+export const NO_EFFECT_DICE: EffectDice = { advantages: 0, disadvantages: 0, notes: [] }
 
-const effectName = (effect: AppliedEffect): string => String(effect.snapshot?.name ?? 'Efeito').trim() || 'Efeito';
+const effectName = (effect: AppliedEffect): string => String(effect.snapshot?.name ?? 'Efeito').trim() || 'Efeito'
 
 /** Vantagens e desvantagens que os efeitos aplicados dão a um tipo de teste, com a origem de cada uma */
 export function effectDice(effects: readonly AppliedEffect[] | null | undefined, scope: DiceScope): EffectDice {
-    const result: EffectDice = { advantages: 0, disadvantages: 0, notes: [] };
+    const result: EffectDice = { advantages: 0, disadvantages: 0, notes: [] }
 
     for (const effect of effects ?? []) {
-        if (scope === 'attack' && isStealthEffect(effect)) continue;
+        if (scope === 'attack' && isStealthEffect(effect)) continue
 
-        const modifiers = collectModifiers([ effect ]);
-        const advantages = advantagesFor(modifiers, scope);
-        const disadvantages = disadvantagesFor(modifiers, scope);
+        const modifiers = collectModifiers([effect])
+        const advantages = advantagesFor(modifiers, scope)
+        const disadvantages = disadvantagesFor(modifiers, scope)
         if (advantages > 0) {
-            result.advantages += advantages;
-            result.notes.push(`${effectName(effect)}: vantagem, +${advantages}d20`);
+            result.advantages += advantages
+            result.notes.push(`${effectName(effect)}: vantagem, +${advantages}d20`)
         }
         if (disadvantages > 0) {
-            result.disadvantages += disadvantages;
-            result.notes.push(`${effectName(effect)}: desvantagem, −${disadvantages}d20`);
+            result.disadvantages += disadvantages
+            result.notes.push(`${effectName(effect)}: desvantagem, −${disadvantages}d20`)
         }
     }
-    return result;
+    return result
 }
 
 /** Os efeitos aplicados ao combatente, só com o combate ativo (fora dele os efeitos não existem) */
-export function combatantEffects(combat: Pick<Combat, 'isActive' | 'combatants'> | null | undefined, combatantId: string | null | undefined): AppliedEffect[] {
-    if (!combat?.isActive || !combatantId) return [];
-    return combat.combatants?.find(combatant => combatant.id === combatantId)?.effects ?? [];
+export function combatantEffects(
+    combat: Pick<Combat, 'isActive' | 'combatants'> | null | undefined,
+    combatantId: string | null | undefined
+): AppliedEffect[] {
+    if (!combat?.isActive || !combatantId) return []
+    return combat.combatants?.find(combatant => combatant.id === combatantId)?.effects ?? []
 }
 
 export interface DicePlan {
-    dice: number;
-    keep: 'highest' | 'lowest';
+    dice: number
+    keep: 'highest' | 'lowest'
 }
 
 /**
@@ -69,23 +73,27 @@ export interface DicePlan {
  * vantagens menos as desvantagens, e dele saem a quantidade de d20 e qual vale. Sem nada a somar devolve o plano como veio.
  */
 export function adjustDice(plan: DicePlan, balance: DiceBalance, max: number = MAX_TEST_DICE): DicePlan {
-    if (balance.advantages <= 0 && balance.disadvantages <= 0) return plan;
+    if (balance.advantages <= 0 && balance.disadvantages <= 0) return plan
 
-    const base = Math.max(1, Math.floor(plan.dice));
-    const score = (plan.keep === 'lowest' ? -(base - 1) : base - 1) + Math.max(0, balance.advantages) - Math.max(0, balance.disadvantages);
-    return { dice: Math.min(1 + Math.abs(score), max), keep: score >= 0 ? 'highest' : 'lowest' };
+    const base = Math.max(1, Math.floor(plan.dice))
+    const score =
+        (plan.keep === 'lowest' ? -(base - 1) : base - 1) +
+        Math.max(0, balance.advantages) -
+        Math.max(0, balance.disadvantages)
+    return { dice: Math.min(1 + Math.abs(score), max), keep: score >= 0 ? 'highest' : 'lowest' }
 }
 
 /** O d20 que vale entre os rolados */
-export const keptDie = (rolls: readonly number[], keep: DicePlan['keep']): number => (keep === 'lowest' ? Math.min(...rolls) : Math.max(...rolls));
+export const keptDie = (rolls: readonly number[], keep: DicePlan['keep']): number =>
+    keep === 'lowest' ? Math.min(...rolls) : Math.max(...rolls)
 
 /**
  * O alvo do efeito para as perícias que ele afeta: Percepção e Furtividade têm alvo próprio no catálogo. As outras perícias não: a esquiva (`dodge`) vale só na
  * defesa, e Reflexos fora dela é um teste comum
  */
 export function expertiseScope(expertise: string | null | undefined): DiceScope | null {
-    const name = normalizeSearchText(expertise);
-    if (name === 'percepcao') return 'perception';
-    if (name === 'furtividade') return 'stealth';
-    return null;
+    const name = normalizeSearchText(expertise)
+    if (name === 'percepcao') return 'perception'
+    if (name === 'furtividade') return 'stealth'
+    return null
 }

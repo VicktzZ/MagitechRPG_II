@@ -5,6 +5,7 @@ import { color } from '@themes/tokens'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppliedEffect, CombatEffectModifier } from '@models'
 import { getCategoryLabel, getEffectDisplayName } from '@utils/combatEffectLabels'
+import { isManaExhaustion } from '@utils/combat/manaExhaustion'
 
 interface EffectBadgesProps {
     effects?: AppliedEffect[]
@@ -20,21 +21,36 @@ function formatModifier(mod: CombatEffectModifier): string {
     const ele = mod.element ? ` [${mod.element}]` : ''
 
     switch (mod.kind) {
-    case 'stat_bonus':            return `aumenta${tgt}${val ? ` ${val}` : ''}`
-    case 'stat_penalty':          return `reduz${tgt}${val ? ` ${val}` : ''}`
-    case 'damage_resistance':     return `resiste${ele}${val ? ` ${val}` : ''}`
-    case 'damage_vulnerability':  return `vulnerável${ele}${val ? ` ${val}` : ''}`
-    case 'damage_dealt_bonus':    return `dano causado ${val || '+'}`
-    case 'damage_dealt_penalty':  return `dano causado ${val || '-'}`
-    case 'advantage':             return `vantagem${tgt}`
-    case 'disadvantage':          return `desvantagem${tgt}`
-    case 'skip_turn':             return 'pula turno'
-    case 'no_healing':            return 'cura bloqueada'
-    case 'no_actions':            return 'não pode agir'
-    case 'no_spells':             return 'sem magias'
-    case 'overflow_stat':         return `${tgt} pode ultrapassar${val ? ` ${val}` : ''}`.trim()
-    case 'flag':                  return `marca${tgt}${val ? ` (${val})` : ''}`
-    default:                      return `${mod.kind}${tgt}${val ? ` ${val}` : ''}`
+        case 'stat_bonus':
+            return `aumenta${tgt}${val ? ` ${val}` : ''}`
+        case 'stat_penalty':
+            return `reduz${tgt}${val ? ` ${val}` : ''}`
+        case 'damage_resistance':
+            return `resiste${ele}${val ? ` ${val}` : ''}`
+        case 'damage_vulnerability':
+            return `vulnerável${ele}${val ? ` ${val}` : ''}`
+        case 'damage_dealt_bonus':
+            return `dano causado ${val || '+'}`
+        case 'damage_dealt_penalty':
+            return `dano causado ${val || '-'}`
+        case 'advantage':
+            return `vantagem${tgt}`
+        case 'disadvantage':
+            return `desvantagem${tgt}`
+        case 'skip_turn':
+            return 'pula turno'
+        case 'no_healing':
+            return 'cura bloqueada'
+        case 'no_actions':
+            return 'não pode agir'
+        case 'no_spells':
+            return 'sem magias'
+        case 'overflow_stat':
+            return `${tgt} pode ultrapassar${val ? ` ${val}` : ''}`.trim()
+        case 'flag':
+            return `marca${tgt}${val ? ` (${val})` : ''}`
+        default:
+            return `${mod.kind}${tgt}${val ? ` ${val}` : ''}`
     }
 }
 
@@ -53,9 +69,7 @@ export default function EffectBadges({
                 const effect = applied.snapshot
                 if (!effect) return null
 
-                const fullName = effect.usesLevels === false
-                    ? effect.name
-                    : getEffectDisplayName(effect, applied.level)
+                const fullName = effect.usesLevels === false ? effect.name : getEffectDisplayName(effect, applied.level)
                 const level = effect.levels?.[applied.level - 1]
                 const formula = level?.formula ?? '0'
                 const modifiers = level?.modifiers ?? []
@@ -67,7 +81,8 @@ export default function EffectBadges({
                 const tooltipContent = (
                     <Box sx={{ p: 0.5, maxWidth: 300 }}>
                         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                            {effect.icon ? `${effect.icon} ` : ''}{fullName}
+                            {effect.icon ? `${effect.icon} ` : ''}
+                            {fullName}
                         </Typography>
                         {effect.description && (
                             <Typography variant="caption" sx={{ display: 'block', mb: 0.5 }}>
@@ -92,10 +107,7 @@ export default function EffectBadges({
                         )}
                         <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
                             <strong>Restante:</strong>{' '}
-                            {isIndefinite
-                                ? '∞ (indefinido)'
-                                : `${applied.remaining} / ${totalDuration} ${timingLabel}`
-                            }
+                            {isIndefinite ? '∞ (indefinido)' : `${applied.remaining} / ${totalDuration} ${timingLabel}`}
                         </Typography>
 
                         {modifiers.length > 0 && (
@@ -127,20 +139,25 @@ export default function EffectBadges({
                     : `${mark}${fullName} · ${applied.remaining}${effect.timing === 'turn' ? 't' : 'r'}`
 
                 return (
-                    <Tooltip
-                        key={applied.id}
-                        title={tooltipContent}
-                        arrow
-                        placement="top"
-                    >
+                    <Tooltip key={applied.id} title={tooltipContent} arrow placement="top">
                         <Chip
                             size={size}
                             label={label}
-                            onDelete={canRemove && onRemove ? () => onRemove(applied.id) : undefined}
-                            deleteIcon={canRemove ? <CloseIcon fontSize="small" /> : undefined}
+                            // A Exaustão de Mana não está gravada: sai quando o MP volta
+                            onDelete={
+                                canRemove && onRemove && !isManaExhaustion(applied)
+                                    ? () => onRemove(applied.id)
+                                    : undefined
+                            }
+                            deleteIcon={
+                                canRemove && !isManaExhaustion(applied) ? <CloseIcon fontSize="small" /> : undefined
+                            }
                             sx={{
                                 bgcolor: effect.color,
-                                color: theme => (effect.color ? theme.palette.getContrastText(effect.color) : theme.palette.text.primary),
+                                color: theme =>
+                                    effect.color
+                                        ? theme.palette.getContrastText(effect.color)
+                                        : theme.palette.text.primary,
                                 fontWeight: 600,
                                 height: size === 'small' ? 22 : 28,
                                 '& .MuiChip-deleteIcon': {
