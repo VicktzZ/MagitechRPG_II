@@ -66,6 +66,8 @@ interface ShopPanelProps {
     toolbar?: ReactNode
     /** O que o mestre faz em cada item */
     manageItem?: (item: ShopItemView) => ReactNode
+    /** Só do mestre: o campo que troca o número de "Quantidade" no cartão */
+    editQuantity?: (item: ShopItemView) => ReactNode
     emptyText?: string
 }
 
@@ -81,6 +83,7 @@ export default function ShopPanel({
     title = 'Loja',
     toolbar,
     manageItem,
+    editQuantity,
     emptyText = 'Estoque vazio. O mestre é quem repõe os itens.'
 }: ShopPanelProps): ReactElement {
     const { campaign } = useCampaignContext()
@@ -338,6 +341,7 @@ export default function ShopPanel({
                                     }
                                     load={loadOf(item)}
                                     manage={manageItem?.(item)}
+                                    quantityField={editQuantity?.(item)}
                                 />
                             ))}
                         </Box>

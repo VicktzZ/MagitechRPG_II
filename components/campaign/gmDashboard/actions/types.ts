@@ -59,6 +59,8 @@ export interface ShopConfig {
     currency?: 'SCRAP' | 'YEN'
     depletes?: boolean
     typeWeights?: Record<string, number>
+    /** `typeWeights` são quantidades escolhidas à mão, e não partes de uma proporção */
+    manualCounts?: boolean
     accessoryChance?: number
     accessoryMultiplier?: number
     visibleToAll: boolean

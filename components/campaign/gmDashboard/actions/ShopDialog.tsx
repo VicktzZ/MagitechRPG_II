@@ -23,11 +23,13 @@ import {
     Typography
 } from '@mui/material'
 import StorefrontIcon from '@mui/icons-material/Storefront'
+import RefreshIcon from '@mui/icons-material/Refresh'
 import { color } from '@themes/tokens'
 import { useSnackbar } from 'notistack'
 import { PerkTypeEnum } from '@enums/rogueliteEnum'
 import type { PlayerInfo, ShopConfig } from './types'
 import { RARITY_OPTIONS, DEFAULT_SHOP_CONFIG } from './constants'
+import { manualStock, MAX_SHOP_ITEMS } from '@utils/shop'
 
 interface ShopDialogProps {
     open: boolean
@@ -42,9 +44,19 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
     const [shopConfig, setShopConfig] = useState<ShopConfig>(DEFAULT_SHOP_CONFIG)
     const [isUpdating, setIsUpdating] = useState(false)
     const [isGenerating, setIsGenerating] = useState(false)
+    /** Reabrir troca o estoque inteiro: o primeiro clique só pede a confirmação */
+    const [confirmingReopen, setConfirmingReopen] = useState(false)
     const isShopOpen = existingShop?.isOpen ?? false
 
     const currency = shopConfig.currency ?? 'SCRAP'
+    // Na quantidade manual o total da loja é a soma das categorias, e não o controle deslizante
+    const manual = Boolean(shopConfig.manualCounts) && shopConfig.types.length > 0
+    const configToSend: ShopConfig = {
+        ...shopConfig,
+        manualCounts: manual,
+        ...(manual ? manualStock(shopConfig.types, shopConfig.typeWeights) : {})
+    }
+    const invalidTotal = configToSend.itemCount < 1 || configToSend.itemCount > MAX_SHOP_ITEMS
 
     /** Gera o estoque no servidor; a lista chega pela campanha em tempo real. `refresh` troca o que já havia */
     const generateStock = async (refresh: boolean): Promise<void> => {
@@ -67,6 +79,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
 
     // Carrega configuração existente ao abrir
     useEffect(() => {
+        setConfirmingReopen(false)
         if (open && existingShop) {
             setShopConfig({
                 itemCount: existingShop.itemCount ?? 5,
@@ -79,6 +92,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                 visibleToPlayers: existingShop.visibleToPlayers ?? [],
                 depletes: existingShop.depletes ?? true,
                 typeWeights: existingShop.typeWeights ?? {},
+                manualCounts: existingShop.manualCounts ?? false,
                 accessoryChance: existingShop.accessoryChance ?? 0,
                 accessoryMultiplier: existingShop.accessoryMultiplier ?? 1
             })
@@ -95,7 +109,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     isOpen: openShop,
-                    config: openShop ? shopConfig : undefined
+                    config: openShop ? configToSend : undefined
                 })
             })
 
@@ -105,9 +119,11 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                 throw new Error(result.error || 'Erro ao atualizar loja')
             }
 
-            enqueueSnackbar(result.message || (openShop ? 'Loja aberta para os jogadores!' : 'Loja fechada.'), {
-                variant: 'success'
-            })
+            const done =
+                openShop && isShopOpen
+                    ? 'Loja reaberta com as configurações atuais!'
+                    : result.message || (openShop ? 'Loja aberta para os jogadores!' : 'Loja fechada.')
+            enqueueSnackbar(done, { variant: 'success' })
 
             if (openShop) {
                 await generateStock(false)
@@ -120,6 +136,7 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
             enqueueSnackbar(error instanceof Error ? error.message : 'Erro ao atualizar loja', { variant: 'error' })
         } finally {
             setIsUpdating(false)
+            setConfirmingReopen(false)
         }
     }
 
@@ -174,10 +191,12 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                     {/* Quantidade de itens */}
                     <Box>
                         <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.primary' }}>
-                            Quantidade de itens na loja: <strong>{shopConfig.itemCount}</strong>
+                            Quantidade de itens na loja: <strong>{configToSend.itemCount}</strong>
+                            {manual ? ' (soma das categorias)' : ''}
                         </Typography>
                         <Slider
-                            value={shopConfig.itemCount}
+                            value={configToSend.itemCount}
+                            disabled={manual}
                             onChange={(_, value) => setShopConfig(prev => ({ ...prev, itemCount: value as number }))}
                             min={1}
                             max={99}
@@ -410,13 +429,34 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                     )}
                 </Box>
             </DialogContent>
-            <DialogActions sx={{ p: 2, gap: 1 }}>
+            <DialogActions sx={{ p: 2, gap: 1, flexWrap: 'wrap' }}>
+                {isShopOpen && confirmingReopen && (
+                    <Typography variant="body2" color="warning.light" sx={{ mr: 'auto' }}>
+                        Reabrir troca todo o estoque, inclusive o que você editou.
+                    </Typography>
+                )}
                 <Button onClick={handleClose} disabled={isUpdating} variant="outlined">
                     Cancelar
                 </Button>
+                {isShopOpen && (
+                    <Button
+                        onClick={() => {
+                            if (confirmingReopen) void handleToggleShop(true)
+                            else setConfirmingReopen(true)
+                        }}
+                        variant={confirmingReopen ? 'contained' : 'outlined'}
+                        disabled={isUpdating || invalidTotal}
+                        startIcon={<RefreshIcon />}
+                    >
+                        {!confirmingReopen ? 'Reabrir loja' : isUpdating ? 'Reabrindo...' : 'Sim, reabrir'}
+                    </Button>
+                )}
                 {isShopOpen ? (
                     <Button
-                        onClick={async () => await handleToggleShop(false)}
+                        onClick={async () => {
+                            setConfirmingReopen(false)
+                            await handleToggleShop(false)
+                        }}
                         variant="contained"
                         disabled={isUpdating}
                         startIcon={isUpdating ? <CircularProgress size={20} /> : <StorefrontIcon />}
@@ -426,13 +466,13 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                             '&:hover': { bgcolor: 'error.dark' }
                         }}
                     >
-                        {isUpdating ? 'Fechando...' : 'Fechar Loja'}
+                        {isUpdating && !confirmingReopen ? 'Fechando...' : 'Fechar Loja'}
                     </Button>
                 ) : (
                     <Button
                         onClick={async () => await handleToggleShop(true)}
                         variant="contained"
-                        disabled={isUpdating}
+                        disabled={isUpdating || invalidTotal}
                         startIcon={isUpdating ? <CircularProgress size={20} /> : <StorefrontIcon />}
                         sx={{
                             bgcolor: 'success.main',

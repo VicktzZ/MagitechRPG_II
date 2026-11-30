@@ -1,6 +1,9 @@
 import {
     applyStockEdit,
     carriedAfterPurchase,
+    hasStockQuantity,
+    MAX_SHOP_QUANTITY,
+    manualStock,
     canSeeShop,
     EMPTY_SHOP_FILTER,
     filterShopItems,
@@ -124,6 +127,30 @@ describe('loja', () => {
         expect(applyStockEdit(items, { itemId: 'z', remove: true })).toBeNull()
         expect(parseStockEdit({ itemId: 'a', price: -1 })).toBeNull()
         expect(parseStockEdit({ itemId: 'a', price: 1.5 })).toBeNull()
+    })
+
+    test('o mestre muda a quantidade de um item, sem mexer no preço; fora da faixa é recusado', () => {
+        const stock = [{ id: 'p', price: 10, basePrice: 10, perkType: 'ITEM', data: { quantity: 1, weight: 0.5 } }]
+        expect(parseStockEdit({ itemId: 'p', quantity: 3 })).toEqual({ itemId: 'p', quantity: 3 })
+        for (const quantity of [0, -1, 1.5, MAX_SHOP_QUANTITY + 1, '3', null]) {
+            expect(parseStockEdit({ itemId: 'p', quantity })).toBeNull()
+        }
+        expect(parseStockEdit({ itemId: 'p', quantity: 3, price: 5 })).toBeNull()
+        expect(applyStockEdit(stock, { itemId: 'p', quantity: 3 })?.[0]).toEqual({
+            ...stock[0],
+            data: { quantity: 3, weight: 0.5 }
+        })
+        expect(hasStockQuantity(stock[0]!)).toBe(true)
+        expect(hasStockQuantity({ perkType: 'ARMA', data: { quantity: 1 } })).toBe(false)
+        expect(hasStockQuantity({ perkType: 'ITEM', data: {} })).toBe(false)
+        expect(carriedAfterPurchase({}, 'ITEM', { weight: 0.5, quantity: 3 })?.after).toBe(1.5)
+    })
+
+    test('quantidade manual: cada tipo recebe exatamente o que o mestre digitou', () => {
+        const types = ['ARMA', 'ITEM', 'ARMADURA', 'MAGIA']
+        const { itemCount, typeWeights } = manualStock(types, { ARMA: 7, ITEM: 13, ARMADURA: 0, SOBRA: 9 })
+        expect(itemCount).toBe(21)
+        expect(allocateByWeight(itemCount, types, typeWeights)).toEqual({ ARMA: 7, ITEM: 13, ARMADURA: 0, MAGIA: 1 })
     })
 
     test('filtros: busca sem acento, tipo, só o que dá para pagar e ordem', () => {

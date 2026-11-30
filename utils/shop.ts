@@ -6,7 +6,7 @@
 import { getWeaponDamageBonus } from './roguelite/damageBonus'
 import { spellCastDifficulty } from './spellDifficulty'
 import { accessoryNames } from './accessories'
-import { computeCargo, type CargoInventory } from './cargo'
+import { computeCargo, itemCargoWeight, type CargoInventory } from './cargo'
 
 export type ShopKind = 'weapon' | 'armor' | 'item' | 'spell' | 'skill' | 'upgrade' | 'other'
 
@@ -109,6 +109,20 @@ export function allocateByWeight(
     return Object.fromEntries(types.map((type, index) => [type, counts[index]!]))
 }
 
+export const MAX_SHOP_ITEMS = 99
+
+/**
+ * Quantidade escolhida à mão para cada tipo (sem número, 1). As quantidades vão como partes e o total é a soma delas, então
+ * `allocateByWeight` devolve exatamente o que o mestre digitou
+ */
+export function manualStock(
+    types: readonly string[],
+    counts: Record<string, number> = {}
+): { itemCount: number; typeWeights: Record<string, number> } {
+    const typeWeights = Object.fromEntries(types.map(type => [type, counts[type] ?? 1]))
+    return { itemCount: Object.values(typeWeights).reduce((sum, count) => sum + count, 0), typeWeights }
+}
+
 /**
  * Sorteia o estoque respeitando a proporção **à risca**: a quantidade de cada tipo é um teto. Tipo sem itens suficientes no
  * catálogo deixa a loja menor, e não é completado com os outros (antes as vagas iam para os outros tipos e o mestre via mais
@@ -171,7 +185,12 @@ export function alreadyOwned(
 
 export const MAX_SHOP_PRICE = 1_000_000
 
-export type StockEdit = { itemId: string; price: number } | { itemId: string; remove: true }
+export const MAX_SHOP_QUANTITY = 999
+
+export type StockEdit =
+    | { itemId: string; price: number }
+    | { itemId: string; quantity: number }
+    | { itemId: string; remove: true }
 
 /** O pedido do mestre sobre um item do estoque, conferido; `null` se está fora do formato */
 export function parseStockEdit(body: unknown): StockEdit | null {
@@ -179,6 +198,14 @@ export function parseStockEdit(body: unknown): StockEdit | null {
     const itemId = source['itemId']
     if (typeof itemId !== 'string' || itemId.length === 0 || itemId.length > 200) return null
     if (source['remove'] === true) return { itemId, remove: true }
+
+    const quantity = source['quantity']
+    if (quantity !== undefined) {
+        // um pedido muda uma coisa só: com preço junto, um dos dois seria ignorado em silêncio
+        if (source['price'] !== undefined) return null
+        if (typeof quantity !== 'number' || !Number.isInteger(quantity)) return null
+        return quantity >= 1 && quantity <= MAX_SHOP_QUANTITY ? { itemId, quantity } : null
+    }
 
     const price = source['price']
     if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > MAX_SHOP_PRICE) return null
@@ -210,8 +237,13 @@ export function repriceStock<T extends { price: number; basePrice?: number }>(
     })
 }
 
+/** Só o cartão que mostra "Quantidade" a edita: item do inventário que já tem uma */
+export function hasStockQuantity(item: { perkType?: unknown; data?: Record<string, any> | null }): boolean {
+    return shopKind(item.perkType) === 'item' && shopText(item.data?.['quantity']) !== ''
+}
+
 /** O estoque depois da mexida; `null` se o item não está mais lá */
-export function applyStockEdit<T extends { id: string; price: number }>(
+export function applyStockEdit<T extends { id: string; price: number; data?: Record<string, any> }>(
     items: readonly T[],
     edit: StockEdit
 ): T[] | null {
@@ -219,6 +251,8 @@ export function applyStockEdit<T extends { id: string; price: number }>(
     if ('remove' in edit) return items.filter(item => item.id !== edit.itemId)
     return items.map(item => {
         if (item.id !== edit.itemId) return item
+        // A quantidade não mexe no preço, que é do cartão inteiro
+        if ('quantity' in edit) return { ...item, data: { ...item.data, quantity: edit.quantity } }
         // O preço escrito à mão é o novo ponto de partida do multiplicador (o Firestore não aceita `undefined`: a chave sai)
         const next: T & { basePrice?: number } = { ...item, price: edit.price }
         delete next.basePrice
@@ -406,7 +440,7 @@ export function carriedAfterPurchase(
     const baseMax = Number(sheet?.capacity?.max) || 0
     const addsCapacity = data?.['kind'] === 'Capacidade'
     const round = (value: number): number => Math.round(value * 100) / 100
-    const after = addsCapacity ? before : round(before + weight)
+    const after = addsCapacity ? before : round(before + itemCargoWeight(data))
     const max = addsCapacity ? round(baseMax + Math.abs(weight)) : baseMax
 
     return { before, after, max, over: max > 0 && after > max }

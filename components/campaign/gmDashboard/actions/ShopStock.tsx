@@ -3,9 +3,11 @@
 import DeleteIcon from '@mui/icons-material/Delete'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Box, Button, IconButton, TextField, Typography } from '@mui/material'
+import { font } from '@themes/tokens'
 import { errorMessage } from '@utils/errors'
 import {
     MAX_PRICE_MULTIPLIER,
+    MAX_SHOP_QUANTITY,
     MIN_PRICE_MULTIPLIER,
     parseReprice,
     SHOP_KIND_LABEL,
@@ -23,20 +25,11 @@ export interface StockItem {
     price: number
 }
 
-/** Preço (gravado ao sair do campo; valor inválido volta ao que estava) e tirar o item: o que o mestre faz com um item do estoque */
-export function StockControls({
-    campaignId,
-    item,
-    currencySymbol
-}: {
-    campaignId: string
-    item: StockItem
-    currencySymbol: string
-}): ReactElement {
+/** Manda uma mexida do mestre no estoque e avisa se o servidor recusar */
+function useStockEdit(campaignId: string): (edit: StockEdit) => Promise<void> {
     const { enqueueSnackbar } = useSnackbar()
-    const [draft, setDraft] = useState<string | null>(null)
 
-    const send = async (edit: StockEdit): Promise<void> => {
+    return async edit => {
         try {
             const response = await fetch(`/api/campaign/${campaignId}/shop/items`, {
                 method: 'PATCH',
@@ -49,6 +42,64 @@ export function StockControls({
             enqueueSnackbar(errorMessage(error, 'Erro ao alterar o estoque'), { variant: 'error' })
         }
     }
+}
+
+/** A quantidade no cartão do item, gravada ao sair do campo; valor inválido volta ao que estava. O preço não muda junto */
+export function StockQuantity({
+    campaignId,
+    itemId,
+    itemName,
+    quantity
+}: {
+    campaignId: string
+    itemId: string
+    itemName: string
+    quantity: number
+}): ReactElement {
+    const send = useStockEdit(campaignId)
+    const [draft, setDraft] = useState<string | null>(null)
+
+    const commit = async (): Promise<void> => {
+        if (draft === null) return
+        const next = Number(draft)
+        if (Number.isInteger(next) && next >= 1 && next <= MAX_SHOP_QUANTITY && next !== quantity) {
+            await send({ itemId, quantity: next })
+        }
+        setDraft(null)
+    }
+
+    return (
+        <TextField
+            variant="standard"
+            type="number"
+            inputProps={{ min: 1, max: MAX_SHOP_QUANTITY, 'aria-label': `Quantidade de ${itemName}` }}
+            value={draft ?? String(quantity)}
+            onChange={event => {
+                setDraft(event.target.value)
+            }}
+            onBlur={() => {
+                void commit()
+            }}
+            onKeyDown={event => {
+                if (event.key === 'Enter') void commit()
+            }}
+            sx={{ width: 56, '& input': { py: 0, fontFamily: font.mono, fontSize: 13 } }}
+        />
+    )
+}
+
+/** Preço (gravado ao sair do campo; valor inválido volta ao que estava) e tirar o item: o que o mestre faz com um item do estoque */
+export function StockControls({
+    campaignId,
+    item,
+    currencySymbol
+}: {
+    campaignId: string
+    item: StockItem
+    currencySymbol: string
+}): ReactElement {
+    const send = useStockEdit(campaignId)
+    const [draft, setDraft] = useState<string | null>(null)
 
     const commitPrice = async (): Promise<void> => {
         if (draft === null) return

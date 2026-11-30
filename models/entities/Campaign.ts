@@ -21,6 +21,7 @@ export interface ShopConfig {
     currency?: 'SCRAP' | 'YEN'
     /** O item comprado sai do estoque (padrão) ou continua à venda */
     depletes?: boolean
+    manualCounts?: boolean
     /** Proporção entre os tipos escolhidos, em partes */
     typeWeights?: Record<string, number>
     /** Chance (0 a 100) de armas e armaduras virem com acessórios */
