@@ -2,9 +2,12 @@
 
 import { useCampaignContext } from '@contexts';
 import { Badge, Box, Paper, Tab, Tabs, Typography } from '@mui/material';
+import { campaignService } from '@services';
 import { combatAttention } from '@utils/combat/combatPanel';
+import { errorMessage } from '@utils/errors';
+import { useSnackbar } from 'notistack';
 import { useCallback, useState, type ReactElement, type ReactNode } from 'react';
-import { command } from '../../search/commands';
+import { command, confirmStep } from '../../search/commands';
 import { scrollToId } from '../../search/navCommands';
 import { SearchSource } from '../../search/SearchProvider';
 import { useQuickEffect } from '../actions/useQuickEffect';
@@ -43,9 +46,19 @@ export default function GMCombatPanel(): ReactElement | null {
     const clearTool = useCallback(() => { setTool(null); }, []);
     const environment = useEnvironment();
     const { openEffectFor, effectDialog } = useQuickEffect(campaign.id);
+    const { enqueueSnackbar } = useSnackbar();
     const combat = campaign.session?.combat;
 
     if (!combat?.isActive) return null;
+
+    const removeFromCombat = async (combatantId: string, name: string): Promise<void> => {
+        try {
+            await campaignService.removeCombatant(campaign.id, combatantId);
+            enqueueSnackbar(`${name} saiu do combate`, { variant: 'success' });
+        } catch (error) {
+            enqueueSnackbar(errorMessage(error, 'Erro ao tirar do combate'), { variant: 'error' });
+        }
+    };
 
     const attention = combatAttention(combat);
     const inAction = combat.phase === 'ACTION';
@@ -69,7 +82,9 @@ export default function GMCombatPanel(): ReactElement | null {
                         ...tabs.map(([ id, label ]) => command(`gm:combat:tab:${id}`, group, `Combate: aba ${label}`, () => { show(id); })),
                         ...(inAction ? tools.map(([ id, label ]) => command(`gm:combat:tool:${id}`, group, label, () => { show('ataques', id); })) : []),
                         ...lights.map(([ light, label ]) => command(`gm:combat:light:${light}`, group, `Iluminação: ${label}`, () => { void environment.setLight(light); }, { keywords: 'luz ambiente' })),
-                        ...(combat.combatants ?? []).map(each => command(`gm:combat:effect:${each.id}`, group, `Aplicar efeito em ${each.name}`, () => { openEffectFor({ id: each.id, name: each.name }); }))
+                        ...(combat.combatants ?? []).map(each => command(`gm:combat:effect:${each.id}`, group, `Aplicar efeito em ${each.name}`, () => { openEffectFor({ id: each.id, name: each.name }); })),
+                        // Tirar do combate (jogador ou criatura): pede confirmação num segundo passo
+                        ...(combat.combatants ?? []).map(each => confirmStep(`gm:combat:remove:${each.id}`, group, `${each.name}: tirar do combate`, () => { void removeFromCombat(each.id, each.name); }, { keywords: 'remover sair' }))
                     ];
                 }}
             />
