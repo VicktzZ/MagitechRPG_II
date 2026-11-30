@@ -22,6 +22,9 @@ import CampaignWidgetPanel from './widget/CampaignWidgetPanel';
 import CombatStatus from './CombatStatus';
 import DevViewSwitcher from './DevViewSwitcher';
 import FloatingDock from './FloatingDock';
+import SearchButton from './search/SearchButton';
+import { SearchProvider } from './search/SearchProvider';
+import { GmSearchSource } from './search/SearchSources';
 
 const DEV_MODE = process.env.NEXT_PUBLIC_NODE_ENV === 'development';
 
@@ -135,6 +138,7 @@ export default function CampaignComponent(): ReactElement {
             creatureIds={windowTargets.creatureIds}
             combatantIds={windowTargets.combatantIds}
         >
+            <GmSearchSource />
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: `${PARTY_BAR_GAP}px` }}>
                 <PartyBar />
                 {main}
@@ -144,10 +148,12 @@ export default function CampaignComponent(): ReactElement {
     ) : main;
 
     const content = (
-        <>
+        <SearchProvider>
             {body}
             <SessionChat />
             <FloatingDock>
+                {/* Primeiro filho do dock (coluna invertida): fica embaixo, sempre à vista */}
+                <SearchButton />
                 {/* O mestre tem o painel de combate no dashboard (ordem, passar turno, dano e cura): o card do canto é do jogador */}
                 {!effectiveIsUserGM && (
                     <CombatStatus
@@ -159,7 +165,7 @@ export default function CampaignComponent(): ReactElement {
                 {/* Widgets da campanha: visíveis a todos, empilhados com o combate */}
                 <CampaignWidgetPanel />
             </FloatingDock>
-        </>
+        </SearchProvider>
     );
 
     if (effectiveIsUserGM) {
