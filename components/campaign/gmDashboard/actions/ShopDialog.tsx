@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import ShopStock, { type StockItem } from './ShopStock';
 import {
     alpha,
     Avatar,
@@ -27,21 +28,12 @@ import { PerkTypeEnum } from '@enums/rogueliteEnum';
 import type { PlayerInfo, ShopConfig } from './types';
 import { RARITY_OPTIONS, DEFAULT_SHOP_CONFIG } from './constants';
 
-/** Item da loja como a lista do mestre o mostra (nome, tipo, raridade e preço) */
-interface ShopItemSummary {
-    id: string
-    name: string
-    perkType: string
-    rarity: string
-    price: number
-}
-
 interface ShopDialogProps {
     open: boolean;
     onClose: () => void;
     players: PlayerInfo[];
     campaignId: string;
-    existingShop?: Partial<ShopConfig> & { isOpen?: boolean };
+    existingShop?: Partial<ShopConfig> & { isOpen?: boolean; items?: StockItem[] };
 }
 
 export default function ShopDialog({ 
@@ -54,32 +46,27 @@ export default function ShopDialog({
     const { enqueueSnackbar } = useSnackbar();
     const [ shopConfig, setShopConfig ] = useState<ShopConfig>(DEFAULT_SHOP_CONFIG);
     const [ isUpdating, setIsUpdating ] = useState(false);
-    const [ shopItems, setShopItems ] = useState<ShopItemSummary[]>([]);
-    const [ isLoadingItems, setIsLoadingItems ] = useState(false);
+    const [ isGenerating, setIsGenerating ] = useState(false);
     const isShopOpen = existingShop?.isOpen ?? false;
 
     const currency = shopConfig.currency ?? 'SCRAP';
-    const currencySymbol = currency === 'YEN' ? '¥' : '¢';
-    const displayPrice = (price: number) => (currency === 'YEN' ? price * 1000 : price);
 
-    const loadShopItems = useCallback(async () => {
-        setIsLoadingItems(true);
+    /** Gera o estoque no servidor; a lista chega pela campanha em tempo real. `refresh` troca o que já havia */
+    const generateStock = async (refresh: boolean): Promise<void> => {
+        setIsGenerating(true);
         try {
-            const response = await fetch(`/api/campaign/${campaignId}/shop/items`);
+            const response = await fetch(`/api/campaign/${campaignId}/shop/items${refresh ? '?refresh=true' : ''}`);
             const result = await response.json();
-            
-            if (result.success && result.items) {
-                setShopItems(result.items);
-            } else {
-                setShopItems([]);
+            if (!result.success) {
+                enqueueSnackbar(result.message || result.error || 'Não deu para gerar os itens', { variant: 'warning' });
             }
         } catch (error) {
-            console.error('Erro ao carregar itens da loja:', error);
-            setShopItems([]);
+            console.error('Erro ao gerar itens da loja:', error);
+            enqueueSnackbar('Erro ao gerar os itens da loja', { variant: 'error' });
         } finally {
-            setIsLoadingItems(false);
+            setIsGenerating(false);
         }
-    }, [ campaignId ]);
+    };
 
     // Carrega configuração existente ao abrir
     useEffect(() => {
@@ -94,12 +81,10 @@ export default function ShopDialog({
                 visibleToAll: existingShop.visibleToAll ?? true,
                 visibleToPlayers: existingShop.visibleToPlayers ?? []
             });
-            
-            if (existingShop.isOpen) {
-                loadShopItems();
-            }
         }
-    }, [ open, existingShop ]);
+        // Só ao abrir o diálogo: a campanha muda o tempo todo e relê-la aqui apagava o que o mestre estava configurando
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ open ]);
 
     const handleToggleShop = async (openShop: boolean) => {
         setIsUpdating(true);
@@ -122,7 +107,7 @@ export default function ShopDialog({
             enqueueSnackbar(result.message || (openShop ? 'Loja aberta para os jogadores!' : 'Loja fechada.'), { variant: 'success' });
             
             if (openShop) {
-                await loadShopItems();
+                await generateStock(false);
             }
             
             // Fecha o dialog após a ação
@@ -378,64 +363,13 @@ export default function ShopDialog({
 
                     {/* Visualização dos itens da loja */}
                     {isShopOpen && (
-                        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                                <Typography variant="subtitle2" fontWeight={600}>
-                                    Itens na Loja ({shopItems.length})
-                                </Typography>
-                                <Button 
-                                    size="small" 
-                                    onClick={loadShopItems}
-                                    disabled={isLoadingItems}
-                                    startIcon={isLoadingItems ? <CircularProgress size={16} /> : null}
-                                >
-                                    Atualizar
-                                </Button>
-                            </Box>
-                            
-                            {isLoadingItems ? (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                                    <CircularProgress size={24} />
-                                </Box>
-                            ) : shopItems.length === 0 ? (
-                                <Typography variant="body2" color="text.secondary" textAlign="center">
-                                    Nenhum item na loja ainda.
-                                </Typography>
-                            ) : (
-                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 200, overflow: 'auto' }}>
-                                    {shopItems.map(item => (
-                                        <Box 
-                                            key={item.id}
-                                            sx={{ 
-                                                display: 'flex', 
-                                                alignItems: 'center', 
-                                                justifyContent: 'space-between',
-                                                p: 1, 
-                                                borderRadius: 1,
-                                                bgcolor: 'background.raised',
-                                                border: '1px solid',
-                                                borderColor: 'divider'
-                                            }}
-                                        >
-                                            <Box sx={{ flex: 1 }}>
-                                                <Typography variant="body2" fontWeight={600}>
-                                                    {item.name}
-                                                </Typography>
-                                                <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5 }}>
-                                                    <Chip label={item.perkType} size="small" sx={{ height: 18, fontSize: '0.75rem' }} />
-                                                    <Chip label={item.rarity} size="small" sx={{ height: 18, fontSize: '0.75rem' }} />
-                                                </Box>
-                                            </Box>
-                                            <Chip 
-                                                label={`${currencySymbol}${displayPrice(item.price)}`}
-                                                size="small"
-                                                sx={{ fontWeight: 700, bgcolor: (theme) => alpha(theme.palette.success.main, 0.14), color: 'success.main' }}
-                                            />
-                                        </Box>
-                                    ))}
-                                </Box>
-                            )}
-                        </Box>
+                        <ShopStock
+                            campaignId={campaignId}
+                            items={existingShop?.items ?? []}
+                            currencySymbol={existingShop?.currency === 'YEN' ? 'mil ¥' : '¢'}
+                            onRegenerate={async () => await generateStock(true)}
+                            regenerating={isGenerating}
+                        />
                     )}
                 </Box>
             </DialogContent>
