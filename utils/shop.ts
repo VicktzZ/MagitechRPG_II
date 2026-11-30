@@ -107,8 +107,9 @@ export function allocateByWeight(
 }
 
 /**
- * Sorteia o estoque respeitando a proporção. Tipo sem itens suficientes no catálogo deixa vaga para os outros tipos que têm
- * parte; tipo com parte 0 não entra. `pick` é o sorteio de `count` itens de uma lista
+ * Sorteia o estoque respeitando a proporção **à risca**: a quantidade de cada tipo é um teto. Tipo sem itens suficientes no
+ * catálogo deixa a loja menor, e não é completado com os outros (antes as vagas iam para os outros tipos e o mestre via mais
+ * armas do que pediu). Tipo com parte 0 não entra. `pick` é o sorteio de `count` itens de uma lista
  */
 export function pickByProportion<T>(
     pool: readonly T[],
@@ -119,19 +120,26 @@ export function pickByProportion<T>(
     pick: (entries: T[], count: number) => T[]
 ): T[] {
     const counts = allocateByWeight(total, types, weights)
-    const chosen = types.flatMap(type =>
+    return types.flatMap(type =>
         pick(
             pool.filter(entry => typeOf(entry) === type),
             counts[type]!
         )
     )
-    if (chosen.length >= total) return chosen
+}
 
-    const used = new Set(chosen)
-    const rest = pool.filter(
-        entry => !used.has(entry) && types.includes(typeOf(entry)) && (weights[typeOf(entry)] ?? 1) > 0
-    )
-    return [...chosen, ...pick(rest, total - chosen.length)]
+/** Os tipos que não tinham itens suficientes para a parte deles: quantos entraram e quantos eram pedidos */
+export function proportionShortages<T>(
+    chosen: readonly T[],
+    total: number,
+    types: readonly string[],
+    weights: Record<string, number>,
+    typeOf: (entry: T) => string
+): Array<{ type: string; got: number; wanted: number }> {
+    const counts = allocateByWeight(total, types, weights)
+    return types
+        .map(type => ({ type, got: chosen.filter(entry => typeOf(entry) === type).length, wanted: counts[type]! }))
+        .filter(each => each.got < each.wanted)
 }
 
 /** Magia e habilidade não se compram duas vezes; `null` se a ficha ainda não tem */

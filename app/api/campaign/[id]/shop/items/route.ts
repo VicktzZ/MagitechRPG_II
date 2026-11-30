@@ -8,7 +8,7 @@ import { selectRandomItems, generateRandomSeed } from '@utils/roguelite'
 import { handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
 import { badRequest, notFound } from '@utils/api/errors'
 import { adminUpdateDocInTransaction } from '@utils/firestore/adminDocs'
-import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion } from '@utils/shop'
+import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion, proportionShortages } from '@utils/shop'
 
 /** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }` muda o preço, `{ itemId, remove: true }` tira o item */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -313,6 +313,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         console.log('[shop/items] Buscando perks com filtros:', { collections, filters })
 
         let perks: any[] = []
+        let warning: string | undefined
         try {
             // Tenta usar cache primeiro
             const cacheKey = getCacheKey(collections, filters)
@@ -369,14 +370,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                         Number(part)
                     ])
                 )
-                perks = pickByProportion<any>(
-                    filteredPerks,
-                    total,
-                    [...new Set(canonicalConfiguredTypes)] as string[],
-                    weights,
-                    perk => toCanonicalPerkType(perk.perkType),
-                    (pool, count) => (count > 0 ? selectRandomItems(pool, Math.min(count, pool.length), seed) : [])
+                const types = [...new Set(canonicalConfiguredTypes)] as string[]
+                const typeOf = (perk: any): string => toCanonicalPerkType(perk.perkType)
+                // A conta é sobre os itens pedidos (a mesma da prévia do mestre), não sobre o que o catálogo tem
+                perks = pickByProportion<any>(filteredPerks, itemCount, types, weights, typeOf, (pool, count) =>
+                    count > 0 ? selectRandomItems(pool, Math.min(count, pool.length), seed) : []
                 )
+                const shortages = proportionShortages(perks, itemCount, types, weights, typeOf)
+                if (shortages.length > 0) {
+                    const parts = shortages.map(each => {
+                        const label = configuredTypes.find(type => toCanonicalPerkType(type) === each.type) ?? each.type
+                        return `${label} ${each.got} de ${each.wanted}`
+                    })
+                    warning = `A loja ficou com menos itens: com esses filtros o catálogo não tem o bastante (${parts.join(', ')}).`
+                }
             } else {
                 perks = selectRandomItems(filteredPerks, total, seed)
             }
@@ -449,7 +456,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         return NextResponse.json({
             success: true,
-            items: formattedItems
+            items: formattedItems,
+            warning
         })
     } catch (error) {
         return handleRouteError(error, 'Erro ao obter itens da loja')

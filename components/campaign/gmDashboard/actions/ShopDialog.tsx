@@ -54,6 +54,8 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
             const result = await response.json()
             if (!result.success) {
                 enqueueSnackbar(result.message || result.error || 'Não deu para gerar os itens', { variant: 'warning' })
+            } else if (result.warning) {
+                enqueueSnackbar(result.warning, { variant: 'warning', autoHideDuration: 10000 })
             }
         } catch (error) {
             console.error('Erro ao gerar itens da loja:', error)
@@ -176,9 +178,9 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                             value={shopConfig.itemCount}
                             onChange={(_, value) => setShopConfig(prev => ({ ...prev, itemCount: value as number }))}
                             min={1}
-                            max={20}
+                            max={99}
                             step={1}
-                            marks
+                            marks={[ 1, 25, 50, 75, 99 ].map(value => ({ value, label: String(value) }))}
                             valueLabelDisplay="auto"
                             sx={{ color: 'primary.main' }}
                         />

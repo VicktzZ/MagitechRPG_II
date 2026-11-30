@@ -31,6 +31,7 @@ export default function GMShopView({ open, onClose }: { open: boolean; onClose: 
             const result = await response.json()
             if (!result.success)
                 enqueueSnackbar(result.message || result.error || 'Não deu para gerar os itens', { variant: 'warning' })
+            else if (result.warning) enqueueSnackbar(result.warning, { variant: 'warning', autoHideDuration: 10000 })
         } catch (error) {
             console.error('Erro ao gerar itens da loja:', error)
             enqueueSnackbar('Erro ao gerar os itens da loja', { variant: 'error' })
