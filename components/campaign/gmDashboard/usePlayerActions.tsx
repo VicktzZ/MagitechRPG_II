@@ -10,6 +10,7 @@ import { normalizeToArray } from '@utils/normalizeToArray';
 import { getEvolutionPoints, usesStageUnlock } from '@utils/spellStages';
 import { enqueueSnackbar } from 'notistack';
 import { useState, type ReactElement } from 'react';
+import TempReductionsDialog from './actions/TempReductionsDialog';
 
 export interface PlayerActions {
     /** O ponto de evolução vale para esta ficha (sistema padrão, fora do Roguelite e de "Sem Classe") */
@@ -18,6 +19,8 @@ export interface PlayerActions {
     grantEvolutionPoint: () => Promise<void>;
     openNotification: () => void;
     openRemove: () => void;
+    /** Reduzir temporariamente LP, MP e AP máximos e perícias (e devolver depois) */
+    openReductions: () => void;
     /** Os diálogos das ações (adicionar item, notificação e remover); quem usa o hook precisa renderizá-los */
     dialogs: ReactElement;
 }
@@ -31,6 +34,7 @@ export function usePlayerActions(charsheet: Required<CharsheetDTO>): PlayerActio
 
     const [ addItemOpen, setAddItemOpen ] = useState(false);
     const [ removeOpen, setRemoveOpen ] = useState(false);
+    const [ reductionsOpen, setReductionsOpen ] = useState(false);
     const [ notificationOpen, setNotificationOpen ] = useState(false);
     const [ notificationTitle, setNotificationTitle ] = useState('');
     const [ notificationContent, setNotificationContent ] = useState('');
@@ -105,6 +109,8 @@ export function usePlayerActions(charsheet: Required<CharsheetDTO>): PlayerActio
 
     const dialogs = (
         <>
+            {reductionsOpen && <TempReductionsDialog charsheet={charsheet} onClose={() => setReductionsOpen(false)} />}
+
             <AddItemModal
                 subtitle={`Adicionar item para ${charsheet.name} (${charsheet.id})`}
                 modalOpen={addItemOpen}
@@ -161,6 +167,7 @@ export function usePlayerActions(charsheet: Required<CharsheetDTO>): PlayerActio
         grantEvolutionPoint,
         openNotification: () => setNotificationOpen(true),
         openRemove: () => setRemoveOpen(true),
+        openReductions: () => setReductionsOpen(true),
         dialogs
     };
 }

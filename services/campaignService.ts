@@ -108,6 +108,16 @@ class CampaignService extends Service<Campaign, 'code' | 'userId'> {
         })).data
     }
 
+    /** Mestre tira alguém do combate */
+    async removeCombatant(campaignId: string, combatantId: string) {
+        return (await this.post({ param: `${campaignId}/combat`, body: { action: 'remove_combatant', combatantId } })).data
+    }
+
+    /** Mestre sobe (-1) ou desce (1) um combatente na ordem de iniciativa */
+    async moveCombatant(campaignId: string, combatantId: string, offset: -1 | 1) {
+        return (await this.post({ param: `${campaignId}/combat`, body: { action: 'move_combatant', combatantId, offset } })).data
+    }
+
     async removeCombatEffect(campaignId: string, payload: { targetId: string; appliedEffectId: string }) {
         return (await this.post({
             param: `${campaignId}/combat`,

@@ -101,7 +101,12 @@ export function summarizeTurnOrder(combat: Pick<Combat, 'round' | 'phase' | 'cur
     }));
 
     const count = combatants.length;
-    const turnsUntilViewer = acting && viewerIndex >= 0 && currentIndex >= 0 && count > 0 ? (viewerIndex - currentIndex + count) % count : null;
+    let turnsUntilViewer = acting && viewerIndex >= 0 && currentIndex >= 0 && count > 0 ? (viewerIndex - currentIndex + count) % count : null;
+    // Com a ordem realinhada pelo mestre pode haver quem já agiu no caminho: se quem vê ainda não agiu, esses não contam
+    if (turnsUntilViewer && !combatants[viewerIndex]!.hasActed) {
+        const between = Array.from({ length: turnsUntilViewer - 1 }, (_, step) => combatants[(currentIndex + step + 1) % count]!);
+        turnsUntilViewer -= between.filter(combatant => combatant.hasActed).length;
+    }
 
     return {
         round: combat.round,

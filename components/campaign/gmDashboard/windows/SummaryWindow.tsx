@@ -46,7 +46,8 @@ function SummaryBody({ charsheet }: { charsheet: SummarySheet }): ReactElement {
                     onAddItem: actions.openAddItem,
                     onGrantEvolution: () => { void actions.grantEvolutionPoint(); },
                     onNotify: actions.openNotification,
-                    onRemove: actions.openRemove
+                    onRemove: actions.openRemove,
+                    onReduce: actions.openReductions
                 }}
             />
             {actions.dialogs}

@@ -13,6 +13,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useCharsheetPointsView } from '../useCharsheetPointsView';
 import SheetMetricsView from '../SheetMetricsView';
 import EffectStatsNotice from '../../EffectStatsNotice';
+import TempReductionsNotice from '../../TempReductionsNotice';
 import { ownedPassives, withPassiveEffects } from '@utils/combat/passives';
 import { hasStealthEffect } from '@utils/combat/stealth';
 import VitalsPanel from './VitalsPanel';
@@ -57,6 +58,7 @@ export interface SummaryActions {
     onGrantEvolution: () => void;
     onNotify: () => void;
     onRemove: () => void;
+    onReduce?: () => void;
 }
 
 interface SummaryViewProps {
@@ -107,6 +109,8 @@ export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution
                     {[ charsheet.race, charsheet.playerName ].filter(Boolean).join(' • ')}
                 </Typography>
             </Box>
+
+            <TempReductionsNotice charsheet={charsheet} />
 
             <EffectStatsNotice
                 effects={effects ? withPassiveEffects(effects, ownedPassives(charsheet), { sheet: charsheet, stealthy: hasStealthEffect(effects) }) : effects}
@@ -208,6 +212,9 @@ export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution
                     <Button variant="outlined" size="small" onClick={actions.onAddItem}>Adicionar item</Button>
                     {actions.canGrantEvolution && (
                         <Button variant="outlined" size="small" onClick={actions.onGrantEvolution}>Conceder ponto de evolução</Button>
+                    )}
+                    {actions.onReduce && (
+                        <Button variant="outlined" size="small" onClick={actions.onReduce}>Redução temporária</Button>
                     )}
                     <Button variant="outlined" size="small" onClick={actions.onNotify}>Enviar notificação</Button>
                     <Button variant="outlined" size="small" color="error" onClick={actions.onRemove}>Remover da campanha</Button>

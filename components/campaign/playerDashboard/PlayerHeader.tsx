@@ -18,6 +18,7 @@ import { StatusBar } from './StatusBar';
 import { usePlayerVitals } from './usePlayerVitals';
 import EffectBadges from '@components/campaign/gmDashboard/actions/EffectBadges';
 import AmbientNotice from '@components/campaign/AmbientNotice';
+import TempReductionsNotice from '@components/campaign/TempReductionsNotice';
 import EffectStatsNotice from '@components/campaign/EffectStatsNotice';
 import { combatantInDifficultTerrain, displacementNow } from '@utils/combat/environment';
 import { getMpLimit, isMpLimitEnforced } from '@utils/mpLimit';
@@ -227,6 +228,10 @@ export default function PlayerHeader({ avatar, rootRef }: { avatar: string | und
                     <EffectBadges effects={myEffects} />
                 </Box>
             )}
+
+            <Box sx={{ mb: 2, '&:empty': { display: 'none' } }}>
+                <TempReductionsNotice charsheet={charsheet} />
+            </Box>
 
             {/* O que os efeitos e as passivas mudam nas estatísticas de agora (deslocamento, AP, vida e mana máximas) */}
             {myCombatant && (

@@ -56,6 +56,8 @@ export default function CombatantsTab({ combat, players, creatures, controls, on
                             actions={actions}
                             controllers={controllers}
                             busy={controls.busy}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < combatants.length - 1}
                             onRollInitiative={(id, value) => { void controls.rollInitiative(id, value); }}
                         />
                     ))}

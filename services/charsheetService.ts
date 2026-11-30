@@ -1,5 +1,6 @@
 import type { DbCharsheet } from '@models';
 import type { VitalDeltas } from '@utils/vitals';
+import type { TempReductions } from '@utils/tempReductions';
 import { Service } from '@utils/apiRequest';
 
 class CharsheetService extends Service<DbCharsheet, 'userId'> {
@@ -22,6 +23,11 @@ class CharsheetService extends Service<DbCharsheet, 'userId'> {
     /** `campaignId`: em qual campanha a ficha está em combate, para o servidor usar os efeitos dela (Fragilidade, Sobrecura) no teto da cura */
     async adjustStats(charsheetId: string, deltas: VitalDeltas, campaignId?: string) {
         return (await this.post({ param: `${charsheetId}/stats`, body: campaignId ? { ...deltas, campaignId } : deltas })).data
+    }
+
+    /** Reduções temporárias de máximos e perícias: cada número é o total a ficar tirado (0 devolve), ver `utils/tempReductions.ts` */
+    async setReductions(charsheetId: string, reductions: TempReductions) {
+        return (await this.post({ param: `${charsheetId}/reductions`, body: reductions })).data
     }
 
     /** Alguma campanha onde a ficha joga liberou a visualização de todos os estágios das magias? (ver `utils/spellReveal.ts`) */

@@ -1,0 +1,122 @@
+'use client';
+
+import type { CharsheetDTO } from '@models/dtos';
+import DeleteIcon from '@mui/icons-material/Delete';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, TextField, Typography } from '@mui/material';
+import { charsheetService } from '@services';
+import { errorMessage } from '@utils/errors';
+import { readReductions, REDUCIBLE_STATS, type ReducibleStat, type TempReductions } from '@utils/tempReductions';
+import { enqueueSnackbar } from 'notistack';
+import { useState, type ReactElement } from 'react';
+
+/** Campo vazio vale 0 (sem redução); só inteiros de 0 a 9999 */
+const toAmount = (text: string): number => Math.min(9999, Math.max(0, Math.floor(Number(text) || 0)));
+
+/**
+ * O mestre põe e tira reduções temporárias de uma ficha. Os campos mostram o **total** reduzido de cada coisa; zerar devolve.
+ * Monte só enquanto estiver aberto, para os campos partirem do que a ficha tem agora.
+ */
+export default function TempReductionsDialog({ charsheet, onClose }: { charsheet: Required<CharsheetDTO>; onClose: () => void }): ReactElement {
+    const [ current ] = useState(() => readReductions(charsheet));
+    const [ stats, setStats ] = useState<Record<ReducibleStat, string>>(() => ({
+        maxLp: String(current.maxLp ?? ''), maxMp: String(current.maxMp ?? ''), maxAp: String(current.maxAp ?? '')
+    }));
+    const [ expertises, setExpertises ] = useState<Record<string, string>>(() =>
+        Object.fromEntries(Object.entries(current.expertises ?? {}).map(([ name, amount ]) => [ name, String(amount) ]))
+    );
+    const [ saving, setSaving ] = useState(false);
+
+    const available = Object.keys(charsheet.expertises ?? {}).filter(name => !(name in expertises)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    const send = async (wanted: TempReductions, message: string): Promise<void> => {
+        setSaving(true);
+        try {
+            await charsheetService.setReductions(charsheet.id, wanted);
+            enqueueSnackbar(message, { variant: 'success' });
+            onClose();
+        } catch (error) {
+            enqueueSnackbar(errorMessage(error, 'Erro ao aplicar a redução'), { variant: 'error' });
+            setSaving(false);
+        }
+    };
+
+    /** Todas as perícias que estavam ou estão na lista; a que saiu da lista vai com 0 (devolve) */
+    const expertiseRequest = (amountOf: (name: string) => number): Record<string, number> => {
+        const names = new Set([ ...Object.keys(current.expertises ?? {}), ...Object.keys(expertises) ]);
+        return Object.fromEntries([ ...names ].map(name => [ name, amountOf(name) ]));
+    };
+
+    const apply = async (): Promise<void> => {
+        await send({
+            maxLp: toAmount(stats.maxLp),
+            maxMp: toAmount(stats.maxMp),
+            maxAp: toAmount(stats.maxAp),
+            expertises: expertiseRequest(name => toAmount(expertises[name] ?? ''))
+        }, `Reduções de ${charsheet.name} atualizadas`);
+    };
+
+    const restoreAll = async (): Promise<void> => {
+        await send({ maxLp: 0, maxMp: 0, maxAp: 0, expertises: expertiseRequest(() => 0) }, `Reduções de ${charsheet.name} removidas`);
+    };
+
+    return (
+        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+            <DialogTitle>Redução temporária: {charsheet.name}</DialogTitle>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Typography variant="body2" color="text.secondary">
+                    Digite quanto tirar no total. A redução fica até você zerar o campo. Devolver não cura LP nem MP.
+                </Typography>
+
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, pt: 0.5 }}>
+                    {REDUCIBLE_STATS.map(({ key, label }) => (
+                        <TextField
+                            key={key}
+                            size="small"
+                            type="number"
+                            label={label}
+                            inputProps={{ min: 0, max: 9999 }}
+                            value={stats[key]}
+                            onChange={(event) => { const { value } = event.target; setStats(previous => ({ ...previous, [key]: value })); }}
+                        />
+                    ))}
+                </Box>
+
+                {Object.entries(expertises).map(([ name, amount ]) => (
+                    <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <TextField
+                            size="small"
+                            type="number"
+                            fullWidth
+                            label={name}
+                            inputProps={{ min: 0, max: 9999 }}
+                            value={amount}
+                            onChange={(event) => { const { value } = event.target; setExpertises(previous => ({ ...previous, [name]: value })); }}
+                        />
+                        <IconButton
+                            size="small"
+                            aria-label={`Tirar a redução de ${name}`}
+                            onClick={() => { setExpertises(previous => Object.fromEntries(Object.entries(previous).filter(([ other ]) => other !== name))); }}
+                        >
+                            <DeleteIcon fontSize="small" />
+                        </IconButton>
+                    </Box>
+                ))}
+
+                <TextField
+                    select
+                    size="small"
+                    label="Reduzir uma perícia"
+                    value=""
+                    onChange={(event) => { const name = event.target.value; setExpertises(previous => ({ ...previous, [name]: '1' })); }}
+                >
+                    {available.map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+                </TextField>
+            </DialogContent>
+            <DialogActions>
+                <Button color="warning" disabled={saving} onClick={() => { void restoreAll(); }} sx={{ mr: 'auto' }}>Restaurar tudo</Button>
+                <Button onClick={onClose}>Cancelar</Button>
+                <Button variant="contained" disabled={saving} onClick={() => { void apply(); }}>Aplicar</Button>
+            </DialogActions>
+        </Dialog>
+    );
+}
