@@ -9,7 +9,7 @@ import { DICE_NOTATION_MESSAGE, isDiceNotation } from '@utils/diceNotation'
  * continuar salvável — por isso quase tudo tem `.passthrough()` (o Zod descarta chaves desconhecidas, e uma
  * chave descartada no submit era apagada do banco) e `buildCharsheetSchema` tem dois modos:
  *
- * - `create`: a ficha nova precisa fechar (pontos de atributo e de perícia gastos, atributo ≤ 30, perícia ≤ 10);
+ * - `create`: a ficha nova precisa fechar (pontos de atributo e de perícia gastos, atributo ≤ 30, perícia ≤ 15);
  * - `edit`: ficha já criada. Pontos para gastar não bloqueiam (o level-up concede pontos na hora), e os tetos só
  *   barram quem AUMENTA acima do teto — o valor que já estava salvo acima dele continua válido.
  */
@@ -23,7 +23,9 @@ export interface CharsheetSchemaOptions {
 }
 
 export const ATTRIBUTE_CAP = 30
-export const EXPERTISE_CAP = 10
+export const EXPERTISE_CAP = 15
+/** Piso de perícia (traços negativos); não acompanha o teto */
+export const EXPERTISE_FLOOR = -10
 
 const ATTRIBUTE_LABELS: Record<string, string> = {
     vig: 'Vigor', des: 'Destreza', foc: 'Foco', log: 'Lógica', sab: 'Sabedoria', car: 'Carisma'
@@ -341,9 +343,9 @@ export function buildCharsheetSchema({ mode = 'create', getBaseline }: Charsheet
             const baseExpertise = baseExpertises[name]
             const baseValue = isRecord(baseExpertise) ? asNumber(baseExpertise['value']) : undefined
             const max = Math.max(EXPERTISE_CAP, baseValue ?? 0)
-            const min = Math.min(-EXPERTISE_CAP, baseValue ?? 0)
+            const min = Math.min(EXPERTISE_FLOOR, baseValue ?? 0)
             if (value > max) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `O valor máximo para uma perícia é ${EXPERTISE_CAP}`, path: [ 'expertises', name, 'value' ] })
-            if (value < min) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `O valor da perícia não pode ser menor que -${EXPERTISE_CAP}`, path: [ 'expertises', name, 'value' ] })
+            if (value < min) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `O valor da perícia não pode ser menor que ${EXPERTISE_FLOOR}`, path: [ 'expertises', name, 'value' ] })
         }
     })
 }
