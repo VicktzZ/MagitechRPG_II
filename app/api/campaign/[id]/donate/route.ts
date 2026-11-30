@@ -1,4 +1,6 @@
 import { charsheetRepository } from '@repositories'
+import { armorBonusUpdate, withPaths } from '@utils/accessories'
+import { computeCargo } from '@utils/cargo'
 import {
     assertId,
     campaignHasCharsheet,
@@ -96,7 +98,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
         // O peso considera a quantidade (o doador perde peso × quantidade) e itens
         // de "Capacidade" aumentam o peso máximo em vez de ocupar carga
         const isCapacityItem = itemType === 'item' && item.kind === 'Capacidade'
-        const currentCargo = targetCharsheet?.capacity?.cargo || 0
+        // soma dos itens, não o campo gravado: gravar a soma também conserta a ficha que ficou para trás
+        const currentCargo = computeCargo(targetCharsheet?.inventory)
         const maxCargo = targetCharsheet?.capacity?.max || 0
         const itemWeight = (Number(item.weight) || 0) * (Number(item.quantity) || 1)
         const newCargo = isCapacityItem ? currentCargo : parseFloat((currentCargo + itemWeight).toFixed(1))
@@ -208,19 +211,22 @@ export async function POST(request: Request, { params }: { params: { id: string 
                 }
             }
 
+            // Bônus dos acessórios (LP, MP, deslocamento, carga, perícias); o AP vai abaixo, pelo AP da armadura
+            const equipped = withPaths(targetCharsheet, armorBonusUpdate(targetCharsheet, item, 1))
+
             await charsheetRepository.update({
-                ...targetCharsheet,
+                ...equipped,
                 inventory: {
                     ...targetCharsheet.inventory,
                     armors: [...currentArmors, newItem]
                 },
                 capacity: {
-                    ...targetCharsheet.capacity,
+                    ...equipped.capacity,
                     cargo: newCargo
                 },
                 // O AP vale o da ficha (é o que o combate lê e o que remover a armadura devolve)
                 stats: {
-                    ...targetCharsheet.stats,
+                    ...equipped.stats,
                     ap: Number(targetCharsheet.stats?.ap || 0) + armorAP,
                     maxAp: Number(targetCharsheet.stats?.maxAp || 0) + armorAP
                 },

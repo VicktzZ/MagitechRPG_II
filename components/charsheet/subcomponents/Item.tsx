@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { itemAttributes, rarityColor, toastDefault } from '@constants'
+import { armorBonusUpdate } from '@utils/accessories'
 import { color, font } from '@themes/tokens'
 import { WarningModal } from '@layout'
 import {
@@ -247,6 +248,14 @@ function ItemWrapper({
             computeCargo({ ...currentInventory, [inventoryKey]: updatedItems }),
             { shouldValidate: true, shouldDirty: true }
         )
+
+        // Armadura montada com acessórios: os bônus saem da ficha junto
+        if (itemType === 'armor') {
+            const bonus = armorBonusUpdate(getValues(), item as unknown as Record<string, any>, -1, { ap: true })
+            for (const [ path, value ] of Object.entries(bonus)) {
+                setValue(path as any, value as any, { shouldValidate: true, shouldDirty: true })
+            }
+        }
 
         setConfirmModalOpen(false)
         setOpen(false)

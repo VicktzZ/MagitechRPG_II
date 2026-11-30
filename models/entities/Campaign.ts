@@ -23,6 +23,9 @@ export interface ShopConfig {
     depletes?: boolean
     /** Proporção entre os tipos escolhidos, em partes */
     typeWeights?: Record<string, number>
+    /** Chance (0 a 100) de armas e armaduras virem com acessórios */
+    accessoryChance?: number
+    accessoryMultiplier?: number
     items?: any[]
     itemsGeneratedAt?: string
     lastUpdated?: string

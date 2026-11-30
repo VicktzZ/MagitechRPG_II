@@ -1,6 +1,7 @@
 'use client'
 
-import { weaponMagicalAccessories, weaponScientificAccessories } from '@constants/dataTypes'
+import { fitsItem, validateAccessories, WEAPON_ACCESSORIES } from '@utils/accessories'
+import { SWITCH_ELEMENTS } from '@utils/accessories/shopStock'
 import DeleteIcon from '@mui/icons-material/Delete'
 import {
     Autocomplete,
@@ -11,6 +12,7 @@ import {
     DialogContent,
     DialogTitle,
     IconButton,
+    MenuItem,
     TextField,
     Typography
 } from '@mui/material'
@@ -18,14 +20,13 @@ import { font } from '@themes/tokens'
 import {
     accessoriesOf,
     baseStatsOf,
+    catalogMod,
     composeWeapon,
     isDamageTerm,
     type AccessoryMod,
     type WeaponBaseStats
 } from '@utils/weaponEdit'
 import { useState, type ReactElement } from 'react'
-
-const ACCESSORY_OPTIONS: string[] = [...weaponScientificAccessories, ...weaponMagicalAccessories]
 
 interface WeaponEditDialogProps {
     weapon: Record<string, any>
@@ -40,8 +41,29 @@ export default function WeaponEditDialog({ weapon, onClose, onSave }: WeaponEdit
     const [mods, setMods] = useState<AccessoryMod[]>(() => accessoriesOf(weapon))
     const [saving, setSaving] = useState(false)
 
+    // a arma original (sem o que os acessórios trocaram) decide onde cada um cabe
+    const original: Record<string, any> = { ...weapon, ...base.traits }
+    const options = WEAPON_ACCESSORIES.filter(def => fitsItem('weapon', def, original)).map(def => def.name)
+    const slotError = validateAccessories(
+        'weapon',
+        mods.filter(mod => mod.auto).map(mod => mod.name),
+        original
+    )
+
     const next = composeWeapon({ ...weapon, name: name.trim() }, base, mods)
-    const invalid = !name.trim() || mods.some(mod => !mod.name.trim() || !isDamageTerm(mod.damage ?? ''))
+    const invalid =
+        !name.trim() || Boolean(slotError) || mods.some(mod => !mod.name.trim() || !isDamageTerm(mod.damage ?? ''))
+    /** Nome do catálogo liga as regras dele; outro nome continua manual */
+    const renameMod = (index: number, value: string): void => {
+        setMods(current =>
+            current.map((mod, position) => {
+                if (position !== index || mod.name === value) return mod
+                const fromCatalog = catalogMod(original, value, mod.element ?? SWITCH_ELEMENTS[0])
+                if (fromCatalog) return fromCatalog
+                return mod.auto ? { name: value } : { ...mod, name: value }
+            })
+        )
+    }
     const patchBase = (change: Partial<WeaponBaseStats>): void => {
         setBase(current => ({ ...current, ...change }))
     }
@@ -144,10 +166,10 @@ export default function WeaponEditDialog({ weapon, onClose, onSave }: WeaponEdit
                                 freeSolo
                                 size="small"
                                 sx={{ flex: 1 }}
-                                options={ACCESSORY_OPTIONS}
+                                options={options}
                                 inputValue={mod.name}
                                 onInputChange={(_, value) => {
-                                    patchMod(index, { name: value })
+                                    renameMod(index, value)
                                 }}
                                 renderInput={params => <TextField {...params} label="Acessório" />}
                             />
@@ -161,7 +183,29 @@ export default function WeaponEditDialog({ weapon, onClose, onSave }: WeaponEdit
                                 <DeleteIcon fontSize="small" />
                             </IconButton>
                         </Box>
-                        <Box sx={grid}>
+                        {mod.auto && (
+                            <Typography variant="body2" color="text.secondary">
+                                {mod.note}
+                            </Typography>
+                        )}
+                        {mod.auto && mod.element && (
+                            <TextField
+                                select
+                                size="small"
+                                label="Elemento"
+                                value={mod.element}
+                                onChange={event => {
+                                    patchMod(index, { element: event.target.value })
+                                }}
+                            >
+                                {SWITCH_ELEMENTS.map(element => (
+                                    <MenuItem key={element} value={element}>
+                                        {element}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        )}
+                        {!mod.auto && <Box sx={grid}>
                             {text(
                                 'Dano a mais',
                                 mod.damage ?? '',
@@ -189,10 +233,11 @@ export default function WeaponEditDialog({ weapon, onClose, onSave }: WeaponEdit
                                 },
                                 { inputProps: { step: 0.1 } }
                             )}
-                        </Box>
-                        {text('O que mais ele faz', mod.note ?? '', note => {
-                            patchMod(index, { note })
-                        })}
+                        </Box>}
+                        {!mod.auto &&
+                            text('O que mais ele faz', mod.note ?? '', note => {
+                                patchMod(index, { note })
+                            })}
                     </Box>
                 ))}
                 <Button
@@ -203,6 +248,11 @@ export default function WeaponEditDialog({ weapon, onClose, onSave }: WeaponEdit
                 >
                     Adicionar acessório
                 </Button>
+                {slotError && (
+                    <Typography role="alert" variant="body2" color="error.light">
+                        {slotError}
+                    </Typography>
+                )}
 
                 <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'background.raised' }} data-testid="weapon-preview">
                     <Typography variant="subtitle2">Como a arma fica</Typography>

@@ -192,7 +192,6 @@ const armorScientificAccessories: ArmorAccessoriesType[] = [
     'Sistema de Auto-Reparo',
     'DCA',
     'SSC',
-    'Sistema de Auto-Reparo',
     'Exoesqueleto mecânico',
     'Visão noturna'
 ]

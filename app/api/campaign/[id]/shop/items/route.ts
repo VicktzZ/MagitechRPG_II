@@ -8,6 +8,7 @@ import { selectRandomItems, generateRandomSeed } from '@utils/roguelite'
 import { handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
 import { badRequest, notFound } from '@utils/api/errors'
 import { adminUpdateDocInTransaction } from '@utils/firestore/adminDocs'
+import { accessorize } from '@utils/accessories/shopStock'
 import { applyStockEdit, canSeeShop, parseStockEdit, pickByProportion, proportionShortages, parseReprice, repriceStock } from '@utils/shop'
 
 /** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }` muda o preço, `{ itemId, remove: true }` tira o item */
@@ -438,6 +439,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
             console.log(`[shop/items] Item ${index}: ${name} (${rarity}, ${perkType})`)
 
+            // Armas e armaduras podem sair já com acessórios, que somam ao preço
+            const target = canonicalPerkType === 'WEAPON' ? 'weapon' : canonicalPerkType === 'ARMOR' ? 'armor' : null
+            const equipped = target
+                ? accessorize(target, perk, {
+                      chance: Number(config.accessoryChance) || 0,
+                      multiplier: (config.accessoryMultiplier || 1) * priceMultiplier
+                  })
+                : { data: perk, extraPrice: 0 }
+
             const item: Record<string, any> = {
                 id: `shop-${campaignId}-${Date.now()}-${index}`,
                 name,
@@ -453,12 +463,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                     priceMultiplier
                 })
             }
+            item.price += equipped.extraPrice
 
             if (canonicalPerkType === 'SPELL') {
                 item.spellLevel = spellLevel
             }
 
-            item.data = JSON.parse(JSON.stringify(perk))
+            item.data = JSON.parse(JSON.stringify(equipped.data))
 
             return item
         })

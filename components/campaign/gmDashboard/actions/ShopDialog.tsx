@@ -78,7 +78,9 @@ export default function ShopDialog({ open, onClose, players, campaignId, existin
                 visibleToAll: existingShop.visibleToAll ?? true,
                 visibleToPlayers: existingShop.visibleToPlayers ?? [],
                 depletes: existingShop.depletes ?? true,
-                typeWeights: existingShop.typeWeights ?? {}
+                typeWeights: existingShop.typeWeights ?? {},
+                accessoryChance: existingShop.accessoryChance ?? 0,
+                accessoryMultiplier: existingShop.accessoryMultiplier ?? 1
             })
         }
         // Só ao abrir o diálogo: a campanha muda o tempo todo e relê-la aqui apagava o que o mestre estava configurando

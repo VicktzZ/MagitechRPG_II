@@ -1,5 +1,6 @@
 import { useCampaignContext } from '@contexts';
 import type { SessionPlayer } from '@features/roguelite/components';
+import { computeCargo } from '@utils/cargo';
 import { useSession } from 'next-auth/react';
 import { useMemo } from 'react';
 
@@ -30,7 +31,7 @@ export function useSessionPlayers(): SessionPlayer[] {
                     charsheetId: playerCharsheet?.id || playerInCampaign?.charsheetId || '',
                     weaponCount: playerCharsheet?.inventory?.weapons?.length || 0,
                     armorCount: playerCharsheet?.inventory?.armors?.length || 0,
-                    currentCargo: playerCharsheet?.capacity?.cargo || 0,
+                    currentCargo: computeCargo(playerCharsheet?.inventory),
                     maxCargo: playerCharsheet?.capacity?.max || 0
                 };
             })

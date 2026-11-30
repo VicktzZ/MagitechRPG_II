@@ -5,7 +5,7 @@ import { buildActionRollText } from './actionRollMessage'
 import { applyCritMultiplier, critMargin, critMarginLabel, DEFAULT_CRIT_MULTIPLIER } from './critical'
 import { effectDice, type EffectDice } from './effectDice'
 import { rollHitTest, type HitTestResult } from './hitTest'
-import { halveDiceFormula, halveExtraSpec } from './lightAttack'
+import { lightDamage } from './lightAttack'
 import { rollExtraDice } from './passives/roller'
 import { rollSpecs, sumSegments, type ExtraSegment, type ExtraSpec } from './passives/rolls'
 import { STEALTH_DAMAGE_MULTIPLIER, STEALTH_EXTRA_D20 } from './stealth'
@@ -27,12 +27,12 @@ export interface WeaponDamageResult {
     critMultiplier?: number
     /** Atacou furtivo: `total` já é o dano rolado vezes `STEALTH_DAMAGE_MULTIPLIER` */
     stealth?: boolean
-    /** Ataque leve: os dados e o dano adicional já saíram pela metade (`lightAttack.ts`) */
+    /** Ataque leve: `total` já é 25% do dano rolado (`lightAttack.ts`) */
     light?: boolean
 }
 
 export interface WeaponRollOptions {
-    /** Ataque leve (ação Bônus): metade dos dados e do dano adicional */
+    /** Ataque leve (ação Bônus): 25% do dano */
     light?: boolean
     /** O atacante está com o efeito Furtivo (ver `stealth.ts`) */
     stealth?: boolean
@@ -71,6 +71,8 @@ export function rollWeaponHit(weapon: Weapon, charsheet: CharsheetDTO, options: 
             ...(own ? [`arma ${own > 0 ? '+' : '−'}${Math.abs(own)}`] : [])
         ],
         flatBonus: (options.flatBonus?.flat ?? 0) + own,
+        // Munição teleguiada testa com Tecnologia e o CNT com Magia
+        expertise: weapon.hitExpertise,
         critMargin: critMargin(weapon.effect?.critChance, options.critMarginReduction)
     })
 }
@@ -90,29 +92,26 @@ export function rollWeaponDamage(
     // Crítico: a arma rola a fórmula própria (`critValue`); sem ela, o crítico é o dano normal vezes o multiplicador (×2, ou o que uma habilidade sobe)
     const ownCritFormula = isCritical ? String(weapon.effect?.critValue ?? '').trim() : ''
     const byMultiplier = isCritical && ownCritFormula === ''
-    const multiplier = byMultiplier ? options.critMultiplier ?? DEFAULT_CRIT_MULTIPLIER : 1
+    // A Ponta oca numa arma sem crítico próprio sobe o multiplicador em 1
+    const multiplier = byMultiplier
+        ? (options.critMultiplier ?? DEFAULT_CRIT_MULTIPLIER) + (Number(weapon.critMultiplierBonus) || 0)
+        : 1
     const formula = isCritical ? (byMultiplier ? weapon.effect?.value : ownCritFormula) : weapon.effect?.value
     const trimmed = String(formula ?? '').trim()
     if (!trimmed) return null
 
     const light = Boolean(options.light)
-    const halved = light ? halveDiceFormula(trimmed) : null
-    const used = halved ?? trimmed
-    // Fórmula que não dá para cortar nos dados: rola inteira e corta o total
-    const cut = (value: number): number => (light && halved === null ? Math.floor(value / 2) : value)
+    const result = rollDice(trimmed)
 
-    const result = rollDice(used)
-
-    // Os acréscimos (passivas e habilidades) entram no dano; o Furtivo dobra a soma toda
+    // Os acréscimos (passivas e habilidades) entram no dano; o Furtivo dobra a soma toda e o ataque leve fica com 25% do total
     const withExtras = (rolled: number, notation: string, display: string): WeaponDamageResult => {
-        const extras = rollSpecs(
-            light ? (options.extras ?? []).map(halveExtraSpec) : options.extras ?? [],
-            rollExtraDice
-        )
+        const extras = rollSpecs(options.extras ?? [], rollExtraDice)
+        // fórmula com subtração (Munição teleguiada) nunca dá dano negativo
+        const full = Math.max(0, applyCritMultiplier(rolled + sumSegments(extras), multiplier) * factor)
         return {
             notation,
             display,
-            total: applyCritMultiplier(rolled + sumSegments(extras), multiplier) * factor,
+            total: light ? lightDamage(full) : full,
             rolled,
             extras,
             isCritical,
@@ -123,10 +122,10 @@ export function rollWeaponDamage(
     }
 
     if (result && !result.error)
-        return withExtras(cut(result.total), used, result.display ?? `[${result.rolls.join(', ')}]`)
+        return withExtras(result.total, trimmed, result.display ?? `[${result.rolls.join(', ')}]`)
 
-    const numeric = Number(used)
-    if (Number.isFinite(numeric)) return withExtras(cut(numeric), used, `${numeric}`)
+    const numeric = Number(trimmed)
+    if (Number.isFinite(numeric)) return withExtras(numeric, trimmed, `${numeric}`)
 
     return null
 }

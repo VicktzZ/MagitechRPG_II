@@ -5,7 +5,7 @@ import type { MouseEvent as ReactMouseEvent, ReactElement } from 'react'
 
 interface WeaponCombatActionsProps {
     weapon: Weapon
-    /** `light`: ataque leve (ação Bônus, metade do dano) */
+    /** `light`: ataque leve (ação Bônus, 25% do dano) */
     onHit: (weapon: Weapon, e: ReactMouseEvent, light?: boolean) => Promise<void>
     onDamage: (weapon: Weapon, isCritical: boolean, e: ReactMouseEvent) => Promise<void>
     /** `quick`: só acerto e dano, para a linha do cartão; `full`: com o crítico e o título, dentro do cartão aberto */
@@ -53,7 +53,7 @@ export default function WeaponCombatActions({
                     Acerto
                 </Button>
             </Tooltip>
-            <Tooltip title="Ataque leve: gasta a ação Bônus e causa metade dos dados e do dano adicional. O dano rolado depois já sai pela metade.">
+            <Tooltip title="Ataque leve: gasta a ação Bônus e causa 25% do dano. O dano rolado depois já sai reduzido.">
                 <Button
                     size="small"
                     variant="outlined"

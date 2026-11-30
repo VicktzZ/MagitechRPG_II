@@ -42,6 +42,10 @@ interface ShopConfig {
     /** O item comprado sai do estoque (padrão) ou continua à venda para todos */
     depletes?: boolean
     typeWeights?: Record<string, number>
+    /** Chance (0 a 100) de uma arma ou armadura vir com acessórios; 0 desliga */
+    accessoryChance?: number
+    /** Multiplica o preço dos acessórios */
+    accessoryMultiplier?: number
     itemCount: number
     rarities: string[]
     types: string[]
@@ -95,6 +99,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             assertTypeWeights(config.typeWeights)
             if (config.depletes !== undefined && typeof config.depletes !== 'boolean')
                 throw badRequest('"depletes" inválido')
+            const { accessoryChance: chance, accessoryMultiplier: factor } = config
+            if (chance !== undefined && (!Number.isInteger(chance) || chance < 0 || chance > 100))
+                throw badRequest('"accessoryChance" deve ser um inteiro entre 0 e 100')
+            if (factor !== undefined && (typeof factor !== 'number' || !(factor > 0) || factor > 100))
+                throw badRequest('"accessoryMultiplier" deve ser um número entre 0 e 100')
             if (config.visibleToPlayers?.length) assertIdList(config.visibleToPlayers, 'visibleToPlayers')
         }
 
@@ -113,6 +122,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                       visibleToPlayers: config.visibleToPlayers || [],
                       depletes: config.depletes !== false,
                       typeWeights: config.typeWeights || {},
+                      accessoryChance: config.accessoryChance || 0,
+                      accessoryMultiplier: config.accessoryMultiplier || 1,
                       lastUpdated: new Date().toISOString(),
                       items: [] // Será preenchido quando jogadores acessarem
                   }

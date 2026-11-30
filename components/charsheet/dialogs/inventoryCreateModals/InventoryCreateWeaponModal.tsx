@@ -3,7 +3,10 @@
 
 import { toastDefault } from '@constants';
 import { Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
-import { type ReactElement, memo, useCallback, useMemo } from 'react';
+import { type ReactElement, memo, useCallback, useMemo, useState } from 'react';
+import { accessoryNames, validateAccessories } from '@utils/accessories';
+import { equipWeapon, unequipWeapon } from '@utils/weaponEdit';
+import { AccessoryElementField, accessoryOptions } from './accessoryFields';
 import { useSnackbar } from 'notistack';
 import { FormProvider, useForm } from 'react-hook-form';
 import { FormMultiSelect, FormSelect, FormTextField } from './fields';
@@ -18,8 +21,6 @@ import { useAudio } from '@hooks';
 import {
     weaponCateg,
     weaponKind,
-    weaponMagicalAccessories,
-    weaponScientificAccessories,
     damages,
     ranges,
     weaponBonuses,
@@ -64,12 +65,23 @@ export const InventoryCreateWeaponModal = memo(({
     const bonusOptions = useMemo(() => mapArrayToOptions(weaponBonuses), []);
     const hitOptions = useMemo(() => weaponHit.map(item => ({ value: item, label: item.toUpperCase() })), []);
   
-    // Memoizar as opções de acessórios agrupadas
-    const accessoriesOptions = useMemo(() => [
-        { header: 'Geral', options: [ { value: 'Não possui acessórios', label: 'Não possui acessórios' } ] },
-        { header: 'Científicos', options: mapArrayToOptions(weaponScientificAccessories) },
-        { header: 'Mágicos', options: mapArrayToOptions(weaponMagicalAccessories) }
-    ], []);
+    // Só os acessórios que servem na categoria escolhida
+    const categ = weaponForm.watch('categ');
+    const range = weaponForm.watch('range');
+    const accessoriesOptions = useMemo(() => accessoryOptions('weapon', { categ, range }), [ categ, range ]);
+    const [ accessoryElement, setAccessoryElement ] = useState('Fogo');
+
+    /** A arma com os acessórios aplicados; `null` (com aviso) se a combinação não vale */
+    const equip = (data: any): any => {
+        const names = accessoryNames(data.accessories);
+        if (names.length === 0) return data;
+        const error = validateAccessories('weapon', names, data);
+        if (error) {
+            enqueueSnackbar(error, { variant: 'error' });
+            return null;
+        }
+        return equipWeapon(data, names, accessoryElement);
+    };
 
     // Memoizar as opções de munição agrupadas
     const ammoOptions = useMemo(() => [
@@ -104,8 +116,9 @@ export const InventoryCreateWeaponModal = memo(({
         const w = weapon ?? campaignWeapon;
 
         if (w) {
+            // modelo que já veio com acessórios volta aos valores originais, para não somar duas vezes
             const newValues = {
-                ...w,
+                ...unequipWeapon(w) as typeof w,
                 categ: (w.categ as string ?? '').split('(')[0].trim(),
                 kind: (w.kind as string).split('(')[0].trim()
             };
@@ -137,7 +150,12 @@ export const InventoryCreateWeaponModal = memo(({
     return (
         <FormProvider {...weaponForm}>
             <InventoryCreateModalWrapper 
-                action={!disableDefaultCreate ? create : onConfirm} 
+                action={(data: any) => {
+                    const equipped = equip(data);
+                    if (!equipped) return;
+                    if (disableDefaultCreate) onConfirm?.(equipped);
+                    else create(equipped);
+                }}
                 submitLabel='Adicionar Arma'
                 headerComponent={
                     <FormSelect
@@ -195,6 +213,7 @@ export const InventoryCreateWeaponModal = memo(({
                                 hasGroups
                                 sx={{ minWidth: matches ? '100%' : '30%' }}
                             />
+                            <AccessoryElementField target='weapon' selected={weaponForm.watch('accessories')} value={accessoryElement} onChange={setAccessoryElement} />
                         </Stack>
                     </Stack>
 

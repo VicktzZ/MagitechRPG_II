@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { gmNavCommands, playerNavCommands } from '../navCommands'
-import { rankCommands } from '../rankCommands'
+import { DEFAULT_CATEGORIES, rankCommands } from '../rankCommands'
 import type { SearchCommand } from '../types'
 
 const command = (title: string, extra: Partial<SearchCommand> = {}): SearchCommand => ({
@@ -72,6 +72,28 @@ describe('comandos de navegação', () => {
         expect(opened).toEqual([ 'spells:s1', 'creature:c1', 'combatant:c1-1' ])
         expect(titles(commands)).toContain('Painel de combate')
         expect(new Set(commands.map(each => each.id)).size).toBe(commands.length)
+    })
+})
+
+describe('categorias da lista', () => {
+    const list = [
+        { id: 'a', group: 'Ir para', title: 'Chat', suggested: true },
+        { id: 'b', group: 'Fichas', title: 'Aria: Resumo', suggested: true },
+        { id: 'c', group: 'Fichas', title: 'Aria: Magias' },
+        { id: 'd', group: 'Rolagens', title: 'Aria: rolar perícia' }
+    ]
+    const ids = (query: string, categories: readonly string[], recent: string[] = []): string[] =>
+        rankCommands(list, query, { categories, recent }).map(each => each.id)
+
+    it('com a busca vazia mostra as marcadas; categoria sem sugeridos aparece inteira', () => {
+        expect(ids('', DEFAULT_CATEGORIES)).toEqual([ 'a', 'b' ])
+        expect(ids('', [ 'Rolagens' ])).toEqual([ 'd' ])
+        expect(ids('', [])).toEqual([])
+    })
+
+    it('os recentes vêm sempre, e digitar o nome da categoria acha mesmo desmarcada', () => {
+        expect(ids('', [], [ 'd' ])).toEqual([ 'd' ])
+        expect(ids('rolagens', DEFAULT_CATEGORIES)).toEqual([ 'd' ])
     })
 })
 

@@ -143,12 +143,14 @@ export function buildAttackProposal(
     const resistanceSkill = resistanceExpertise(kind);
     const resistanceMod = expertiseValue(target, resistanceSkill);
     const areaMeters = choice.areaMeters ?? attack.areaMeters ?? null;
-    const dodge = dodgeEligibility({ kind, areaMeters, surprised: choice.surprised, hasReaction: choice.hasReaction ?? true });
+    const dodge = dodgeEligibility({ kind, areaMeters, surprised: choice.surprised, hasReaction: choice.hasReaction ?? true, autoHit: attack.autoHit });
     // Fixação Mágica do alvo: a magia fixada dele não o atinge
     const invulnerable = attack.source === 'spell' && Boolean(target.invulnerableTo) && target.invulnerableTo === attack.name;
-    const hit = reactions.autoMiss || invulnerable ? false : hits(attackTotal, targetAp);
+    // Munição teleguiada acerta sozinha; reação e invulnerabilidade continuam valendo
+    const hit = reactions.autoMiss || invulnerable ? false : attack.autoHit === true || hits(attackTotal, targetAp);
 
     const header: ExplainLine[] = [];
+    if (attack.autoHit) header.push(line('Munição teleguiada', 'o ataque sempre acerta'));
     for (const source of reactions.sources) header.push(line(`Reação: ${source.name}`, source.text));
     for (const note of reactions.notes) header.push(line(`Reação: ${note.name}`, note.text, 'gm'));
     if (invulnerable) header.push(line('Fixação Mágica do alvo', `o alvo é invulnerável a ${attack.name}: a magia erra`, 'gm'));
@@ -199,7 +201,8 @@ export function buildAttackProposal(
         resistanceMod,
         damageRolled: attack.damageRolled,
         dealt,
-        taken
+        taken,
+        autoHit: attack.autoHit
     });
 
     return {

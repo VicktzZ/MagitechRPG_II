@@ -59,6 +59,8 @@ export interface ShopConfig {
     currency?: 'SCRAP' | 'YEN'
     depletes?: boolean
     typeWeights?: Record<string, number>
+    accessoryChance?: number
+    accessoryMultiplier?: number
     visibleToAll: boolean
     visibleToPlayers: string[]
 }

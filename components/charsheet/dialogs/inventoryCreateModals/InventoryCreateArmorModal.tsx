@@ -1,7 +1,9 @@
 import { toastDefault } from '@constants';
-import { armorKind, armorMagicalAccessories, armorScientificAccessories } from '@constants/dataTypes';
+import { armorKind } from '@constants/dataTypes';
 import { Grid, useMediaQuery, useTheme } from '@mui/material';
-import { type ReactElement, memo, useCallback, useMemo } from 'react';
+import { type ReactElement, memo, useCallback, useMemo, useState } from 'react';
+import { accessoryNames, armorBonusUpdate, equipArmor, findAccessory, unequipArmor, validateAccessories } from '@utils/accessories';
+import { AccessoryElementField, accessoryOptions } from './accessoryFields';
 import { useSnackbar } from 'notistack';
 import { FormProvider, useForm } from 'react-hook-form';
 import { type z } from 'zod';
@@ -53,12 +55,21 @@ export const InventoryCreateArmorModal = memo(({
         { value: 'Pesada', label: 'Pesada' }
     ], []);
     
-    // Memoizar as opções de acessórios agrupadas
-    const accessoriesOptions = useMemo(() => [
-        { header: 'Geral', options: [ { value: 'Não possui acessórios', label: 'Não possui acessórios' } ] },
-        { header: 'Científicos', options: mapArrayToOptions(armorScientificAccessories) },
-        { header: 'Mágicos', options: mapArrayToOptions(armorMagicalAccessories) }
-    ], []);
+    const accessoriesOptions = useMemo(() => accessoryOptions('armor', {}), []);
+    const [ accessoryElement, setAccessoryElement ] = useState('Fogo');
+
+    /** A armadura com os acessórios aplicados; `null` (com aviso) se a combinação não vale */
+    const equip = (data: any): any => {
+        const names = accessoryNames(data.accessories);
+        if (names.length === 0) return data;
+        const error = validateAccessories('armor', names, data);
+        if (error) {
+            enqueueSnackbar(error, { variant: 'error' });
+            return null;
+        }
+        const chosen = names.some(name => findAccessory('armor', name)?.combat === 'element-resistance');
+        return equipArmor(data, names, chosen ? accessoryElement : undefined);
+    };
 
     const create = useCallback((data: ArmorFormFields) => {
         const current = charsheetForm.getValues('inventory.armors') ?? [];
@@ -68,6 +79,11 @@ export const InventoryCreateArmorModal = memo(({
         // Recalcula capacity.cargo a partir do inventário inteiro (utils/cargo.ts)
         charsheetForm.setValue('capacity.cargo', computeCargo(charsheetForm.getValues('inventory')), { shouldValidate: true, shouldDirty: true });
         
+        // Bônus dos acessórios na ficha (AP, LP, MP, deslocamento, carga e perícias)
+        for (const [ path, value ] of Object.entries(armorBonusUpdate(charsheetForm.getValues(), data, 1, { ap: true }))) {
+            charsheetForm.setValue(path as any, value as any, { shouldValidate: true, shouldDirty: true });
+        }
+
         enqueueSnackbar(`${data.name} criado com sucesso!`, toastDefault('itemCreated', 'success'));
         action();
     }, [ enqueueSnackbar, action, charsheetForm ]);
@@ -92,7 +108,8 @@ export const InventoryCreateArmorModal = memo(({
         const a = armor ?? campaignArmor;
 
         if (a) {
-            armorForm.reset(a);
+            // modelo que já veio com acessórios volta aos valores originais, para não somar duas vezes
+            armorForm.reset(unequipArmor(a) as typeof a);
         } else if (armorName === 'Nenhum') {
             armorForm.reset(defaultArmor);
         }
@@ -101,7 +118,12 @@ export const InventoryCreateArmorModal = memo(({
     return (
         <FormProvider {...armorForm}>
             <InventoryCreateModalWrapper
-                action={!disableDefaultCreate ? create : onConfirm}
+                action={(data: any) => {
+                    const equipped = equip(data);
+                    if (!equipped) return;
+                    if (disableDefaultCreate) onConfirm?.(equipped);
+                    else create(equipped);
+                }}
                 submitLabel='Adicionar Armadura'
                 headerComponent={
                     <FormSelect
@@ -160,6 +182,7 @@ export const InventoryCreateArmorModal = memo(({
                         hasGroups={true}
                         sx={{ minWidth: '20%' }}
                     />
+                    <AccessoryElementField target='armor' selected={armorForm.watch('accessories')} value={accessoryElement} onChange={setAccessoryElement} />
                 </Grid>
             </InventoryCreateModalWrapper>
         </FormProvider>

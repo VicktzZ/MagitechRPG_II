@@ -19,6 +19,7 @@ import useNumbersWithSpaces from '@hooks/useNumbersWithSpace'
 import { color, font } from '@themes/tokens'
 import SheetMetricsView from './SheetMetricsView'
 import StatMeter from './StatMeter'
+import { computeCargo } from '@utils/cargo'
 import { getSheetMetrics } from '@utils/charsheetMetrics'
 import { isCombatantInTurn } from '@utils/combatTurn'
 import { useCharsheetPointsView } from './useCharsheetPointsView'
@@ -240,7 +241,7 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                         <Backpack aria-hidden />
                         <Box component="span" sx={srOnly}>Carga:</Box>
                         <Typography component="span" className="value">
-                            {charsheet.capacity.cargo}/{charsheet.capacity.max}{weightUnit ? ` ${weightUnit}` : ''}
+                            {computeCargo(charsheet.inventory)}/{charsheet.capacity.max}{weightUnit ? ` ${weightUnit}` : ''}
                         </Typography>
                     </Box>
 

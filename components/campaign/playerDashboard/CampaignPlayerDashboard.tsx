@@ -47,6 +47,7 @@ import { campaignService } from '@services';
 import { useCharsheetSystem } from '@hooks/useCharsheetSystem';
 import type { Spell } from '@models/entities';
 import { normalizeToArray } from '@utils/normalizeToArray';
+import { computeCargo } from '@utils/cargo';
 import type { CharsheetDTO } from '@models/dtos';
 
 /** Notificação gravada na ficha (doações recebidas); o campo não consta no tipo da ficha */
@@ -148,7 +149,7 @@ function PlayerDashboardContent(): ReactElement | null {
                     charsheetId: playerCharsheet?.id || playerInCampaign?.charsheetId || '',
                     weaponCount: playerCharsheet?.inventory?.weapons?.length || 0,
                     armorCount: playerCharsheet?.inventory?.armors?.length || 0,
-                    currentCargo: playerCharsheet?.capacity?.cargo || 0,
+                    currentCargo: computeCargo(playerCharsheet?.inventory),
                     maxCargo: playerCharsheet?.capacity?.max || 0
                 }
                 

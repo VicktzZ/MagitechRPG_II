@@ -1,3 +1,4 @@
+import { accessoryHitLines } from '@utils/accessories';
 import { useCampaignContext, useCampaignCurrentCharsheetContext } from '@contexts';
 import { useChatContext } from '@contexts/chatContext';
 import { MessageType } from '@enums';
@@ -63,7 +64,7 @@ export function useWeaponRolls() {
         if (!isChatOpen) setIsChatOpen(true);
     };
 
-    // Ataque leve (ação Bônus, metade do dano): a marca vale para o dano até o próximo acerto desta arma
+    // Ataque leve (ação Bônus, 25% do dano): a marca vale para o dano até o próximo acerto desta arma
     const lightKey = (weapon: Weapon): string => `${markKey(weapon)}:leve`;
     const awaitingAttack = (weapon: Weapon) => (charsheet?.id ? findAwaitingDamage(campaign?.session?.combat?.pendingAttacks, charsheet.id, weapon.name, 'weapon') : undefined);
 
@@ -123,6 +124,7 @@ export function useWeaponRolls() {
             ...(hit.keep === 'lowest' ? { keep: 'lowest' } : {}),
             ...(critical ? { critical: true } : {}),
             ...(light ? { light: true } : {}),
+            ...(weapon.autoHit ? { autoHit: true } : {}),
             // Corpo a corpo (arma branca): as reações do alvo Resposta Tática e Retaliação só valem contra ele
             ...(isOpportunityWeapon(weapon) ? { melee: true } : {})
         }, { opportunity });
@@ -165,6 +167,9 @@ export function useWeaponRolls() {
         }
         await sendCombatChatMessage(buildDamageMessageText(playerName, weapon, result), MessageType.DICE);
         setHitCritical(markKey(weapon), false);
+        // Avisos dos acessórios que o mestre aplica (atordoar, paralisar, área); o Paralisante rola o 1d4 aqui
+        const accessoryLines = accessoryHitLines(weapon);
+        if (accessoryLines.length > 0) await sendCombatChatMessage(`🔧 ${weapon.name}: ${accessoryLines.join(' · ')}`);
 
         // O dano se junta ao ataque que esperava por ele (o que o jogador declarou no acerto)
         await attachDamage(weapon.name, 'weapon', result.total, critical);

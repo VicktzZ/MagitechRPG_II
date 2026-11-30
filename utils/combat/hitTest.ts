@@ -42,6 +42,8 @@ export interface RollHitOptions {
     critMargin?: number;
     /** Dados a mais somados ao total ("1d6": Fixação Mágica); não são d20 e não entram na regra de d20 nem no crítico. O que saiu vai em `notes` */
     bonusDice?: readonly string[];
+    /** Perícia que o teste usa no lugar da perícia do atributo, com os d20 do atributo dela (acessórios: Tecnologia, Magia) */
+    expertise?: string;
 }
 
 /** Rola "XdY" (no máximo 20 dados de até 1000 faces); `null` se a expressão não vale */
@@ -82,8 +84,8 @@ const ATTRIBUTE_LABELS: Record<keyof Attributes, string> = {
  * Qual bonus aplicar a um teste de acerto: prefere a pericia equivalente (Luta/Pontaria/Magia) se existir;
  * caso contrario usa o atributo direto.
  */
-export function resolveHitBonus(hitAttr: keyof Attributes | undefined, charsheet: CharsheetDTO): ResolvedHitBonus {
-    const expertiseKey = hitAttr ? HIT_TO_EXPERTISE[hitAttr] : undefined;
+export function resolveHitBonus(hitAttr: keyof Attributes | undefined, charsheet: CharsheetDTO, forced?: string): ResolvedHitBonus {
+    const expertiseKey = (forced || (hitAttr ? HIT_TO_EXPERTISE[hitAttr] : undefined)) as keyof Expertises | undefined;
 
     if (expertiseKey && charsheet.expertises?.[expertiseKey]) {
         const expertise = charsheet.expertises[expertiseKey];
@@ -108,7 +110,11 @@ export function resolveHitBonus(hitAttr: keyof Attributes | undefined, charsheet
  * pericia/atributo equivalente. E o teste do botao "Acerto" da arma e o teste de magia ao conjurar.
  */
 export function rollHitTest(hitAttr: keyof Attributes | undefined, charsheet: CharsheetDTO, options: RollHitOptions = {}): HitTestResult {
-    const pool = hitAttr ? d20Pool(charsheet.mods?.attributes?.[hitAttr]) : SINGLE_D20;
+    const forcedAttr = options.expertise
+        ? (charsheet.expertises as unknown as Record<string, { defaultAttribute?: keyof Attributes }> | undefined)?.[options.expertise]?.defaultAttribute
+        : undefined;
+    const poolAttr = forcedAttr ?? hitAttr;
+    const pool = poolAttr ? d20Pool(charsheet.mods?.attributes?.[poolAttr]) : SINGLE_D20;
     const extraDice = Math.max(0, Math.floor(Number(options.extraDice) || 0));
     const lessDice = Math.max(0, Math.floor(Number(options.lessDice) || 0));
     // Os d20 do mod do atributo (mod + 1) são vantagens "de graça": o saldo com as vantagens e desvantagens dá a quantidade de dados e qual vale
@@ -120,7 +126,7 @@ export function rollHitTest(hitAttr: keyof Attributes | undefined, charsheet: Ch
     }
 
     const bestRoll = keptDie(rolls, keep);
-    const { value: skillBonus, label: bonusLabel } = resolveHitBonus(hitAttr, charsheet);
+    const { value: skillBonus, label: bonusLabel } = resolveHitBonus(hitAttr, charsheet, options.expertise);
     const flatBonus = Number.isFinite(Number(options.flatBonus)) ? Math.trunc(Number(options.flatBonus)) : 0;
     const bonus = skillBonus + flatBonus;
     // Dados a mais (Fixação Mágica +1d6): somam ao total, com o que saiu dito nas notas

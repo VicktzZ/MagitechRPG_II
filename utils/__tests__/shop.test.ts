@@ -155,7 +155,8 @@ describe('loja', () => {
     })
 
     test('carga depois da compra; o item de Capacidade soma ao máximo', () => {
-        const sheet = { capacity: { cargo: 9, max: 10 } }
+        // a carga sai dos itens; o campo gravado (aqui desatualizado) não conta
+        const sheet = { capacity: { cargo: 2, max: 10 }, inventory: { items: [{ weight: 3, quantity: 3 }] } }
         expect(carriedAfterPurchase(sheet, 'ARMA', { weight: 2 })).toEqual({
             before: 9,
             after: 11,
