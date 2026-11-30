@@ -46,7 +46,7 @@ export default function IncomingAttacksPanel({
         <Stack spacing={1} sx={{ mb: 1.5 }} data-testid="incoming-attacks">
             {awaiting.map(attack => {
                 const kind = effectiveDamageKind(attack.kind, attack.attackType);
-                const dodge = dodgeEligibility({ kind, areaMeters: attack.areaMeters, hasReaction, surprised: isSurprised?.(attack) ?? false });
+                const dodge = dodgeEligibility({ kind, areaMeters: attack.areaMeters, hasReaction, surprised: isSurprised?.(attack) ?? false, autoHit: attack.autoHit });
                 const resistSkill = defenseSkillFor(attack, 'resist');
                 const busy = busyId === attack.id;
 

@@ -45,18 +45,21 @@ export interface DodgeContext {
     hasReaction?: boolean;
     /** O mestre ou um efeito (paralisia, atordoamento...) impede a esquiva */
     blocked?: boolean;
+    /** O ataque sempre acerta (Munição teleguiada): não há o que esquivar */
+    autoHit?: boolean;
 }
 
-export type DodgeBlock = 'mental' | 'area' | 'surpresa' | 'sem-reacao' | 'impedida';
+export type DodgeBlock = 'mental' | 'area' | 'surpresa' | 'sem-reacao' | 'impedida' | 'teleguiado';
 
 export interface DodgeEligibility {
     allowed: boolean;
     reason: DodgeBlock | null;
 }
 
-export function dodgeEligibility({ kind, areaMeters, surprised, hasReaction = true, blocked }: DodgeContext): DodgeEligibility {
+export function dodgeEligibility({ kind, areaMeters, surprised, hasReaction = true, blocked, autoHit }: DodgeContext): DodgeEligibility {
     let reason: DodgeBlock | null = null;
-    if (kind === 'mental') reason = 'mental';
+    if (autoHit) reason = 'teleguiado';
+    else if (kind === 'mental') reason = 'mental';
     else if ((areaMeters ?? 0) > DODGE_MAX_AREA_M) reason = 'area';
     else if (surprised) reason = 'surpresa';
     else if (!hasReaction) reason = 'sem-reacao';
@@ -69,7 +72,8 @@ export const DODGE_BLOCK_TEXT: Record<DodgeBlock, string> = {
     area: `área maior que ${DODGE_MAX_AREA_M}m não se esquiva`,
     surpresa: 'ataque de surpresa não se esquiva',
     'sem-reacao': 'sem Reação para esquivar',
-    impedida: 'esquiva impedida'
+    impedida: 'esquiva impedida',
+    teleguiado: 'munição teleguiada sempre acerta'
 };
 
 export type DefenseChoice = 'none' | 'dodge' | 'resist';

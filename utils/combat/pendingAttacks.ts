@@ -29,12 +29,14 @@ export interface AttackDeclaration {
     /** Vale o **menor** d20 (a desvantagem dos efeitos passou das vantagens); sem isso vale o maior. O mestre precisa saber para refazer o total com d20 extras */
     keep?: 'lowest';
     critical?: boolean;
-    /** Ataque leve (ação Bônus): o dano que se juntar a ele já vem pela metade */
+    /** Ataque leve (ação Bônus): o dano que se juntar a ele já vem reduzido a 25% */
     light?: boolean;
     /** Tamanho da área do ataque em metros; vazio = alvo único */
     areaMeters?: number;
     /** O ataque é corpo a corpo (arma branca): as reações Resposta Tática e Retaliação só valem contra ele. Quem declara a arma sabe; sem isto vale "não é" */
     melee?: boolean;
+    /** O ataque sempre acerta (Munição teleguiada); o teste vale só para o crítico */
+    autoHit?: boolean;
 }
 
 /** A defesa do jogador atacado (esquiva, resistência ou nenhuma) e o teste que ele rolou */
@@ -127,7 +129,8 @@ export function sanitizeAttackDeclaration(raw: unknown): AttackDeclaration | nul
         ...(entry['critical'] === true ? { critical: true } : {}),
         ...(entry['light'] === true ? { light: true } : {}),
         ...(areaMeters ? { areaMeters } : {}),
-        ...(entry['melee'] === true ? { melee: true } : {})
+        ...(entry['melee'] === true ? { melee: true } : {}),
+        ...(entry['autoHit'] === true ? { autoHit: true } : {})
     };
 }
 

@@ -5,6 +5,8 @@
 
 import { getWeaponDamageBonus } from './roguelite/damageBonus'
 import { spellCastDifficulty } from './spellDifficulty'
+import { accessoryNames } from './accessories'
+import { computeCargo, type CargoInventory } from './cargo'
 
 export type ShopKind = 'weapon' | 'armor' | 'item' | 'spell' | 'skill' | 'upgrade' | 'other'
 
@@ -316,9 +318,15 @@ export function rarityBonusText(perkType: string, data: Record<string, any> | nu
     }
 
     const original = data?.['originalValue']
-    const gained = typeof original === 'number' ? Number(data?.['ap'] ?? data?.['value'] ?? 0) - original : 0
+    // o AP dos acessórios não é bônus de raridade
+    const fromAccessories = Number(data?.['accessoryBonus']?.ap) || 0
+    const gained =
+        typeof original === 'number' ? Number(data?.['ap'] ?? data?.['value'] ?? 0) - original - fromAccessories : 0
     return gained > 0 ? `+${gained} de AP` : 'Nenhum somado'
 }
+
+const accessoriesText = (data: Record<string, any> | null | undefined): string =>
+    accessoryNames(data?.['accessories']).join(', ')
 
 /** Tudo que decide a compra, para ficar à vista no cartão: teste, dano, defesa, custo e peso, conforme o tipo. Campo vazio some */
 export function shopHighlights(
@@ -335,11 +343,13 @@ export function shopHighlights(
             ['Alcance', data?.['range']],
             ['Categoria', data?.['categ']],
             ['Munição', data?.['ammo']],
+            ['Acessórios', accessoriesText(data)],
             ['Peso', weightText(data?.['weight'], weightUnit)]
         ],
         armor: () => [
             ['AP', data?.['ap'] ?? data?.['value']],
             ['Bônus da raridade', rarityBonusText(perkType, data)],
+            ['Acessórios', accessoriesText(data)],
             ['Categoria', data?.['categ']],
             ['Deslocamento', data?.['displacementPenalty'] ? `−${data['displacementPenalty']} m` : ''],
             ['Peso', weightText(data?.['weight'], weightUnit)]
@@ -379,7 +389,10 @@ export interface CarriedAfter {
 
 /** Como a carga de quem compra fica com este item; `null` se ele não pesa. O item de Capacidade soma ao máximo em vez de pesar */
 export function carriedAfterPurchase(
-    sheet: { capacity?: { cargo?: number | null; max?: number | null } | null } | null | undefined,
+    sheet:
+        | { capacity?: { cargo?: number | null; max?: number | null } | null; inventory?: CargoInventory | null }
+        | null
+        | undefined,
     perkType: string,
     data: Record<string, any> | null | undefined
 ): CarriedAfter | null {
@@ -389,7 +402,7 @@ export function carriedAfterPurchase(
     const weight = Number(data?.['weight']) || 0
     if (weight === 0) return null
 
-    const before = Number(sheet?.capacity?.cargo) || 0
+    const before = computeCargo(sheet?.inventory)
     const baseMax = Number(sheet?.capacity?.max) || 0
     const addsCapacity = data?.['kind'] === 'Capacidade'
     const round = (value: number): number => Math.round(value * 100) / 100

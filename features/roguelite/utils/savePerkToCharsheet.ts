@@ -4,6 +4,7 @@ import { PerkTypeEnum } from '@enums/rogueliteEnum'
 import type { Skill, Weapon, Armor, Item, Expertises } from '@models'
 import type { SpellDTO } from '@models/dtos/SpellDTO'
 import { charsheetEntity } from '@utils/firestoreEntities'
+import { armorBonusUpdate, withPaths } from '@utils/accessories'
 import { applyPerkEffects } from './applyPerkEffects'
 
 type SkillType = Skill['type']
@@ -71,6 +72,17 @@ function perkToWeapon(perk: any): Partial<Weapon> {
         bonus: data.bonus ?? '',
         ammo: data.ammo ?? 'Não consome',
         accessories: data.accessories ?? [],
+        // o que os acessórios gravam na arma
+        accessoryMods: data.accessoryMods,
+        baseStats: data.baseStats,
+        hitBonus: data.hitBonus,
+        hitExpertise: data.hitExpertise,
+        autoHit: data.autoHit,
+        paralyzing: data.paralyzing,
+        onHitNotes: data.onHitNotes,
+        critMultiplierBonus: data.critMultiplierBonus,
+        magazineSize: data.magazineSize,
+        weaponKind: data.weaponKind,
         kind: data.kind,
         rarity: perk.rogueliteRarity || perk.rarity || data.rarity || 'Comum',
         description: data.description || perk.description || ''
@@ -93,6 +105,8 @@ function perkToArmor(perk: any): Partial<Armor> {
         ap: data.ap ?? data.value ?? 0,
         displacementPenalty: data.displacementPenalty ?? 0,
         accessories: data.accessories || [],
+        accessoryBonus: data.accessoryBonus,
+        accessoryElement: data.accessoryElement,
         rarity: perk.rogueliteRarity || perk.rarity || data.rarity || 'Comum',
         description: data.description || perk.description || ''
     })
@@ -310,6 +324,12 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 field = 'inventory.armors'
                 resultMessage = `Armadura "${armor.name}" adicionada ao inventário! AP +${armorAP}`
             }
+
+            // Bônus dos acessórios (LP, MP, deslocamento, carga, perícias): sai o da armadura trocada, entra o da nova.
+            // O AP já foi pelo AP da própria armadura
+            const replaced = replacedItemId ? currentArmors.find((a: any) => a.id === replacedItemId) : undefined
+            const removed = armorBonusUpdate(currentCharsheet, replaced, -1)
+            Object.assign(updateData, removed, armorBonusUpdate(withPaths(currentCharsheet, removed), armor, 1))
             break
         }
 

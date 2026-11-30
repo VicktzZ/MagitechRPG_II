@@ -1,5 +1,7 @@
 import type { AppliedEffect, CombatEffect, CombatEffectLevel, CombatEffectModifier } from '@models';
 import { color } from '@themes/tokens';
+import { accessoryNames, findAccessory } from '@utils/accessories';
+import { normalizeToArray } from '@utils/normalizeToArray';
 import { normalizeSearchText } from '@utils/searchText';
 import { v4 as uuidv4 } from 'uuid';
 import { conditionMet, sheetMastery, type PassiveContext } from './owned';
@@ -101,9 +103,40 @@ export function passiveEffects(passives: readonly PassiveDef[], context: Passive
 export const passiveReminders = (passives: readonly PassiveDef[], side: 'defender' | 'attacker'): string[] =>
     passives.flatMap(passive => (passive.rules ?? []).flatMap(rule => (rule.kind === 'reminder' && rule.side === side ? [ rule.text ] : [])));
 
-/** Os efeitos aplicados mais os derivados das passivas */
+/** O que o acessório de armadura dá em combate: resistência, redução fixa ou visão verdadeira */
+function accessoryModifier(combat: string, element: string): CombatEffectModifier | null {
+    if (combat === 'damage-reduction') return { kind: 'damage_resistance', value: '5' };
+    if (combat === 'true-sight') return { kind: 'flag', target: 'true_sight' };
+    if (!element) return null;
+    return { kind: 'damage_resistance', value: '50%', element: normalizeSearchText(element) as CombatEffectModifier['element'] };
+}
+
+/**
+ * Os efeitos dos acessórios das armaduras da ficha (DSD, Switch Elemental, Visão noturna), derivados a cada leitura como os das
+ * passivas. O mesmo acessório não acumula entre duas armaduras iguais no inventário
+ */
+export function equipmentEffects(sheet: unknown): AppliedEffect[] {
+    const armors = normalizeToArray<Record<string, any>>((sheet as { inventory?: { armors?: unknown } } | null | undefined)?.inventory?.armors);
+    const effects: AppliedEffect[] = [];
+
+    for (const armor of armors) {
+        if (!armor?.['accessoryBonus']) continue;
+        for (const name of accessoryNames(armor['accessories'])) {
+            const combat = findAccessory('armor', name)?.combat;
+            const modifier = combat ? accessoryModifier(combat, String(armor['accessoryElement'] ?? '')) : null;
+            const id = `equipment:${name}`;
+            if (!modifier || effects.some(effect => effect.id === id)) continue;
+
+            const snapshot = snapshotOf(id, name, 'Acessório da armadura.', color.inkMuted, levelOf(0, true, [ modifier ]));
+            effects.push({ id, effectId: id, snapshot, level: 1, remaining: 0, indefinite: true, appliedAtRound: 1, passive: { key: id } });
+        }
+    }
+    return effects;
+}
+
+/** Os efeitos aplicados mais os derivados das passivas e dos acessórios da armadura */
 export const withPassiveEffects = (effects: readonly AppliedEffect[] | null | undefined, passives: readonly PassiveDef[], context: PassiveContext): AppliedEffect[] =>
-    [ ...(effects ?? []), ...passiveEffects(passives, context) ];
+    [ ...(effects ?? []), ...passiveEffects(passives, context), ...equipmentEffects(context.sheet) ];
 
 // ─── Habilidade ativada: o efeito que fica sobre o personagem ─────────────────────────────────────────────────────────────────
 

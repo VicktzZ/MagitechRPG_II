@@ -1,6 +1,7 @@
 import { Box, Grid, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableRow, TextField, Typography } from '@mui/material';
 import { Edit } from '@mui/icons-material';
 import AvailablePoints from './AvailablePoints';
+import { computeCargo } from '@utils/cargo';
 import { getInputValue } from './charsheetEdit';
 import type { CharsheetTabProps, HandleNumberInputChange } from './types';
 
@@ -132,14 +133,8 @@ export default function StatusPointsPanel({
                             <TableCell>
                                 {isEditing ? (
                                     <Box display="flex" gap={0.5} alignItems="center">
-                                        <TextField
-                                            size="small"
-                                            type="number"
-                                            value={getInputValue(editedData.capacity?.cargo, charsheet.capacity.cargo)}
-                                            onChange={(e) => handleNumberInputChange('capacity.cargo', e.target.value)}
-                                            sx={{ width: 70 }}
-                                        />
-                                        /
+                                        {/* a carga é a soma dos itens: só o máximo se edita */}
+                                        {computeCargo(editedData.inventory ?? charsheet.inventory)} /
                                         <TextField
                                             size="small"
                                             type="number"
@@ -149,7 +144,7 @@ export default function StatusPointsPanel({
                                         />
                                         {weightUnit && <Typography variant="caption" color="text.secondary">{weightUnit}</Typography>}
                                     </Box>
-                                ) : `${charsheet.capacity.cargo}/${charsheet.capacity.max}${weightUnit ? ` ${weightUnit}` : ''}`}
+                                ) : `${computeCargo(charsheet.inventory)}/${charsheet.capacity.max}${weightUnit ? ` ${weightUnit}` : ''}`}
                             </TableCell>
                         </TableRow>
                         <TableRow>

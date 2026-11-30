@@ -6,6 +6,7 @@ import { Backpack, DirectionsRun, LocalPolice, MonetizationOn } from '@mui/icons
 import { Box, Button, Chip, Divider, Stack, Typography } from '@mui/material';
 import { font } from '@themes/tokens';
 import useNumbersWithSpaces from '@hooks/useNumbersWithSpace';
+import { computeCargo } from '@utils/cargo';
 import { getEvolutionPoints } from '@utils/spellStages';
 import type { SheetMetrics } from '@utils/charsheetMetrics';
 import type { VitalKey } from '@utils/vitals';
@@ -173,7 +174,7 @@ export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution
                         </>
                     )}
                     <dt><Backpack aria-hidden />Carga</dt>
-                    <dd>{asNumber(charsheet.capacity?.cargo)}/{asNumber(charsheet.capacity?.max)}{view.weightUnit ? ` ${view.weightUnit}` : ''}</dd>
+                    <dd>{computeCargo(charsheet.inventory)}/{asNumber(charsheet.capacity?.max)}{view.weightUnit ? ` ${view.weightUnit}` : ''}</dd>
                     <dt><DirectionsRun aria-hidden />Deslocamento</dt>
                     <dd>{asNumber(charsheet.displacement)}m</dd>
                 </Box>

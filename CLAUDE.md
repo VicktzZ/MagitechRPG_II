@@ -280,7 +280,19 @@ Regra do dono (29/11/2026; `utils/combat/manaExhaustion.ts`; **entrou sem teste 
 
 ## Ataque leve com arma
 
-Regra do dono (29/11/2026): como ação **Bônus**, o jogador faz um ataque com a arma que causa **metade dos dados e do dano adicional** (`utils/combat/lightAttack.ts`; **entrou sem teste rodado, build ou tela: a primeira coisa a conferir se algo estranhar**). Botão **"Leve"** nas ações da arma (inventário) e no quadrado da arma na seção Ações. O teste de acerto é o normal; o dano rolado depois (e o crítico) sai pela metade até o próximo acerto daquela arma, e o ataque pendente leva `light` (chip no cartão do mestre). **Premissas minhas, a rever:** de cada `NdF` sai metade da quantidade e o dado ímpar entra com metade das faces (1d8 vira 1d4, 3d6 vira 1d6+1d3); fixo para baixo; o Furtivo e o multiplicador do crítico valem sobre o valor já cortado; não serve de ataque de oportunidade nem contra-ataque; sem limite de armas nas mãos. O ataque manual do mestre não tem o botão (ele digita o dano).
+Regra do dono (30/11/2026; antes era metade): como ação **Bônus**, o jogador faz um ataque com a arma que causa **25% do dano** (`utils/combat/lightAttack.ts`). O dano é rolado inteiro (dados, acréscimos, crítico e Furtivo) e só o **total** é cortado, para baixo, com mínimo 1. Botão **"Leve"** nas ações da arma (inventário) e no quadrado da arma na seção Ações. O teste de acerto é o normal; o dano rolado depois (e o crítico) sai reduzido até o próximo acerto daquela arma, e o ataque pendente leva `light` (chip no cartão do mestre). **Premissas minhas, a rever:** não serve de ataque de oportunidade nem contra-ataque; sem limite de armas nas mãos. O ataque manual do mestre não tem o botão (ele digita o dano).
+
+## Acessórios de armas e armaduras
+
+Tabelas do livro coladas pelo dono em 30/11/2026 (**regras e contas com teste; as telas não foram conferidas num navegador**). Catálogo em `utils/accessories/catalog.ts` (nomes iguais aos das fichas, peso, preço interno, texto e efeito), regras em `utils/accessories/index.ts`, sorteio da loja em `shopStock.ts`.
+
+- **Espaços:** arma: 3 científicos, ou 2 + 1 mágico, ou 2 mágicos; armadura: 2 científicos, ou 1 + 1 mágico. CNT: único mágico e 1 científico. Espaços Adicionais: único mágico, 5 científicos na arma e 3 na armadura. Só a Estriada repete (d12 vira d20 só com a segunda). Exoesqueleto não acumula com Revestimento.
+- **Tipo de arma** (`weaponUse`, pela `categ`): corpo a corpo, fogo e longo alcance têm listas próprias.
+- **Arma:** `composeWeapon`/`equipWeapon`/`catalogMod` (`utils/weaponEdit.ts`). Só acessório com `auto: true` aplica regra; nome antigo ou fora do catálogo continua manual. Tudo é refeito de `baseStats`, então tirar desfaz. Automático: dados de dano e crítico, acerto, margem, alcance, Pente, Cano curto, Switch (tipo do dano), CNT e Teleguiada (perícia do acerto; a Teleguiada sempre acerta e não se esquiva), Ponta oca. Nióbio, Electrochip, Explosiva e Paralisante (rola 1d4) só **avisam no chat** ao rolar o dano.
+- **Armadura:** `equipArmor` soma AP e peso e marca `accessoryBonus`; `armorBonusUpdate` põe e tira da ficha LP, MP, deslocamento, carga e perícias (compra, doação, remoção na campanha e na ficha, modal da ficha, "Adicionar item" do mestre), sempre com os números do catálogo. DSD (−5), Switch (50% do elemento) e Visão noturna são efeitos **derivados** (`equipmentEffects`, dentro de `withPassiveEffects`).
+- **Só texto (o mestre aplica):** Nanomáquinas, Cabo de borracha, Lanterna, Silenciador, Chip mágico, Correntes, Repetidor, a ação livre do CNT, Temperamento, Auto-Reparo, SSC, Restauração Mágica, a invisibilidade do DCA, o segundo movimento do SAM e as partes narrativas de Gravitron e Lasering. Polímero Treliçado não está no livro (fora da loja).
+- **Loja:** `accessoryChance` (0 a 100, padrão 0) e `accessoryMultiplier`; o preço soma o dos acessórios × os dois multiplicadores. Preços (40 a 250 científicos, 120 a 350 mágicos) são inferência minha.
+- **Premissas minhas, a rever:** arma de energia corpo a corpo vale como branca, as outras como de fogo; mágica e especial só aceitam acessórios de qualquer arma; Rifle ganha +2 no pente; a Visão noturna não muda a penalidade de luz no teste de acerto de quem veste (os efeitos derivados só entram na proposta e nos marcadores).
 
 ## Reduções temporárias (mestre)
 
@@ -391,11 +403,14 @@ Plano completo, fases e decisões em `docs/superpowers/specs/2026-11-30-busca-ca
 
 - **Registro de comandos:** cada componente montado declara os próprios com `useSearchCommands(fonte, build)`; `build` só roda quando a busca abre e, sem `SearchProvider`, o hook não faz nada. O comando escolhido roda **depois** de o diálogo sair.
 - **Segredo do mestre:** o navegador do jogador tem no contexto fichas alheias e criaturas. **Fonte da árvore do jogador só usa o que a tela dele já mostra**; nunca montar o índice a partir de `campaign`/`charsheets` em código compartilhado. `GmSearchSource` só é montado no ramo do mestre (há teste que impede `playerDashboard/` de usá-lo).
+- **Categorias** (30/11/2026, pedido do dono): caixa de seleção no diálogo (`localStorage` `campaign-search-categories`, padrão `Ir para` e `Fichas`; "Recentes" vem sempre e não se marca). Ela decide só o que a lista mostra com o campo vazio (dos grupos marcados, os `suggested`; grupo sem sugerido aparece inteiro). **Digitando, a busca vale em todas as categorias** e o nome da categoria também acha.
 - Ctrl+K/Cmd+K não abre por cima de outro modal; o botão fica no `FloatingDock` (só ícone no celular).
 - **Fases 2 a 6 no código, sem teste rodado nem tela, a pedido do dono (a primeira coisa a conferir se algo estranhar):** rolagens (perícias, dados do jogador, dados das criaturas, mestre rolando por jogador), barra e fichas do mestre, ações do jogador (armas, magias, habilidades, itens, filtros, loja, card de combate), combate do mestre (turno, dano e cura, abas, ferramentas de ataque, luz, efeitos), rolagem livre ("2d6+3") e "Recentes". Ficou de fora da fase 6: destacar o item ao chegar e favoritos.
 - **Segundo passo:** `children` no comando; `commands.ts` tem `command` e `confirmStep` (o que gasta ou muda o jogo). `SearchSource` é o hook em forma de elemento, para registrar depois de um retorno antecipado.
 
 ## Campanha: inventário do jogador
+
+**Carga = soma dos itens** (`computeCargo`, `utils/cargo.ts`; corrigido em 30/11/2026): telas, doação e loja calculam do inventário. O campo gravado `capacity.cargo` ficava para trás (o "Adicionar item" do mestre, a exclusão na aba Inventário dele e os itens de linhagem não o atualizavam) e o cartão do mestre mostrava menos peso que o inventário do jogador. **Não leia `capacity.cargo` para mostrar nem decidir nada.** O "Adicionar item" também passou a somar o item de Capacidade ao máximo.
 
 `components/campaign/playerDashboard/InventorySection.tsx` (composição) + `inventory/`. Regras da tela:
 

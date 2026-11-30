@@ -236,7 +236,8 @@ describe('SummaryView', () => {
         attributes: { vig: 10, des: 8, foc: 12, log: 5, sab: 6, car: 4 },
         mods: { attributes: { vig: 2, des: 1, foc: 2, log: 0, sab: -1, car: 0 } },
         points: { attributes: 0, expertises: 2, skills: 0, magics: 1, evolution: 3 },
-        inventory: { money: 12500, items: [], weapons: [], armors: [] },
+        // a carga mostrada é a soma dos itens (4 rações de 3 kg)
+        inventory: { money: 12500, items: [ { name: 'Ração', weight: 3, quantity: 4 } ], weapons: [], armors: [] },
         ammoCounter: { current: 0, max: 0 },
         capacity: { cargo: 12, max: 40 },
         displacement: 9,

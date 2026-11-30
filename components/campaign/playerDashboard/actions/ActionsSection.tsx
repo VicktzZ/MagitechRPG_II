@@ -206,7 +206,7 @@ export default function ActionsSection(): ReactElement | null {
                             size="small"
                             variant="outlined"
                             color="secondary"
-                            title="Ataque leve: gasta a ação Bônus e causa metade do dano"
+                            title="Ataque leve: gasta a ação Bônus e causa 25% do dano"
                             aria-label={`Ataque leve com ${tile.weapon.name}`}
                             onClick={(event) => { void handleWeaponHit(tile.weapon, event, true); }}
                             sx={{ textTransform: 'none', minWidth: 0, px: 1 }}

@@ -65,6 +65,41 @@ export default function ShopStockOptions({ config, onChange }: ShopStockOptionsP
                         : 'Todos veem a mesma loja, e ela não muda quando alguém compra.'}
                 </Typography>
             </Box>
+
+            <Box>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                    Armas e armaduras com acessórios
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    A chance de cada arma ou armadura vir com 1 a 3 acessórios, que somam ao preço. 0 desliga.
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                    <TextField
+                        size="small"
+                        type="number"
+                        label="Chance (%)"
+                        inputProps={{ min: 0, max: 100, step: 5 }}
+                        value={config.accessoryChance ?? 0}
+                        onChange={event => {
+                            const chance = Math.min(100, Math.max(0, Math.floor(Number(event.target.value) || 0)))
+                            onChange({ accessoryChance: chance })
+                        }}
+                        sx={{ width: 130 }}
+                    />
+                    <TextField
+                        size="small"
+                        type="number"
+                        label="Preço dos acessórios (x)"
+                        inputProps={{ min: 0.1, max: 100, step: 0.1 }}
+                        value={config.accessoryMultiplier ?? 1}
+                        onChange={event => {
+                            const factor = Math.min(100, Math.max(0, Number(event.target.value) || 0))
+                            onChange({ accessoryMultiplier: factor })
+                        }}
+                        sx={{ width: 200 }}
+                    />
+                </Box>
+            </Box>
         </Box>
     )
 }

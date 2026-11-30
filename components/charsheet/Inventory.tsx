@@ -34,6 +34,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useCharsheetSystem } from '@hooks';
 import { normalizeToArray } from '@utils/normalizeToArray';
+import { computeCargo } from '@utils/cargo';
 
 // Pinta o ícone preto com `error.main` (color.danger)
 const redFilter = 'invert(46%) sepia(20%) saturate(1757%) hue-rotate(314deg) brightness(100%) contrast(84%)'
@@ -195,11 +196,14 @@ export function Inventory (): ReactElement {
         return { totalItems: weapons + armors + items, weapons, armors, items }
     }, [ inventory ])
 
+    // A carga mostrada é a soma dos itens: o campo gravado pode ter ficado para trás
+    const cargo = computeCargo(inventory)
+
     // Calcula porcentagem de capacidade
     const capacityPercentage = useMemo(() => {
         if (!capacity || capacity.max === 0) return 0
-        return Math.min((capacity.cargo / capacity.max) * 100, 100)
-    }, [ capacity ])
+        return Math.min((cargo / capacity.max) * 100, 100)
+    }, [ capacity, cargo ])
 
     // Determina cor da capacidade
     const getCapacityColor = () => {
@@ -338,7 +342,7 @@ export function Inventory (): ReactElement {
                                         fontWeight="bold"
                                         color={`${getCapacityColor()}.main`}
                                     >
-                                        {`${formatWeight(capacity?.cargo)}/${formatWeight(capacity?.max)}${weightUnit ? ` ${weightUnit}` : ''}`}
+                                        {`${formatWeight(cargo)}/${formatWeight(capacity?.max)}${weightUnit ? ` ${weightUnit}` : ''}`}
                                     </Typography>
                                 </Stack>
                             </Paper>

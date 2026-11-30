@@ -2,17 +2,12 @@ import type { Armor, Item, Weapon } from '@models'
 import type { RarityType } from '@models/types/string'
 import { matchesSearch } from '@utils/searchText'
 import { normalizeToArray } from '@utils/normalizeToArray'
+import { itemCargoWeight } from '@utils/cargo'
 import type { InventoryEntry, InventoryItemType, InventorySort, InventoryTab } from './inventoryTypes'
 
-/** Quanto o item pesa na mochila: arma e armadura pelo peso, item pelo peso vezes a quantidade; item de Capacidade soma à capacidade máxima e não pesa */
-export function entryWeight({ item, type }: Pick<InventoryEntry, 'item' | 'type'>): number {
-    if (type === 'item') {
-        const stack = item as Item
-        if (stack.kind === 'Capacidade') return 0
-        return (Number(stack.weight) || 0) * (Number(stack.quantity) || 1)
-    }
-    return Number(item.weight) || 0
-}
+/** Quanto o item pesa na mochila: a mesma conta da carga da ficha (`utils/cargo.ts`), peso vezes quantidade; item de Capacidade não pesa */
+export const entryWeight = ({ item, type }: Pick<InventoryEntry, 'item' | 'type'>): number =>
+    itemCargoWeight(item, { isItem: type === 'item' })
 
 /** Pontos de armadura que a armadura dá (`ap`, ou `value` nas fichas antigas) */
 export function armorPoints(item: object): number {

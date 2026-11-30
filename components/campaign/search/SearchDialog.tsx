@@ -1,10 +1,23 @@
 'use client'
 
 import { ArrowBack, Close, Search } from '@mui/icons-material'
-import { Box, Button, Dialog, IconButton, InputBase, Typography, useMediaQuery, type Theme } from '@mui/material'
+import {
+    Box,
+    Button,
+    Checkbox,
+    Dialog,
+    IconButton,
+    InputBase,
+    ListItemText,
+    MenuItem,
+    TextField,
+    Typography,
+    useMediaQuery,
+    type Theme
+} from '@mui/material'
 import useAutocomplete from '@mui/material/useAutocomplete'
 import { Fragment, useState, type HTMLAttributes, type ReactElement } from 'react'
-import { rankCommands } from './rankCommands'
+import { DEFAULT_CATEGORIES, rankCommands } from './rankCommands'
 import type { SearchCommand } from './types'
 
 interface SearchDialogProps {
@@ -21,6 +34,27 @@ interface SearchDialogProps {
     fromQuery?: (query: string) => SearchCommand[]
 }
 
+const CATEGORIES_KEY = 'campaign-search-categories'
+
+/** A seleção guardada neste navegador; sem nada guardado (ou ilegível), vale o padrão */
+function readCategories(): string[] {
+    try {
+        const saved: unknown = JSON.parse(window.localStorage.getItem(CATEGORIES_KEY) ?? 'null')
+        if (Array.isArray(saved)) return saved.filter((each): each is string => typeof each === 'string')
+    } catch {
+        // sem armazenamento: segue o padrão
+    }
+    return [ ...DEFAULT_CATEGORIES ]
+}
+
+function saveCategories(categories: string[]): void {
+    try {
+        window.localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories))
+    } catch {
+        // sem armazenamento: a seleção vale só até fechar
+    }
+}
+
 function SearchList({
     commands,
     onClose,
@@ -29,12 +63,19 @@ function SearchList({
     fromQuery
 }: Pick<SearchDialogProps, 'commands' | 'onClose' | 'onChoose' | 'recent' | 'fromQuery'>): ReactElement {
     const [ query, setQuery ] = useState('')
+    const [ categories, setCategories ] = useState(readCategories)
+    // As categorias que existem agora, para a caixa de seleção; "Recentes" não é categoria, vem sempre
+    const available = [ ...new Set(commands.map(each => each.group)) ]
     // Segundo passo (e os seguintes): uma pilha; vazia = a lista principal
     const [ steps, setSteps ] = useState<Array<{ title: string; commands: SearchCommand[] }>>([])
     const step = steps[steps.length - 1]
     const results = step
         ? rankCommands(step.commands, query, { all: true, limit: 100 })
-        : [ ...(fromQuery?.(query) ?? []), ...rankCommands(commands, query, { recent }) ]
+        : [
+            ...(fromQuery?.(query) ?? []),
+            // com a busca vazia a lista segue a seleção e cabe mais itens
+            ...rankCommands(commands, query, { recent, categories, ...(query.trim() ? {} : { limit: 300 }) })
+        ]
 
     const back = (): void => {
         setSteps(current => current.slice(0, -1))
@@ -114,6 +155,40 @@ function SearchList({
                 >
                     Voltar
                 </Button>
+            )}
+
+            {/* Também fora da raiz do autocomplete, para o Enter aqui não escolher um item da lista */}
+            {!step && (
+                <TextField
+                    select
+                    size="small"
+                    value={categories}
+                    onChange={event => {
+                        const next = [ ...(event.target.value as unknown as string[]) ]
+                        setCategories(next)
+                        saveCategories(next)
+                    }}
+                    SelectProps={{
+                        multiple: true,
+                        displayEmpty: true,
+                        renderValue: () => {
+                            const checked = available.filter(each => categories.includes(each))
+                            return `Categorias: ${checked.join(', ') || 'nenhuma'}`
+                        },
+                        // o menu abre por cima do diálogo da busca (1400)
+                        MenuProps: { sx: { zIndex: 1500 }, PaperProps: { sx: { maxHeight: 360 } } }
+                    }}
+                    inputProps={{ 'aria-label': 'Categorias que aparecem na lista' }}
+                    helperText="O que aparece com o campo vazio. Digitando, a busca vale em todas; o nome da categoria também acha."
+                    sx={{ mx: 2, mt: 1.5 }}
+                >
+                    {available.map(category => (
+                        <MenuItem key={category} value={category}>
+                            <Checkbox size="small" checked={categories.includes(category)} />
+                            <ListItemText primary={category} />
+                        </MenuItem>
+                    ))}
+                </TextField>
             )}
 
             {results.length === 0 && (

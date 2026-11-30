@@ -22,8 +22,20 @@ export class Weapon extends BaseItem {
         magazineSize?: number;
 
     @IsArray()
-    @IsString({ each: true }) 
+    @IsString({ each: true })
         accessories: WeaponAccesoriesType[] = [];
+
+    // Gravados pelos acessórios (`utils/weaponEdit.ts` + `utils/accessories`)
+    @IsOptional() hitBonus?: number;
+    /** Perícia que o teste de acerto usa no lugar da perícia do atributo */
+    @IsOptional() hitExpertise?: string;
+    /** O ataque sempre acerta (Munição teleguiada) */
+    @IsOptional() autoHit?: boolean;
+    @IsOptional() critMultiplierBonus?: number;
+    @IsOptional() paralyzing?: boolean;
+    @IsOptional() onHitNotes?: string[];
+    @IsOptional() accessoryMods?: Array<Record<string, any>>;
+    @IsOptional() baseStats?: Record<string, any>;
 
     @IsObject() effect: {
         value: string;

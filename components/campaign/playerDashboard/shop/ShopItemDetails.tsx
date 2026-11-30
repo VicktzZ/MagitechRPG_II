@@ -2,7 +2,8 @@
 
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
 import { font } from '@themes/tokens'
-import { shopText } from '@utils/shop'
+import { accessoryNames, findAccessory } from '@utils/accessories'
+import { shopKind, shopText } from '@utils/shop'
 import type { ReactElement } from 'react'
 import { kindLabel, RarityMark, ShopStats, type ShopItemView } from './ShopItemCard'
 
@@ -22,6 +23,12 @@ export default function ShopItemDetails({ item, price, blocked, onClose, onBuy }
     const description = shopText(item.description)
     const stages = listOf(item.data?.['stages'])
     const effects = listOf(item.data?.['effects'])
+    // o que cada acessório faz, do catálogo
+    const target = shopKind(item.perkType) === 'armor' ? 'armor' : 'weapon'
+    const accessories = accessoryNames(item.data?.['accessories']).map(name => ({
+        name,
+        summary: findAccessory(target, name)?.summary ?? ''
+    }))
 
     return (
         <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
@@ -41,6 +48,16 @@ export default function ShopItemDetails({ item, price, blocked, onClose, onBuy }
                 <Stack spacing={2}>
                     <ShopStats item={item} />
                     {description && <Typography>{description}</Typography>}
+                    {accessories.map((accessory, index) => (
+                        <Box key={`${accessory.name}-${index}`}>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                {accessory.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                {accessory.summary}
+                            </Typography>
+                        </Box>
+                    ))}
                     {stages.map((stage, index) => (
                         <Box key={index}>
                             <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>

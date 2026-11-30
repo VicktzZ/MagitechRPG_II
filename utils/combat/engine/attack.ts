@@ -129,6 +129,8 @@ export interface ResolveAttackInput {
     damageRolled: number;
     dealt?: Amount;
     taken?: readonly TakenModifier[];
+    /** O ataque sempre acerta (Munição teleguiada) */
+    autoHit?: boolean;
 }
 
 export interface AttackResolution {
@@ -146,7 +148,7 @@ export function resolveAttack(input: ResolveAttackInput): AttackResolution {
     const kind = effectiveDamageKind(input.kind, input.attackType);
     const lines: ExplainLine[] = [];
 
-    const hit = hits(input.attackTotal, input.targetAp);
+    const hit = input.autoHit === true || hits(input.attackTotal, input.targetAp);
     lines.push(line('Acerto', `${input.attackTotal} contra AP ${input.targetAp}: ${hit ? 'acertou' : 'errou'}`));
     if (!hit) {
         return { hit, kind, defense: resolveDefense({ choice: 'none', attackTotal: input.attackTotal, eligibility: { allowed: true, reason: null } }), damage: 0, targetSpentReaction: false, lines };
@@ -157,7 +159,8 @@ export function resolveAttack(input: ResolveAttackInput): AttackResolution {
         areaMeters: input.areaMeters,
         surprised: input.surprised,
         hasReaction: input.defense.hasReaction,
-        blocked: input.defense.blocked
+        blocked: input.defense.blocked,
+        autoHit: input.autoHit
     });
     const defense = resolveDefense({ choice: input.defense.choice, attackTotal: input.attackTotal, defenseTotal: input.defense.total, eligibility });
 

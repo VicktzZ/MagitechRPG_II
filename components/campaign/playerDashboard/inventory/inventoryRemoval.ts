@@ -1,4 +1,5 @@
 import type { Armor, Item, Weapon } from '@models';
+import { armorBonusUpdate } from '@utils/accessories';
 import { normalizeToArray } from '@utils/normalizeToArray';
 import { armorPoints, withoutItem } from './inventoryList';
 import type { InventoryItemType } from './inventoryTypes';
@@ -31,6 +32,8 @@ export function buildRemovalUpdate(sheet: RemovalSheet, item: any, type: Invento
         const points = armorPoints(item);
         update['stats.ap'] = Math.max(BASE_AP, (sheet.stats?.ap || BASE_AP) - points);
         update['stats.maxAp'] = Math.max(BASE_AP, (sheet.stats?.maxAp || BASE_AP) - points);
+        // Os bônus dos acessórios (o AP já saiu nos pontos acima)
+        Object.assign(update, armorBonusUpdate(sheet, item, -1));
         break;
     }
     case 'item':

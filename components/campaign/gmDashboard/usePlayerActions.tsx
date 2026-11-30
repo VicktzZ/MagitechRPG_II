@@ -4,6 +4,8 @@ import type { Armor, Item, Weapon } from '@models';
 import type { CharsheetDTO } from '@models/dtos';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 import { campaignService, charsheetService, notificationService } from '@services';
+import { armorBonusUpdate } from '@utils/accessories';
+import { computeCargo } from '@utils/cargo';
 import { errorMessage } from '@utils/errors';
 import { charsheetEntity } from '@utils/firestoreEntities';
 import { normalizeToArray } from '@utils/normalizeToArray';
@@ -46,13 +48,20 @@ export function usePlayerActions(charsheet: Required<CharsheetDTO>): PlayerActio
             const fresh = await charsheetEntity.findById(charsheet.id);
             const inventory = fresh?.inventory ?? charsheet.inventory;
 
-            if ('hit' in item) {
-                await charsheetService.updateFields(charsheet.id, { 'inventory.weapons': [ ...normalizeToArray(inventory?.weapons), item ] });
-            } else if ('displacementPenalty' in item) {
-                await charsheetService.updateFields(charsheet.id, { 'inventory.armors': [ ...normalizeToArray(inventory?.armors), item ] });
-            } else {
-                await charsheetService.updateFields(charsheet.id, { 'inventory.items': [ ...normalizeToArray(inventory?.items), item ] });
-            }
+            const sheet = fresh ?? charsheet;
+            const key = 'hit' in item ? 'weapons' : 'displacementPenalty' in item ? 'armors' : 'items';
+            const list = [ ...normalizeToArray<unknown>(inventory?.[key]), item ];
+            // item de Capacidade (mochila) aumenta o máximo, como na doação; sair do inventário já o desconta
+            const capacityGain = (item as Item).kind === 'Capacidade' ? Math.abs(Number(item.weight) || 0) : 0;
+
+            await charsheetService.updateFields(charsheet.id, {
+                [`inventory.${key}`]: list,
+                // a carga acompanha o inventário (sem isto a ficha ficava com o peso antigo)
+                'capacity.cargo': computeCargo({ ...inventory, [key]: list }),
+                ...(capacityGain ? { 'capacity.max': Math.round(((sheet.capacity?.max || 0) + capacityGain) * 100) / 100 } : {}),
+                // armadura montada com acessórios leva junto os bônus deles (AP, LP, MP, deslocamento, carga e perícias)
+                ...(key === 'armors' ? armorBonusUpdate(sheet, item as unknown as Record<string, any>, 1, { ap: true }) : {})
+            });
 
             enqueueSnackbar(`Item ${item.name} adicionado com sucesso!`, { variant: 'success' });
         } catch (error) {

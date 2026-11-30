@@ -81,6 +81,8 @@ export const DEFAULT_SHOP_CONFIG = {
     currency: 'SCRAP' as const,
     depletes: true,
     typeWeights: {} as Record<string, number>,
+    accessoryChance: 0,
+    accessoryMultiplier: 1,
     visibleToAll: true,
     visibleToPlayers: [] as string[]
 }
