@@ -1,5 +1,13 @@
 import { charsheetRepository } from '@repositories'
-import { assertId, campaignHasCharsheet, forbidden, handleRouteError, readJsonBody, requireCampaignMember, requireUser } from '@utils/api'
+import {
+    assertId,
+    campaignHasCharsheet,
+    forbidden,
+    handleRouteError,
+    readJsonBody,
+    requireCampaignMember,
+    requireUser
+} from '@utils/api'
 import { recordCampaignStats, type StatsEntry } from '@utils/campaignStatsHelper'
 
 interface DonateRequestBody {
@@ -11,20 +19,17 @@ interface DonateRequestBody {
     donorName: string
 }
 
-export async function POST(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function POST(request: Request, { params }: { params: { id: string } }) {
     try {
         console.log('[API Donate] Iniciando requisição de doação')
-        
+
         const { id: campaignId } = params
         const user = await requireUser()
         const { campaign: donateCampaign, isGM } = await requireCampaignMember(campaignId, user)
 
         const body: DonateRequestBody = await readJsonBody(request)
         const { donorCharsheetId, targetCharsheetId, targetUserId, itemType, item, donorName } = body
-        
+
         console.log('[API Donate] Dados recebidos:', {
             campaignId,
             donorCharsheetId,
@@ -37,12 +42,9 @@ export async function POST(
 
         // Validação básica
         if (!targetCharsheetId || !itemType || !item) {
-            return Response.json(
-                { success: false, message: 'Dados incompletos para doação' },
-                { status: 400 }
-            )
+            return Response.json({ success: false, message: 'Dados incompletos para doação' }, { status: 400 })
         }
-        if (![ 'weapon', 'armor', 'item' ].includes(itemType)) {
+        if (!['weapon', 'armor', 'item'].includes(itemType)) {
             return Response.json({ success: false, message: 'Tipo de item inválido' }, { status: 400 })
         }
 
@@ -101,10 +103,17 @@ export async function POST(
         const newMaxCargo = isCapacityItem
             ? parseFloat((maxCargo + Math.abs(Number(item.weight) || 0)).toFixed(1))
             : maxCargo
-        
+
         if (!isCapacityItem && maxCargo > 0 && newCargo > maxCargo) {
             return Response.json(
-                { success: false, message: `${targetCharsheet.name || 'O jogador'} não possui capacidade de peso suficiente. (${currentCargo.toFixed(1)}+${itemWeight}>${maxCargo}kg)` },
+                {
+                    success: false,
+                    message: `${
+                        targetCharsheet.name || 'O jogador'
+                    } não possui capacidade de peso suficiente. (${currentCargo.toFixed(
+                        1
+                    )}+${itemWeight}>${maxCargo}kg)`
+                },
                 { status: 400 }
             )
         }
@@ -114,7 +123,12 @@ export async function POST(
             const currentWeapons = targetCharsheet?.inventory?.weapons || []
             if (currentWeapons.length >= 2) {
                 return Response.json(
-                    { success: false, message: `${targetCharsheet.name || 'O jogador'} já possui 2 armas. Ele precisa remover uma arma antes de receber a doação.` },
+                    {
+                        success: false,
+                        message: `${
+                            targetCharsheet.name || 'O jogador'
+                        } já possui 2 armas. Ele precisa remover uma arma antes de receber a doação.`
+                    },
                     { status: 400 }
                 )
             }
@@ -122,7 +136,12 @@ export async function POST(
             const currentArmors = targetCharsheet?.inventory?.armors || []
             if (currentArmors.length >= 1) {
                 return Response.json(
-                    { success: false, message: `${targetCharsheet.name || 'O jogador'} já possui uma armadura. Ele precisa remover a armadura antes de receber a doação.` },
+                    {
+                        success: false,
+                        message: `${
+                            targetCharsheet.name || 'O jogador'
+                        } já possui uma armadura. Ele precisa remover a armadura antes de receber a doação.`
+                    },
                     { status: 400 }
                 )
             }
@@ -152,32 +171,33 @@ export async function POST(
                 ...targetCharsheet,
                 inventory: {
                     ...targetCharsheet.inventory,
-                    weapons: [ ...currentWeapons, newItem ]
+                    weapons: [...currentWeapons, newItem]
                 },
                 capacity: {
                     ...targetCharsheet.capacity,
                     cargo: newCargo
                 },
-                notifications: [ ...currentNotifications, notification ]
+                notifications: [...currentNotifications, notification]
             })
         } else if (itemType === 'armor') {
             const currentArmors = targetCharsheet?.inventory?.armors || []
-            const armorAP = item.ap || item.value || 0
-            
+            // Mesma conta de quem remove a armadura (`armorPoints`); Number() porque o item vem do navegador
+            const armorAP = Number(item.ap || item.value || 0) || 0
+
             // Usa a campanha já buscada para obter o campaignCode
             const campaignCode = donateCampaign?.campaignCode
-            
+
             // Encontra a sessão correta do destinatário
             const sessions = targetCharsheet?.session || []
             const sessionIndex = sessions.findIndex((s: any) => s.campaignCode === campaignCode)
-            
+
             let updatedSessions = sessions
             if (sessionIndex >= 0) {
                 const currentSession = sessions[sessionIndex]
                 const currentSessionAP = currentSession?.stats?.ap || 5
                 const currentSessionMaxAP = currentSession?.stats?.maxAp || 5
-                
-                updatedSessions = [ ...sessions ]
+
+                updatedSessions = [...sessions]
                 updatedSessions[sessionIndex] = {
                     ...currentSession,
                     stats: {
@@ -187,19 +207,25 @@ export async function POST(
                     }
                 }
             }
-            
+
             await charsheetRepository.update({
                 ...targetCharsheet,
                 inventory: {
                     ...targetCharsheet.inventory,
-                    armors: [ ...currentArmors, newItem ]
+                    armors: [...currentArmors, newItem]
                 },
                 capacity: {
                     ...targetCharsheet.capacity,
                     cargo: newCargo
                 },
+                // O AP vale o da ficha (é o que o combate lê e o que remover a armadura devolve)
+                stats: {
+                    ...targetCharsheet.stats,
+                    ap: Number(targetCharsheet.stats?.ap || 0) + armorAP,
+                    maxAp: Number(targetCharsheet.stats?.maxAp || 0) + armorAP
+                },
                 session: updatedSessions,
-                notifications: [ ...currentNotifications, notification ]
+                notifications: [...currentNotifications, notification]
             })
         } else if (itemType === 'item') {
             // Doação de item genérico
@@ -208,14 +234,14 @@ export async function POST(
                 ...targetCharsheet,
                 inventory: {
                     ...targetCharsheet.inventory,
-                    items: [ ...currentItems, newItem ]
+                    items: [...currentItems, newItem]
                 },
                 capacity: {
                     ...targetCharsheet.capacity,
                     cargo: newCargo,
                     max: newMaxCargo
                 },
-                notifications: [ ...currentNotifications, notification ]
+                notifications: [...currentNotifications, notification]
             })
         }
 
@@ -226,12 +252,14 @@ export async function POST(
 
         // Estatísticas: doação de item
         if (donateCampaign) {
-            const donateEntries: StatsEntry[] = [ {
-                charsheetId: targetCharsheetId,
-                userId: targetUserId || targetCharsheet.userId,
-                charsheetName: targetCharsheet.name,
-                inc: { 'resources.itemsReceived': 1 }
-            } ]
+            const donateEntries: StatsEntry[] = [
+                {
+                    charsheetId: targetCharsheetId,
+                    userId: targetUserId || targetCharsheet.userId,
+                    charsheetName: targetCharsheet.name,
+                    inc: { 'resources.itemsReceived': 1 }
+                }
+            ]
             if (donorCharsheetId) {
                 donateEntries.push({
                     charsheetId: donorCharsheetId,
@@ -249,7 +277,6 @@ export async function POST(
             success: true,
             message: `${item.name} foi doado para ${targetCharsheet.name || 'o jogador'}!`
         })
-
     } catch (error) {
         return handleRouteError(error, 'Erro ao processar doação')
     }
