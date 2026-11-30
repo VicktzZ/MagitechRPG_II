@@ -10,7 +10,10 @@ import {
     allocateByWeight,
     alreadyOwned,
     pickByProportion,
-    proportionShortages
+    proportionShortages,
+    parseReprice,
+    repriceStock,
+    rarityBonusText
 } from '../shop'
 import { addToFormula, planUpgrade } from '../shopUpgrade'
 
@@ -36,6 +39,29 @@ describe('loja', () => {
         expect(proportionShortages(picked, 4, ['a', 'b'], { a: 1, b: 1 }, entry => entry[0]!)).toEqual([
             { type: 'a', got: 1, wanted: 2 }
         ])
+    })
+
+    test('novo multiplicador no estoque não acumula arredondamento e voltar devolve o preço', () => {
+        const stock = [{ id: 'a', price: 15 }]
+        const doubled = repriceStock(stock, 1.5, 3)
+        expect(doubled[0]!.price).toBe(30)
+        expect(repriceStock(repriceStock(doubled, 3, 1.1), 1.1, 1.5)[0]!.price).toBe(15)
+        expect(parseReprice({ priceMultiplier: 2 })).toBe(2)
+        expect([parseReprice({ priceMultiplier: 0 }), parseReprice({ priceMultiplier: '2' }), parseReprice({})]).toEqual([
+            null,
+            null,
+            null
+        ])
+    })
+
+    test('bônus da raridade mostra só o que foi somado ao item', () => {
+        const upgraded = { rarity: 'Raro', effect: { originalValue: '2d6', originalCritValue: '3d6' } }
+        expect(rarityBonusText('ARMA', upgraded)).toBe('+4 no dano · +8 no crítico')
+        expect(rarityBonusText('ARMA', { rarity: 'Raro', effect: { value: '2d6' } })).toBe('Nenhum somado')
+        expect(rarityBonusText('ARMADURA', { rarity: 'Épico', originalValue: 2, value: 5 })).toBe('+3 de AP')
+        expect(rarityBonusText('ARMADURA', { rarity: 'Épico', originalValue: 2, value: 5, ap: 2 })).toBe('Nenhum somado')
+        expect(rarityBonusText('ARMA', { rarity: 'Comum' })).toBe('')
+        expect(rarityBonusText('ITEM', { rarity: 'Raro' })).toBe('')
     })
 
     test('magia que a ficha já tem não se compra de novo', () => {

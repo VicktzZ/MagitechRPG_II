@@ -6,7 +6,7 @@ import { canSeeShop } from '@utils/shop'
 import { useSnackbar } from 'notistack'
 import { useState, type ReactElement } from 'react'
 import ShopPanel, { type ShopBuyer } from '../../playerDashboard/shop/ShopPanel'
-import { RegenerateStockButton, StockControls } from './ShopStock'
+import { RegenerateStockButton, RepriceControl, StockControls } from './ShopStock'
 
 /**
  * A vitrine para o mestre: a mesma tela do jogador, com o que só ele pode. "Ver como" um jogador mostra o saldo, o que falta, os
@@ -76,6 +76,9 @@ export default function GMShopView({ open, onClose }: { open: boolean; onClose: 
                             onRegenerate={regenerate}
                         />
                     </Box>
+                    {(campaign.shop?.items?.length ?? 0) > 0 && (
+                        <RepriceControl campaignId={campaign.id} current={campaign.shop?.priceMultiplier ?? 1} />
+                    )}
                     {hidden && (
                         <Typography sx={{ fontSize: 12, color: 'warning.light' }}>
                             {sheet?.name} não vê esta loja (a visibilidade está restrita).
