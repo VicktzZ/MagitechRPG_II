@@ -392,7 +392,8 @@ Plano completo, fases e decisões em `docs/superpowers/specs/2026-11-30-busca-ca
 - **Registro de comandos:** cada componente montado declara os próprios com `useSearchCommands(fonte, build)`; `build` só roda quando a busca abre e, sem `SearchProvider`, o hook não faz nada. O comando escolhido roda **depois** de o diálogo sair.
 - **Segredo do mestre:** o navegador do jogador tem no contexto fichas alheias e criaturas. **Fonte da árvore do jogador só usa o que a tela dele já mostra**; nunca montar o índice a partir de `campaign`/`charsheets` em código compartilhado. `GmSearchSource` só é montado no ramo do mestre (há teste que impede `playerDashboard/` de usá-lo).
 - Ctrl+K/Cmd+K não abre por cima de outro modal; o botão fica no `FloatingDock` (só ícone no celular).
-- **Falta:** rolagens (fase 2), barra e fichas do mestre (3), ações do jogador (4), combate do mestre (5). O segundo passo (`children`) nasce na fase 2.
+- **Fases 2 a 6 no código, sem teste rodado nem tela, a pedido do dono (a primeira coisa a conferir se algo estranhar):** rolagens (perícias, dados do jogador, dados das criaturas, mestre rolando por jogador), barra e fichas do mestre, ações do jogador (armas, magias, habilidades, itens, filtros, loja, card de combate), combate do mestre (turno, dano e cura, abas, ferramentas de ataque, luz, efeitos), rolagem livre ("2d6+3") e "Recentes". Ficou de fora da fase 6: destacar o item ao chegar e favoritos.
+- **Segundo passo:** `children` no comando; `commands.ts` tem `command` e `confirmStep` (o que gasta ou muda o jogo). `SearchSource` é o hook em forma de elemento, para registrar depois de um retorno antecipado.
 
 ## Campanha: inventário do jogador
 

@@ -11,6 +11,9 @@ import SummonTemplatesDialog from './creatures/SummonTemplatesDialog';
 import { useCreatureActions } from './creatures/useCreatureActions';
 import { useCreatureListState } from './creatures/useCreatureListState';
 import { useCreatureDiceRoll } from './useCreatureDiceRoll';
+import { creatureDiceCommands } from '../../search/gmRollCommands';
+import { command, confirmStep } from '../../search/commands';
+import { useSearchCommands } from '../../search/SearchProvider';
 
 interface CustomCreaturesSectionProps {
     onView: (creature: Creature) => void;
@@ -33,6 +36,34 @@ export default function CustomCreaturesSection({ onView, onEdit, onDelete, onCre
     const actions = useCreatureActions();
     const rollDice = useCreatureDiceRoll();
     const [ templatesOpen, setTemplatesOpen ] = useState(false);
+    // Busca (Ctrl+K): ações de cada criatura (excluir fica só no cartão)
+    useSearchCommands('gm:creature-actions', () =>
+        (campaign.custom?.creatures ?? []).flatMap(creature => {
+            const id = (action: string): string => `gm:creature:${creature.id}:${action}`
+            const name = creature.name || 'Sem nome'
+            return [
+                command(id('edit'), 'Criaturas', `${name}: editar`, () => {
+                    onEdit(creature)
+                }),
+                confirmStep(id('duplicate'), 'Criaturas', `${name}: duplicar`, () => {
+                    void actions.duplicate(creature)
+                }),
+                ...(actions.combatActive
+                    ? [
+                        confirmStep(id('join'), 'Criaturas', `${name}: adicionar ao combate`, () => {
+                            void actions.addToCombat(creature)
+                        })
+                    ]
+                    : [])
+            ]
+        })
+    )
+    // Busca (Ctrl+K): os dados cadastrados em cada criatura (todas, não só as que o filtro mostra)
+    useSearchCommands('gm:creature-dice', () =>
+        creatureDiceCommands(campaign.custom?.creatures ?? [], (creature, dice) => {
+            void rollDice(creature, dice)
+        })
+    )
 
     const creatures = useMemo(() => campaign.custom?.creatures ?? [], [ campaign.custom?.creatures ]);
     const visible = useMemo(() => filterAndSortCreatures(creatures, { query: state.query, type: state.type, sort: state.sort }), [ creatures, state.query, state.type, state.sort ]);

@@ -36,6 +36,9 @@ import { useWeaponRolls } from '../inventory/useWeaponRolls';
 import { usePassives } from '../passives/usePassives';
 import CastModifiersPanel from '../spells/CastModifiersPanel';
 import { useSpellCasting } from '../spells/SpellCastingContext';
+import { command, confirmStep } from '../../search/commands';
+import { scrollToId } from '../../search/navCommands';
+import { SearchSource } from '../../search/SearchProvider';
 import ActionTileButton, { type TileState } from './ActionTileButton';
 import AreaTargetDialog from './AreaTargetDialog';
 import { useAbilityUse } from './useAbilityUse';
@@ -259,6 +262,36 @@ export default function ActionsSection(): ReactElement | null {
 
     return (
         <Section id="acoes" title="Ações" icon={<SportsKabaddi sx={{ color: 'text.secondary' }} />}>
+            {/* Busca (Ctrl+K): habilidades e itens (armas e magias vêm do Inventário e das Magias) e o filtro por ação */}
+            <SearchSource
+                source="player:actions"
+                build={() => [
+                    ...tiles.flatMap(tile => {
+                        if (tile.kind !== 'ability' && tile.kind !== 'item') return [];
+                        const { state, hint } = describe(tile);
+                        const id = `player:tile:${tile.id}`;
+                        const group = tile.kind === 'ability' ? 'Habilidades' : 'Usar item';
+                        if (state !== 'ready') return [ command(id, group, tile.name, () => undefined, { disabled: true, detail: hint }) ];
+                        if (tile.kind === 'item') {
+                            const { item, execution, category } = tile;
+                            if (!execution) return [];
+                            return [ confirmStep(id, group, `Usar ${tile.name}`, () => { void activateItem(item, execution, category === 'attack' ? target?.name : undefined); }, { detail: `Gasta a ação ${execution}` }) ];
+                        }
+                        const choices = tile.ability.activation?.choices;
+                        if (!choices?.length) return [ confirmStep(id, group, tile.name, () => { startAbility(tile.ability); }, { detail: hint }) ];
+                        return [ {
+                            id,
+                            group,
+                            title: tile.name,
+                            children: () => choices.map(choice => command(`${id}:${choice.id}`, tile.name, choice.label, () => { startAbility(tile.ability, choice.id); }))
+                        } ];
+                    }),
+                    ...TILE_EXECUTIONS.map(execution => command(`player:filter:${execution}`, 'Ações', `Ver ações: ${execution}`, () => {
+                        setFilter(execution);
+                        scrollToId('acoes');
+                    }, { keywords: 'filtro' }))
+                ]}
+            />
             <Stack spacing={2} data-testid="actions-section">
                 <ActionBlocksNotice blocks={blocks} who="Você" />
                 <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>

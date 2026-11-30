@@ -46,6 +46,9 @@ import { expertiseOverweightPenalty } from '@utils/combat/engine/overweight';
 import { sheetOverweight } from '@utils/combat/sheetOverweight';
 import { filterAndSortExpertises, type ExpertiseSort } from '@utils/expertiseList';
 import { matchesSearch } from '@utils/searchText';
+import { scrollToId } from '../search/navCommands';
+import { expertiseCommands } from '../search/rollCommands';
+import { useSearchCommands } from '../search/SearchProvider';
 
 type ExpertiseLevel = 'all' | 'novice' | 'trained' | 'expert' | 'master' | 'legendary';
 type SortOrder = ExpertiseSort;
@@ -247,6 +250,26 @@ export default function ExpertiseSection(): ReactElement {
             setIsChatOpen(true)
         }
     }
+
+    // Busca (Ctrl+K): rolar a perícia (o mesmo clique do cartão) ou vir até ela, já filtrada
+    useSearchCommands('player:expertises', () =>
+        expertiseCommands(
+            entries.map(entry => {
+                const value = entry.value + entry.penalty
+                return { label: entry.label, detail: value >= 0 ? `+${value}` : String(value) }
+            }),
+            {
+                roll: index => {
+                    void handleExpertiseClick(entries[index])
+                },
+                view: label => {
+                    setFilterLevel('all')
+                    setQuery(label)
+                    scrollToId('pericias')
+                }
+            }
+        )
+    )
 
     return (
         <Box sx={{ width: '100%' }}>
