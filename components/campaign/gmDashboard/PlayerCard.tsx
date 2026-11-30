@@ -1,4 +1,4 @@
-import { Add, Backpack, Block, Bolt, ChatBubbleOutline, Edit, RestartAlt, DirectionsRun, LocalPolice, MonetizationOn, MoreVert, Upgrade, ViewList, ViewSidebar } from '@mui/icons-material'
+import { Add, Backpack, Block, Bolt, ChatBubbleOutline, Edit, RestartAlt, DirectionsRun, LocalPolice, MonetizationOn, MoreVert, Upgrade, ViewList, ViewSidebar, TrendingDown } from '@mui/icons-material'
 import {
     Box,
     Chip,
@@ -268,6 +268,12 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                                 <ListItemText>Conceder ponto de evolução</ListItemText>
                             </MenuItem>
                         )}
+                        <MenuItem onClick={afterClosing(actions.openReductions)}>
+                            <ListItemIcon>
+                                <TrendingDown fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText>Redução temporária</ListItemText>
+                        </MenuItem>
                         <MenuItem onClick={afterClosing(actions.openNotification)}>
                             <ListItemIcon>
                                 <ChatBubbleOutline fontSize="small" />

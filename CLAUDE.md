@@ -264,6 +264,10 @@ do efeito, e não pode ser conjurado. O MP extra por estágio ao conjurar (`calc
 - Onde aparece: cartão da ficha (`subcomponents/Magic.tsx`, `Magics.tsx`), tela do jogador na campanha (`SpellsSection.tsx`, que também recusa
   conjurar estágio bloqueado) e detalhe da ficha do mestre (`SpellsTab.tsx`, `charsheetEdit.ts`).
 
+## Reduções temporárias (mestre)
+
+LP, MP e AP máximos e perícias podem ser reduzidos pelo menu do cartão do jogador e pelo resumo ("Redução temporária"; **entrou sem teste de rota, build ou tela: a primeira coisa a conferir se algo estranhar**). Regra pura em `utils/tempReductions.ts`, rota `POST /api/charsheet/[id]/reductions` (transação). A redução é aplicada **no valor gravado** (`stats.max*` e `expertises.<nome>.value`) e `reductions` na ficha guarda quanto está tirado; por isso barras, cura, combate e rolagens já a respeitam. O pedido diz o **total** reduzido (0 devolve). LP e MP atuais só são cortados para caber no máximo novo (devolver não cura); o AP atual anda junto com o máximo. Sem duração automática: o mestre devolve. Não vale para criaturas.
+
 ## Campanha do mestre: janelas e barra do grupo
 
 O mestre gerencia fichas e criaturas em **janelas flutuantes** (estilo BG3), em `components/campaign/gmDashboard/windows/`. Escopo combinado com o dono:
@@ -319,7 +323,7 @@ log do combate (hoje só o diálogo de combate narra dano e cura). A ordem das f
   `utils/combat/initiativeRoll.ts`: jogador = mod do atributo da Agilidade, criatura = ⌊atributo/5⌋ d20) e entra no lugar dela na ordem (`insertCombatant`: maior iniciativa, desempate por DES); se esse lugar já passou
   neste round, age **logo depois de quem está agindo**, que não muda (`currentTurnIndex` fica). Cada round re-rola a iniciativa, então a posição só vale para o round atual. Quantidade 1 a 99 inteira (número, não texto), até 20 jogadores
   e 20 criaturas por chamada. Tela: botão **"Adicionar ao combate"** no topo da aba Combatentes do painel de combate (`combatPanel/CombatantsTab` → `combat/AddCombatantsPanel`, `combat/ParticipantPicker` é a mesma lista do início do combate, que
-  mostra quem já está nele desabilitado). **Remover combatente** (`remove_combatant`) existe na rota mas não tem tela, e ele não ajusta `currentTurnIndex` quando sai alguém antes do turno atual: ao ligar, corrija isso.
+  mostra quem já está nele desabilitado). **Tirar do combate e realinhar a iniciativa** (`utils/combat/turnList.ts`, puro; **entrou sem rodar teste, build nem tela: a primeira coisa a conferir se algo estranhar**): cada linha do painel do mestre tem "Tirar do combate" (com confirmação; `remove_combatant`, no histórico do "Desfazer") e, na fase de ação, setas de subir e descer (`move_combatant`, `{ combatantId, offset: -1 | 1 }`, só o mestre; sem log nem histórico). Quem tem a vez continua o mesmo; se é ele quem sai, o próximo que ainda não agiu começa o turno (`startTurn` na rota, o mesmo do `next_turn`). A ordem manual vale só até a rodada virar, quando todos rolam iniciativa de novo.
 - **Perícias pesquisáveis e ordenáveis** (`utils/expertiseList.ts`, `components/campaign/ExpertiseListControls.tsx`): toda lista de perícias da campanha tem **busca por nome** (sem acento nem caixa:
   `utils/searchText.ts`) e **ordem**, com **A → Z de início** e as opções Z → A, maior valor e menor valor (empate pelo nome). `filterAndSortExpertises` é a regra única e `useExpertiseListState` guarda busca
   e ordem. Está na janela da criatura em combate (`CombatantView`), na linha da criatura em combate do painel do mestre (`combatPanel/CombatantRow` → `dashboard/CreatureSkills`, recolhida), na janela de perícias do mestre (`ExpertisesTab`; ordena pelo valor
