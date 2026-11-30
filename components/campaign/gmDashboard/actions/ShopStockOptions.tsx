@@ -23,7 +23,8 @@ export default function ShopStockOptions({ config, onChange }: ShopStockOptionsP
                         Proporção entre os tipos
                     </Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        Em partes: 2 e 1 dão o dobro de itens ao primeiro. 0 deixa o tipo de fora.
+                        Em partes: 2 e 1 dão o dobro de itens ao primeiro. 0 deixa o tipo de fora. Se um tipo não tiver itens
+                        suficientes com os filtros escolhidos, a loja fica com menos itens.
                     </Typography>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
                         {config.types.map(type => (

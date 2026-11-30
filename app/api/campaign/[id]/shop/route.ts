@@ -74,9 +74,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         if (config) {
             if (
                 config.itemCount !== undefined &&
-                (!Number.isInteger(config.itemCount) || config.itemCount < 1 || config.itemCount > 50)
+                (!Number.isInteger(config.itemCount) || config.itemCount < 1 || config.itemCount > 99)
             ) {
-                throw badRequest('"itemCount" deve ser um inteiro entre 1 e 50')
+                throw badRequest('"itemCount" deve ser um inteiro entre 1 e 99')
             }
             if (
                 config.priceMultiplier !== undefined &&

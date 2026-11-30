@@ -9,7 +9,8 @@ import {
     shopHighlights,
     allocateByWeight,
     alreadyOwned,
-    pickByProportion
+    pickByProportion,
+    proportionShortages
 } from '../shop'
 import { addToFormula, planUpgrade } from '../shopUpgrade'
 
@@ -19,7 +20,7 @@ const items = [
 ]
 
 describe('loja', () => {
-    test('proporção entre os tipos soma o total; tipo sem itens cede a vaga', () => {
+    test('proporção entre os tipos soma o total e é um teto: tipo sem itens não é completado pelos outros', () => {
         expect(allocateByWeight(10, ['ARMA', 'ITEM'], { ARMA: 3, ITEM: 2 })).toEqual({ ARMA: 6, ITEM: 4 })
         expect(Object.values(allocateByWeight(5, ['a', 'b', 'c'])).reduce((x, y) => x + y)).toBe(5)
         const pool = ['a1', 'b1', 'b2', 'b3']
@@ -31,7 +32,10 @@ describe('loja', () => {
             entry => entry[0]!,
             (list, count) => list.slice(0, count)
         )
-        expect(picked.sort()).toEqual(['a1', 'b1', 'b2', 'b3'])
+        expect(picked.sort()).toEqual(['a1', 'b1', 'b2'])
+        expect(proportionShortages(picked, 4, ['a', 'b'], { a: 1, b: 1 }, entry => entry[0]!)).toEqual([
+            { type: 'a', got: 1, wanted: 2 }
+        ])
     })
 
     test('magia que a ficha já tem não se compra de novo', () => {
