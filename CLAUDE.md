@@ -385,6 +385,15 @@ log do combate (hoje só o diálogo de combate narra dano e cura). A ordem das f
 - Teste de componente que importa `useCharsheetPointsView` precisa de `jest.mock` dele: o hook de sistema customizado puxa `@contexts`, e o ts-jest
   barra um erro de tipo antigo em `contexts/charsheetContext.ts`.
 
+## Campanha: busca (Ctrl+K)
+
+Plano completo, fases e decisões em `docs/superpowers/specs/2026-11-30-busca-campanha-design.md` (aprovado pelo dono com os padrões). **Fase 1 entregue: navegação** (conferida num navegador contra os emuladores, em 30/11/2026: atalho, teclado, devolução de foco, bloqueio sobre outro modal, navegação do jogador sem criaturas, janelas do mestre e celular; **sem combate ativo**, então o painel de combate e os combatentes não foram conferidos na tela; ordenação, comandos e botão têm teste). Código em `components/campaign/search/`.
+
+- **Registro de comandos:** cada componente montado declara os próprios com `useSearchCommands(fonte, build)`; `build` só roda quando a busca abre e, sem `SearchProvider`, o hook não faz nada. O comando escolhido roda **depois** de o diálogo sair.
+- **Segredo do mestre:** o navegador do jogador tem no contexto fichas alheias e criaturas. **Fonte da árvore do jogador só usa o que a tela dele já mostra**; nunca montar o índice a partir de `campaign`/`charsheets` em código compartilhado. `GmSearchSource` só é montado no ramo do mestre (há teste que impede `playerDashboard/` de usá-lo).
+- Ctrl+K/Cmd+K não abre por cima de outro modal; o botão fica no `FloatingDock` (só ícone no celular).
+- **Falta:** rolagens (fase 2), barra e fichas do mestre (3), ações do jogador (4), combate do mestre (5). O segundo passo (`children`) nasce na fase 2.
+
 ## Campanha: inventário do jogador
 
 `components/campaign/playerDashboard/InventorySection.tsx` (composição) + `inventory/`. Regras da tela:

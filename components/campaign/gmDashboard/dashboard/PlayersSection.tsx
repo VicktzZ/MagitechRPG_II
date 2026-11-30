@@ -16,6 +16,7 @@ interface PlayersSectionProps {
 export default function PlayersSection({ playerCharsheets, pending }: PlayersSectionProps): ReactElement {
     return (
         <Section 
+            id="jogadores"
             title="Jogadores da campanha" 
             icon={<People sx={{ color: 'text.secondary' }} />}
         >

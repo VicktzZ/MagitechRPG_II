@@ -77,7 +77,9 @@ export default function PlayerHeader({ avatar, rootRef }: { avatar: string | und
     return (
         <Paper
             ref={rootRef}
+            id="personagem"
             sx={{
+                scrollMarginTop: 'var(--campaign-sticky-offset, 96px)',
                 bgcolor: 'background.paper',
                 border: '1px solid',
                 borderColor: 'divider',

@@ -42,6 +42,7 @@ export default function CustomCreaturesSection({ onView, onEdit, onDelete, onCre
 
     return (
         <Section
+            id="criaturas"
             title="Criaturas customizadas"
             icon={<Pets sx={{ color: 'text.secondary' }} />}
             action={(

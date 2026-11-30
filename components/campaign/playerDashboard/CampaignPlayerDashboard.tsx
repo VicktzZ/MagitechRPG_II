@@ -22,6 +22,7 @@ import { useState, useEffect, useMemo, type ReactElement } from 'react';
 
 import { CustomDices, Passives, Skills } from '@components/charsheet';
 import Section from '../Section';
+import { PlayerSearchSource } from '../search/SearchSources';
 import NotesSection from './NotesSection';
 import CombatTurnBar from '../combat/CombatTurnBar';
 import PlayerStickyBar, { type PlayerSectionLink } from './PlayerStickyBar';
@@ -302,6 +303,8 @@ function PlayerDashboardContent(): ReactElement | null {
                 '--campaign-sticky-offset': inCombat ? '176px' : '120px'
             }}
         >
+            <PlayerSearchSource sections={sections} />
+
             {/* Em combate o que o jogador usa vem primeiro: a barra fixa (com a ordem de turnos) e as Ações; o cabeçalho com a ficha desce para depois */}
             {inCombat && (
                 <>

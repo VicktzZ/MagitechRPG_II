@@ -83,6 +83,7 @@ export default function CampaignNotes(): ReactElement {
     return (
         <Box sx={{ width: '100%' }}>
             <Section
+                id="notas"
                 title="Notas da campanha"
                 icon={<StickyNote2Icon sx={{ color: 'text.secondary' }} />}
                 action={isUserGM ? (
