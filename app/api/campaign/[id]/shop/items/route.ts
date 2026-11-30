@@ -5,7 +5,35 @@ import { adminGetDoc, adminUpdateDoc } from '@utils/firestore/adminDocs'
 import type { Campaign, Charsheet } from '@models/entities'
 import { processCollectionsFlat, type ProcessorFilters } from '@app/api/roguelite/perks/processors'
 import { selectRandomItems, generateRandomSeed } from '@utils/roguelite'
-import { handleRouteError, requireCampaignMember, requireUser } from '@utils/api'
+import { handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
+import { badRequest, notFound } from '@utils/api/errors'
+import { adminUpdateDocInTransaction } from '@utils/firestore/adminDocs'
+import { applyStockEdit, canSeeShop, parseStockEdit } from '@utils/shop'
+
+/** O mestre mexe no estoque sem fechar a loja: `{ itemId, price }` muda o preço, `{ itemId, remove: true }` tira o item */
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+): Promise<Response> {
+    try {
+        const { id } = await params
+        const user = await requireUser()
+        const { campaign } = await requireCampaignGM(id, user)
+        const edit = parseStockEdit(await readJsonBody(request))
+        if (!edit) throw badRequest('Alteração inválida: informe o item e um preço inteiro, ou peça para removê-lo')
+
+        const items = await adminUpdateDocInTransaction<any[], Campaign>('campaigns', campaign.id, data => {
+            if (!data?.shop?.isOpen) throw badRequest('A loja está fechada')
+            const next = applyStockEdit<any>(data.shop.items ?? [], edit)
+            if (!next) throw notFound('Esse item não está mais na loja')
+            return { fields: { 'shop.items': next }, result: next }
+        })
+
+        return NextResponse.json({ success: true, items })
+    } catch (error) {
+        return handleRouteError(error, 'Erro ao alterar o estoque')
+    }
+}
 
 // Cache de perks para evitar leituras excessivas no Firestore (1 hora)
 const PERKS_CACHE_TTL = 60 * 60 * 1000 // 1 hora em ms
@@ -194,25 +222,20 @@ export async function GET(
             })
         }
 
-        // Verifica se já existem itens gerados e são recentes (menos de 1 hora)
-        const shopItems = campaign.shop?.items || []
-
-        // Verifica se deve forçar regeneração. Jogadores só podem pedir isso com a
-        // loja vazia — senão poderiam rerrolar os itens até sair o que querem
-        const { searchParams } = new URL(request.url)
-        const forceRefresh = searchParams.get('refresh') === 'true' && (isGM || shopItems.length === 0)
-        const lastGenerated = campaign.shop?.itemsGeneratedAt
-        const oneHourAgo = Date.now() - (60 * 60 * 1000)
-        
-        if (!forceRefresh && shopItems.length > 0 && lastGenerated && new Date(lastGenerated).getTime() > oneHourAgo) {
-            console.log('[shop/items] Retornando itens em cache')
-            return NextResponse.json({
-                success: true,
-                items: shopItems,
-                cached: true
-            })
+        if (!canSeeShop(campaign.shop, user.id, isGM)) {
+            return NextResponse.json({ success: false, message: 'A loja não está disponível para você', items: [] })
         }
-        
+
+        // Só o mestre renova o estoque (regra do dono): na primeira geração depois de abrir a loja, ou quando pede com
+        // `refresh=true`. Sem validade por tempo, e estoque esgotado continua esgotado
+        const shopItems = campaign.shop?.items || []
+        const { searchParams } = new URL(request.url)
+        const generate = isGM && (searchParams.get('refresh') === 'true' || !campaign.shop.itemsGeneratedAt)
+
+        if (!generate) {
+            return NextResponse.json({ success: true, items: shopItems, cached: true })
+        }
+
         console.log('[shop/items] Gerando novos itens...')
 
         // Gera novos itens

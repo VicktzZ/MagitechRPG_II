@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 // seria recusado pelas regras do Firestore
 import { adminGetDoc, adminUpdateDoc } from '@utils/firestore/adminDocs'
 import type { Campaign } from '@models/entities'
+import { canSeeShop } from '@utils/shop'
 import { assertIdList, badRequest, handleRouteError, readJsonBody, requireCampaignGM, requireCampaignMember, requireUser } from '@utils/api'
 
 /** Lista opcional de textos curtos (raridades, tipos, categorias) */
@@ -105,7 +106,7 @@ export async function GET(
     try {
         const { id } = await params
         const user = await requireUser()
-        const { campaign: authorizedCampaign } = await requireCampaignMember(id, user)
+        const { campaign: authorizedCampaign, isGM } = await requireCampaignMember(id, user)
 
         const campaign = await adminGetDoc<Campaign>('campaigns', authorizedCampaign.id)
         if (!campaign) {
@@ -115,7 +116,7 @@ export async function GET(
             )
         }
 
-        if (!campaign.shop?.isOpen) {
+        if (!campaign.shop?.isOpen || !canSeeShop(campaign.shop, user.id, isGM)) {
             return NextResponse.json({
                 success: false,
                 message: 'A loja está fechada',

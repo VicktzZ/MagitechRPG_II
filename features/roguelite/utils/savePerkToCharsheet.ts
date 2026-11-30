@@ -66,6 +66,12 @@ function perkToWeapon(perk: any): Partial<Weapon> {
         hands: data.hands ?? 1,
         range: data.range,
         effect: data.effect,
+        // Sem o atributo de acerto, o bônus e a munição a arma comprada não funcionava no combate
+        hit: data.hit,
+        bonus: data.bonus ?? '',
+        ammo: data.ammo ?? 'Não consome',
+        accessories: data.accessories ?? [],
+        kind: data.kind,
         rarity: perk.rogueliteRarity || perk.rarity || data.rarity || 'Comum',
         description: data.description || perk.description || ''
     })
@@ -102,6 +108,9 @@ function perkToItem(perk: any): Partial<Item> {
         name: data.name || perk.name || 'Item',
         kind: data.kind,
         weight: data.weight ?? 0,
+        value: data.value,
+        quantity: data.quantity ?? 1,
+        effects: data.effects,
         rarity: perk.rogueliteRarity || perk.rarity || data.rarity || 'Comum',
         description: data.description || perk.description || ''
     })
@@ -249,9 +258,12 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 
                 updateData = { 
                     'inventory.armors': [ ...filteredArmors, armor ],
-                    'capacity.cargo': parseFloat((currentCargo + weightDiff).toFixed(1))
+                    'capacity.cargo': parseFloat((currentCargo + weightDiff).toFixed(1)),
+                    // O AP vale o da ficha (é o que o combate lê e o que remover a armadura devolve)
+                    'stats.ap': Number(currentCharsheet?.stats?.ap || 0) + apDiff,
+                    'stats.maxAp': Number(currentCharsheet?.stats?.maxAp || 0) + apDiff
                 }
-                
+
                 // Atualiza AP na sessão
                 if (sessionIndex >= 0) {
                     const updatedSessions = [ ...sessions ]
@@ -276,9 +288,11 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 
                 updateData = { 
                     'inventory.armors': [ ...currentArmors, armor ],
-                    'capacity.cargo': parseFloat((currentCargo + (armor.weight || 0)).toFixed(1))
+                    'capacity.cargo': parseFloat((currentCargo + (armor.weight || 0)).toFixed(1)),
+                    'stats.ap': Number(currentCharsheet?.stats?.ap || 0) + armorAP,
+                    'stats.maxAp': Number(currentCharsheet?.stats?.maxAp || 0) + armorAP
                 }
-                
+
                 // Atualiza AP na sessão
                 if (sessionIndex >= 0) {
                     const updatedSessions = [ ...sessions ]
