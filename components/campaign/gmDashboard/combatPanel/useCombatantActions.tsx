@@ -2,13 +2,14 @@
 
 import { useCampaignContext } from '@contexts';
 import type { Combatant, Creature, Expertise } from '@models';
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { campaignService } from '@services';
 import type { MpLimitView } from '@utils/combat/combatPanel';
 import type { ActionSlot } from '@utils/combat/engine/actionBudget';
 import { combatantSide, oppositeSide, SIDE_LABEL } from '@utils/combat/sides';
 import { errorMessage } from '@utils/errors';
 import { useSnackbar } from 'notistack';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useGrantActions } from '../actions/useGrantActions';
 import { useQuickEffect } from '../actions/useQuickEffect';
 import { useSetMpSpent } from '../actions/useSetMpSpent';
@@ -29,6 +30,10 @@ export interface CombatantActions {
     /** Abre o diálogo para dar ou tirar ações (Padrão, Bônus, Movimento) do combatente */
     grantActions: (combatant: Combatant) => void;
     openWindow: (combatant: Combatant) => void;
+    /** Tira o combatente do combate, depois de confirmar */
+    removeCombatant: (combatant: Combatant) => void;
+    /** Sobe (-1) ou desce (1) o combatente na ordem de iniciativa */
+    moveCombatant: (combatant: Combatant, offset: -1 | 1) => Promise<void>;
     /** Troca o lado do combatente (aliado ↔ inimigo): auras, curas em grupo e áreas usam o lado */
     toggleSide: (combatant: Combatant) => Promise<void>;
     /** Põe um jogador (ID do usuário) no controle da criatura, ou devolve ao mestre com `null` (invocado) */
@@ -57,6 +62,39 @@ export function useCombatantActions(onDamageHeal: (type: DamageHealKind, targetI
     const rollExpertise = useCreatureExpertiseRoll(null);
 
     const campaignId = campaign.id;
+    const [ removing, setRemoving ] = useState<Combatant | null>(null);
+
+    const confirmRemove = useCallback(async (): Promise<void> => {
+        if (!removing) return;
+        setRemoving(null);
+        try {
+            await campaignService.removeCombatant(campaignId, removing.id);
+            enqueueSnackbar(`${removing.name} saiu do combate`, { variant: 'success' });
+        } catch (error) {
+            enqueueSnackbar(errorMessage(error, 'Erro ao tirar do combate'), { variant: 'error' });
+        }
+    }, [ campaignId, enqueueSnackbar, removing ]);
+
+    const moveCombatant = useCallback(async (combatant: Combatant, offset: -1 | 1): Promise<void> => {
+        try {
+            await campaignService.moveCombatant(campaignId, combatant.id, offset);
+        } catch (error) {
+            enqueueSnackbar(errorMessage(error, 'Erro ao mudar a ordem'), { variant: 'error' });
+        }
+    }, [ campaignId, enqueueSnackbar ]);
+
+    const removeDialog = (
+        <Dialog open={Boolean(removing)} onClose={() => { setRemoving(null); }}>
+            <DialogTitle>Tirar {removing?.name} do combate?</DialogTitle>
+            <DialogContent>
+                <DialogContentText>Os efeitos e os ataques pendentes dele saem junto. Dá para voltar atrás pelo Histórico.</DialogContentText>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={() => { setRemoving(null); }}>Cancelar</Button>
+                <Button color="error" variant="contained" onClick={() => { void confirmRemove(); }}>Tirar do combate</Button>
+            </DialogActions>
+        </Dialog>
+    );
 
     const removeEffect = useCallback(async (combatantId: string, appliedEffectId: string): Promise<void> => {
         try {
@@ -115,10 +153,12 @@ export function useCombatantActions(onDamageHeal: (type: DamageHealKind, targetI
         grantActions: openGrantActions,
         // Jogador em combate abre a janela de combatente (id da ficha); criatura, a do combatente dela
         openWindow: (combatant) => { openWindow('combatant', combatant.id); },
+        removeCombatant: setRemoving,
+        moveCombatant,
         toggleSide,
         setController,
         rollCreatureExpertise: async (name, expertise, creature, combatant) => { await rollExpertise(name, expertise, creature, combatant); },
         togglingAction,
-        dialogs: <>{effectDialog}{setMpSpentDialog}{grantActionsDialog}</>
+        dialogs: <>{effectDialog}{setMpSpentDialog}{grantActionsDialog}{removeDialog}</>
     };
 }

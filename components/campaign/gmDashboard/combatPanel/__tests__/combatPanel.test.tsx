@@ -38,6 +38,8 @@ const actions: CombatantActions = {
     openWindow: jest.fn(),
     toggleSide: jest.fn(),
     setController: jest.fn(),
+    removeCombatant: jest.fn(),
+    moveCombatant: jest.fn(),
     rollCreatureExpertise: jest.fn(),
     togglingAction: false,
     dialogs: null

@@ -3,8 +3,11 @@
 import BoltIcon from '@mui/icons-material/Bolt';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
 import { alpha, Avatar, Box, Button, Chip, Collapse, IconButton, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
 import type { Combatant, Creature } from '@models';
@@ -37,13 +40,16 @@ interface CombatantRowProps {
     /** Esperando o servidor (iniciativa): os botões de rolar ficam desabilitados */
     busy: boolean;
     onRollInitiative: (combatantId: string, value?: number) => void;
+    /** Há posição acima ou abaixo na ordem (só vale na fase de ação) */
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
 }
 
 /**
  * Um combatente na lista do painel do mestre, numa linha enxuta: retrato, nome, vida e mana, o gasto do limite de MP, as ações da rodada e os efeitos. Quem tem a vez
  * leva o filete âmbar. A criatura tem as perícias recolhidas ("Perícias"): são 44 botões, abertos só quando o mestre precisa rolar uma.
  */
-export default function CombatantRow({ combatant, phase, current, vitals, mp, creature, actions, controllers = [], busy, onRollInitiative }: CombatantRowProps): ReactElement {
+export default function CombatantRow({ combatant, phase, current, vitals, mp, creature, actions, controllers = [], busy, onRollInitiative, canMoveUp = false, canMoveDown = false }: CombatantRowProps): ReactElement {
     const [ skillsOpen, setSkillsOpen ] = useState(false);
     const isPlayer = combatant.type === 'player';
     const side = combatantSide(combatant);
@@ -132,6 +138,24 @@ export default function CombatantRow({ combatant, phase, current, vitals, mp, cr
                     ) : (
                         <Typography sx={{ fontSize: 12, fontFamily: font.mono, color: 'text.secondary', mr: 0.5 }}>Init {combatant.initiativeTotal}</Typography>
                     )}
+                    {phase === 'ACTION' && (
+                        <>
+                            <Tooltip title="Subir na iniciativa">
+                                <span>
+                                    <IconButton size="small" disabled={!canMoveUp} aria-label={`Subir ${combatant.name} na iniciativa`} onClick={() => { void actions.moveCombatant(combatant, -1); }}>
+                                        <KeyboardArrowUpIcon fontSize="small" />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Tooltip title="Descer na iniciativa">
+                                <span>
+                                    <IconButton size="small" disabled={!canMoveDown} aria-label={`Descer ${combatant.name} na iniciativa`} onClick={() => { void actions.moveCombatant(combatant, 1); }}>
+                                        <KeyboardArrowDownIcon fontSize="small" />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                        </>
+                    )}
                     <Tooltip title="Dano">
                         <IconButton size="small" aria-label={`Aplicar dano em ${combatant.name}`} onClick={() => { actions.damageHeal('damage', combatant); }}>
                             <WhatshotIcon fontSize="small" sx={{ color: 'error.main' }} />
@@ -156,6 +180,11 @@ export default function CombatantRow({ combatant, phase, current, vitals, mp, cr
                             onRelease={(enabled) => { void actions.releaseMpLimit(combatant.id, enabled); }}
                         />
                     )}
+                    <Tooltip title="Tirar do combate">
+                        <IconButton size="small" aria-label={`Tirar ${combatant.name} do combate`} onClick={() => { actions.removeCombatant(combatant); }}>
+                            <PersonRemoveIcon fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
                     <Tooltip title="Abrir em janela">
                         <IconButton size="small" aria-label={`Abrir ${combatant.name} em janela`} onClick={() => { actions.openWindow(combatant); }}>
                             <OpenInNewIcon fontSize="small" />
