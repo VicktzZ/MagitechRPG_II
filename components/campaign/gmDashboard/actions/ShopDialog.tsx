@@ -1,7 +1,7 @@
-'use client';
+'use client'
 
-import { useState, useEffect } from 'react';
-import ShopStock, { type StockItem } from './ShopStock';
+import { useState, useEffect } from 'react'
+import ShopStock, { type StockItem } from './ShopStock'
 import {
     alpha,
     Avatar,
@@ -20,53 +20,47 @@ import {
     ListItemText,
     Slider,
     Typography
-} from '@mui/material';
-import StorefrontIcon from '@mui/icons-material/Storefront';
-import { color } from '@themes/tokens';
-import { useSnackbar } from 'notistack';
-import { PerkTypeEnum } from '@enums/rogueliteEnum';
-import type { PlayerInfo, ShopConfig } from './types';
-import { RARITY_OPTIONS, DEFAULT_SHOP_CONFIG } from './constants';
+} from '@mui/material'
+import StorefrontIcon from '@mui/icons-material/Storefront'
+import { color } from '@themes/tokens'
+import { useSnackbar } from 'notistack'
+import { PerkTypeEnum } from '@enums/rogueliteEnum'
+import type { PlayerInfo, ShopConfig } from './types'
+import { RARITY_OPTIONS, DEFAULT_SHOP_CONFIG } from './constants'
 
 interface ShopDialogProps {
-    open: boolean;
-    onClose: () => void;
-    players: PlayerInfo[];
-    campaignId: string;
-    existingShop?: Partial<ShopConfig> & { isOpen?: boolean; items?: StockItem[] };
+    open: boolean
+    onClose: () => void
+    players: PlayerInfo[]
+    campaignId: string
+    existingShop?: Partial<ShopConfig> & { isOpen?: boolean; items?: StockItem[] }
 }
 
-export default function ShopDialog({ 
-    open, 
-    onClose, 
-    players, 
-    campaignId,
-    existingShop
-}: ShopDialogProps) {
-    const { enqueueSnackbar } = useSnackbar();
-    const [ shopConfig, setShopConfig ] = useState<ShopConfig>(DEFAULT_SHOP_CONFIG);
-    const [ isUpdating, setIsUpdating ] = useState(false);
-    const [ isGenerating, setIsGenerating ] = useState(false);
-    const isShopOpen = existingShop?.isOpen ?? false;
+export default function ShopDialog({ open, onClose, players, campaignId, existingShop }: ShopDialogProps) {
+    const { enqueueSnackbar } = useSnackbar()
+    const [shopConfig, setShopConfig] = useState<ShopConfig>(DEFAULT_SHOP_CONFIG)
+    const [isUpdating, setIsUpdating] = useState(false)
+    const [isGenerating, setIsGenerating] = useState(false)
+    const isShopOpen = existingShop?.isOpen ?? false
 
-    const currency = shopConfig.currency ?? 'SCRAP';
+    const currency = shopConfig.currency ?? 'SCRAP'
 
     /** Gera o estoque no servidor; a lista chega pela campanha em tempo real. `refresh` troca o que já havia */
     const generateStock = async (refresh: boolean): Promise<void> => {
-        setIsGenerating(true);
+        setIsGenerating(true)
         try {
-            const response = await fetch(`/api/campaign/${campaignId}/shop/items${refresh ? '?refresh=true' : ''}`);
-            const result = await response.json();
+            const response = await fetch(`/api/campaign/${campaignId}/shop/items${refresh ? '?refresh=true' : ''}`)
+            const result = await response.json()
             if (!result.success) {
-                enqueueSnackbar(result.message || result.error || 'Não deu para gerar os itens', { variant: 'warning' });
+                enqueueSnackbar(result.message || result.error || 'Não deu para gerar os itens', { variant: 'warning' })
             }
         } catch (error) {
-            console.error('Erro ao gerar itens da loja:', error);
-            enqueueSnackbar('Erro ao gerar os itens da loja', { variant: 'error' });
+            console.error('Erro ao gerar itens da loja:', error)
+            enqueueSnackbar('Erro ao gerar os itens da loja', { variant: 'error' })
         } finally {
-            setIsGenerating(false);
+            setIsGenerating(false)
         }
-    };
+    }
 
     // Carrega configuração existente ao abrir
     useEffect(() => {
@@ -80,14 +74,14 @@ export default function ShopDialog({
                 currency: existingShop.currency ?? DEFAULT_SHOP_CONFIG.currency,
                 visibleToAll: existingShop.visibleToAll ?? true,
                 visibleToPlayers: existingShop.visibleToPlayers ?? []
-            });
+            })
         }
         // Só ao abrir o diálogo: a campanha muda o tempo todo e relê-la aqui apagava o que o mestre estava configurando
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ open ]);
+    }, [open])
 
     const handleToggleShop = async (openShop: boolean) => {
-        setIsUpdating(true);
+        setIsUpdating(true)
         try {
             const response = await fetch(`/api/campaign/${campaignId}/shop`, {
                 method: 'POST',
@@ -96,35 +90,37 @@ export default function ShopDialog({
                     isOpen: openShop,
                     config: openShop ? shopConfig : undefined
                 })
-            });
+            })
 
-            const result = await response.json();
+            const result = await response.json()
 
             if (!response.ok) {
-                throw new Error(result.error || 'Erro ao atualizar loja');
+                throw new Error(result.error || 'Erro ao atualizar loja')
             }
 
-            enqueueSnackbar(result.message || (openShop ? 'Loja aberta para os jogadores!' : 'Loja fechada.'), { variant: 'success' });
-            
+            enqueueSnackbar(result.message || (openShop ? 'Loja aberta para os jogadores!' : 'Loja fechada.'), {
+                variant: 'success'
+            })
+
             if (openShop) {
-                await generateStock(false);
+                await generateStock(false)
             }
-            
+
             // Fecha o dialog após a ação
-            onClose();
+            onClose()
         } catch (error) {
-            console.error('Erro ao atualizar loja:', error);
-            enqueueSnackbar(error instanceof Error ? error.message : 'Erro ao atualizar loja', { variant: 'error' });
+            console.error('Erro ao atualizar loja:', error)
+            enqueueSnackbar(error instanceof Error ? error.message : 'Erro ao atualizar loja', { variant: 'error' })
         } finally {
-            setIsUpdating(false);
+            setIsUpdating(false)
         }
-    };
+    }
 
     const handleClose = () => {
         if (!isUpdating) {
-            onClose();
+            onClose()
         }
-    };
+    }
 
     return (
         <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
@@ -132,33 +128,37 @@ export default function ShopDialog({
                 <StorefrontIcon sx={{ color: 'text.secondary' }} />
                 Gerenciar Loja
                 {isShopOpen && (
-                    <Chip label="Aberta" size="small" sx={{ ml: 1, bgcolor: (theme) => alpha(theme.palette.success.main, 0.14), color: 'success.main' }} />
+                    <Chip
+                        label="Aberta"
+                        size="small"
+                        sx={{ ml: 1, bgcolor: theme => alpha(theme.palette.success.main, 0.14), color: 'success.main' }}
+                    />
                 )}
             </DialogTitle>
             <DialogContent>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 1 }}>
                     {/* Status da loja */}
-                    <Box 
-                        sx={{ 
-                            p: 2, 
+                    <Box
+                        sx={{
+                            p: 2,
                             bgcolor: isShopOpen ? alpha(color.success, 0.1) : 'background.raised',
                             borderRadius: 2,
                             border: '1px solid',
                             borderColor: isShopOpen ? 'success.main' : 'divider'
                         }}
                     >
-                        <Typography 
-                            variant="subtitle2" 
-                            sx={{ 
-                                mb: 1, 
-                                fontWeight: 700, 
-                                color: isShopOpen ? 'success.main' : 'text.primary' 
+                        <Typography
+                            variant="subtitle2"
+                            sx={{
+                                mb: 1,
+                                fontWeight: 700,
+                                color: isShopOpen ? 'success.main' : 'text.primary'
                             }}
                         >
                             Status da Loja: {isShopOpen ? 'aberta' : 'fechada'}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            {isShopOpen 
+                            {isShopOpen
                                 ? 'A loja está aberta. Os jogadores podem comprar itens.'
                                 : 'A loja está fechada. Configure e abra para os jogadores.'}
                         </Typography>
@@ -173,7 +173,7 @@ export default function ShopDialog({
                             value={shopConfig.itemCount}
                             onChange={(_, value) => setShopConfig(prev => ({ ...prev, itemCount: value as number }))}
                             min={1}
-                            max={10}
+                            max={20}
                             step={1}
                             marks
                             valueLabelDisplay="auto"
@@ -188,7 +188,9 @@ export default function ShopDialog({
                         </Typography>
                         <Slider
                             value={shopConfig.priceMultiplier}
-                            onChange={(_, value) => setShopConfig(prev => ({ ...prev, priceMultiplier: value as number }))}
+                            onChange={(_, value) =>
+                                setShopConfig(prev => ({ ...prev, priceMultiplier: value as number }))
+                            }
                             min={0.5}
                             max={3.0}
                             step={0.1}
@@ -249,18 +251,20 @@ export default function ShopDialog({
                                     onClick={() => {
                                         const newRarities = shopConfig.rarities.includes(rarity)
                                             ? shopConfig.rarities.filter(r => r !== rarity)
-                                            : [ ...shopConfig.rarities, rarity ];
-                                        setShopConfig(prev => ({ ...prev, rarities: newRarities  }));
+                                            : [...shopConfig.rarities, rarity]
+                                        setShopConfig(prev => ({ ...prev, rarities: newRarities }))
                                     }}
                                     sx={{
-                                        bgcolor: shopConfig.rarities.includes(rarity) 
-                                            ? color.amberSubtle 
+                                        bgcolor: shopConfig.rarities.includes(rarity)
+                                            ? color.amberSubtle
                                             : 'background.raised',
                                         color: shopConfig.rarities.includes(rarity) ? 'text.primary' : 'text.secondary',
                                         fontWeight: shopConfig.rarities.includes(rarity) ? 600 : 400,
                                         cursor: 'pointer',
                                         border: '1px solid',
-                                        borderColor: shopConfig.rarities.includes(rarity) ? color.amberLine : 'transparent'
+                                        borderColor: shopConfig.rarities.includes(rarity)
+                                            ? color.amberLine
+                                            : 'transparent'
                                     }}
                                 />
                             ))}
@@ -274,23 +278,26 @@ export default function ShopDialog({
                         </Typography>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                             {Object.entries(PerkTypeEnum)
-                                .filter(([ key ]) => ![
-                                    'FOGO',
-                                    'ÁGUA',
-                                    'AR',
-                                    'TERRA',
-                                    'ELETRICIDADE',
-                                    'LUZ',
-                                    'TREVAS',
-                                    'NÃO-ELEMENTAL',
-                                    'SANGUE',
-                                    'VÁCUO',
-                                    'EXPLOSÃO',
-                                    'TÓXICO',
-                                    'RADIAÇÃO',
-                                    'PSÍQUICO'
-                                ].includes(key))
-                                .map(([ key, value ]) => (
+                                .filter(
+                                    ([key]) =>
+                                        ![
+                                            'FOGO',
+                                            'ÁGUA',
+                                            'AR',
+                                            'TERRA',
+                                            'ELETRICIDADE',
+                                            'LUZ',
+                                            'TREVAS',
+                                            'NÃO-ELEMENTAL',
+                                            'SANGUE',
+                                            'VÁCUO',
+                                            'EXPLOSÃO',
+                                            'TÓXICO',
+                                            'RADIAÇÃO',
+                                            'PSÍQUICO'
+                                        ].includes(key)
+                                )
+                                .map(([key, value]) => (
                                     <Chip
                                         key={key}
                                         label={value}
@@ -298,18 +305,20 @@ export default function ShopDialog({
                                         onClick={() => {
                                             const newTypes = shopConfig.types.includes(value)
                                                 ? shopConfig.types.filter(t => t !== value)
-                                                : [ ...shopConfig.types, value ];
-                                            setShopConfig(prev => ({ ...prev, types: newTypes }));
+                                                : [...shopConfig.types, value]
+                                            setShopConfig(prev => ({ ...prev, types: newTypes }))
                                         }}
                                         sx={{
-                                            bgcolor: shopConfig.types.includes(value) 
-                                                ? color.amberSubtle 
+                                            bgcolor: shopConfig.types.includes(value)
+                                                ? color.amberSubtle
                                                 : 'background.raised',
                                             color: shopConfig.types.includes(value) ? 'text.primary' : 'text.secondary',
                                             fontWeight: shopConfig.types.includes(value) ? 600 : 400,
                                             cursor: 'pointer',
                                             border: '1px solid',
-                                            borderColor: shopConfig.types.includes(value) ? color.amberLine : 'transparent'
+                                            borderColor: shopConfig.types.includes(value)
+                                                ? color.amberLine
+                                                : 'transparent'
                                         }}
                                     />
                                 ))}
@@ -324,32 +333,47 @@ export default function ShopDialog({
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                             <Checkbox
                                 checked={shopConfig.visibleToAll}
-                                onChange={(e) => setShopConfig(prev => ({ 
-                                    ...prev, 
-                                    visibleToAll: e.target.checked,
-                                    visibleToPlayers: e.target.checked ? [] : prev.visibleToPlayers
-                                }))}
+                                onChange={e =>
+                                    setShopConfig(prev => ({
+                                        ...prev,
+                                        visibleToAll: e.target.checked,
+                                        visibleToPlayers: e.target.checked ? [] : prev.visibleToPlayers
+                                    }))
+                                }
                             />
                             <Typography variant="body2">Visível para todos os jogadores</Typography>
                         </Box>
                         {!shopConfig.visibleToAll && (
-                            <Box sx={{ ml: 4, mt: 1, maxHeight: 150, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+                            <Box
+                                sx={{
+                                    ml: 4,
+                                    mt: 1,
+                                    maxHeight: 150,
+                                    overflow: 'auto',
+                                    border: '1px solid',
+                                    borderColor: 'divider',
+                                    borderRadius: 1
+                                }}
+                            >
                                 <List dense>
                                     {players.map(player => (
-                                        <ListItem 
-                                            key={player.id} 
-                                            button 
+                                        <ListItem
+                                            key={player.id}
+                                            button
                                             onClick={() => {
-                                                const isSelected = shopConfig.visibleToPlayers.includes(player.id);
+                                                const isSelected = shopConfig.visibleToPlayers.includes(player.id)
                                                 setShopConfig(prev => ({
                                                     ...prev,
                                                     visibleToPlayers: isSelected
                                                         ? prev.visibleToPlayers.filter(id => id !== player.id)
-                                                        : [ ...prev.visibleToPlayers, player.id ]
-                                                }));
+                                                        : [...prev.visibleToPlayers, player.id]
+                                                }))
                                             }}
                                         >
-                                            <Checkbox checked={shopConfig.visibleToPlayers.includes(player.id)} size="small" />
+                                            <Checkbox
+                                                checked={shopConfig.visibleToPlayers.includes(player.id)}
+                                                size="small"
+                                            />
                                             <ListItemAvatar>
                                                 <Avatar src={player.avatar} sx={{ width: 24, height: 24 }} />
                                             </ListItemAvatar>
@@ -383,7 +407,11 @@ export default function ShopDialog({
                         variant="contained"
                         disabled={isUpdating}
                         startIcon={isUpdating ? <CircularProgress size={20} /> : <StorefrontIcon />}
-                        sx={{ bgcolor: 'error.main', color: 'error.contrastText', '&:hover': { bgcolor: 'error.dark' } }}
+                        sx={{
+                            bgcolor: 'error.main',
+                            color: 'error.contrastText',
+                            '&:hover': { bgcolor: 'error.dark' }
+                        }}
                     >
                         {isUpdating ? 'Fechando...' : 'Fechar Loja'}
                     </Button>
@@ -393,12 +421,16 @@ export default function ShopDialog({
                         variant="contained"
                         disabled={isUpdating}
                         startIcon={isUpdating ? <CircularProgress size={20} /> : <StorefrontIcon />}
-                        sx={{ bgcolor: 'success.main', color: 'success.contrastText', '&:hover': { bgcolor: 'success.dark' } }}
+                        sx={{
+                            bgcolor: 'success.main',
+                            color: 'success.contrastText',
+                            '&:hover': { bgcolor: 'success.dark' }
+                        }}
                     >
                         {isUpdating ? 'Abrindo...' : 'Abrir Loja'}
                     </Button>
                 )}
             </DialogActions>
         </Dialog>
-    );
+    )
 }
