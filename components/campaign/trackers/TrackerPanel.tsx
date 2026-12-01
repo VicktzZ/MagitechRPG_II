@@ -4,8 +4,8 @@ import { useCampaignContext } from '@contexts'
 import { useTrackerActions } from '@hooks/useTrackers'
 import { Add, Remove, Visibility, VisibilityOff } from '@mui/icons-material'
 import { Box, Button, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material'
-import { color, font } from '@themes/tokens'
-import { barMaxFor, describePenalties, isConcealed, readTrackers, sumPenalties, visibleBars, type CampaignBar } from '@utils/trackers'
+import { font } from '@themes/tokens'
+import { barColor, barMaxFor, describePenalties, isConcealed, readTrackers, sumPenalties, visibleBars, type CampaignBar } from '@utils/trackers'
 import type { ReactElement } from 'react'
 import { SearchSource } from '../search/SearchProvider'
 import { PLAYER_TRACKERS_ID, playerTrackerCommands } from '../search/trackerCommands'
@@ -54,7 +54,7 @@ function BarRow({
                         borderRadius: 1,
                         opacity: hidden ? 0.5 : 1,
                         bgcolor: 'background.raised',
-                        '& .MuiLinearProgress-bar': { bgcolor: color[bar.color] }
+                        '& .MuiLinearProgress-bar': { bgcolor: barColor(bar.color) }
                     }}
                 />
             </Box>

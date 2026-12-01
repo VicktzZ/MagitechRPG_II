@@ -4,9 +4,8 @@ import { Add, Delete } from '@mui/icons-material'
 import { Box, Button, FormControlLabel, IconButton, MenuItem, Switch, TextField, Typography } from '@mui/material'
 import { REDUCIBLE_STATS } from '@utils/tempReductions'
 import {
-    BAR_COLORS,
+    barColor,
     DECAY_UNIT_LABEL,
-    type BarColor,
     type CampaignBar,
     type CampaignStatus,
     type CampaignTrackers,
@@ -14,14 +13,6 @@ import {
     type DecayUnit
 } from '@utils/trackers'
 import { useState, type ReactElement, type ReactNode } from 'react'
-
-const COLOR_LABEL: Record<BarColor, string> = {
-    amber: 'Âmbar',
-    cyan: 'Ciano',
-    success: 'Verde',
-    danger: 'Vermelho',
-    warning: 'Laranja'
-}
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' } as const
 const num = (value: string): number => Math.max(0, Math.floor(Number(value) || 0))
@@ -109,31 +100,46 @@ export function BarForm({
 }): ReactElement {
     const [name, setName] = useState(bar?.name ?? '')
     const [max, setMax] = useState(String(bar?.max ?? 100))
-    const [barColor, setBarColor] = useState<BarColor>(bar?.color ?? 'amber')
+    const [hex, setHex] = useState(() => barColor(bar?.color))
     const [decaying, setDecaying] = useState(bar?.decay.active ?? false)
     const [amount, setAmount] = useState(String(bar?.decay.amount ?? 1))
     const [every, setEvery] = useState(String(bar?.decay.every ?? 1))
     const [unit, setUnit] = useState<DecayUnit>(bar?.decay.unit ?? 'minute')
     const [rules, setRules] = useState(
-        () => bar?.rules.map(rule => ({ below: String(rule.below), statusId: rule.statusId })) ?? []
+        () =>
+            bar?.rules.map(rule => ({
+                below: String(rule.below),
+                percent: Boolean(rule.percent),
+                statusId: rule.statusId
+            })) ?? []
     )
-    const patchRule = (index: number, change: Partial<{ below: string; statusId: string }>): void => {
+    const patchRule = (index: number, change: Partial<{ below: string; percent: boolean; statusId: string }>): void => {
         setRules(current => current.map((rule, position) => (position === index ? { ...rule, ...change } : rule)))
     }
 
     return (
         <FormShell
             title={bar ? `Editar ${bar.name}` : 'Nova barra'}
-            canSave={name.trim() !== '' && num(max) > 0 && rules.every(rule => rule.statusId !== '')}
+            canSave={
+                name.trim() !== '' &&
+                num(max) > 0 &&
+                rules.every(
+                    rule => rule.statusId !== '' && (!rule.percent || (num(rule.below) >= 1 && num(rule.below) <= 100))
+                )
+            }
             onCancel={onCancel}
             onSave={() => {
                 onSave({
                     id: bar?.id,
                     name,
                     max: num(max),
-                    color: barColor,
+                    color: hex,
                     decay: { active: decaying, amount: num(amount), every: num(every), unit },
-                    rules: rules.map(rule => ({ below: num(rule.below), statusId: rule.statusId }))
+                    rules: rules.map(rule => ({
+                        below: num(rule.below),
+                        percent: rule.percent,
+                        statusId: rule.statusId
+                    }))
                 })
             }}
         >
@@ -148,11 +154,15 @@ export function BarForm({
                     }}
                 />
                 <NumberField label="Máximo" value={max} onChange={setMax} />
-                <Select
+                <TextField
+                    type="color"
+                    size="small"
                     label="Cor"
-                    value={barColor}
-                    onChange={setBarColor}
-                    options={BAR_COLORS.map(value => ({ value, label: COLOR_LABEL[value] }))}
+                    value={hex}
+                    onChange={event => {
+                        setHex(event.target.value)
+                    }}
+                    sx={{ width: 100 }}
                 />
             </Box>
 
@@ -206,6 +216,18 @@ export function BarForm({
                             }}
                         />
                         <Select
+                            label="Unidade"
+                            value={rule.percent ? 'percent' : 'flat'}
+                            onChange={unit => {
+                                patchRule(index, { percent: unit === 'percent' })
+                            }}
+                            options={[
+                                { value: 'flat', label: 'pontos' },
+                                { value: 'percent', label: '% do máximo' }
+                            ]}
+                            width={130}
+                        />
+                        <Select
                             label="Ganha o status"
                             value={rule.statusId}
                             onChange={statusId => {
@@ -232,7 +254,7 @@ export function BarForm({
                         onClick={() => {
                             setRules(current => [
                                 ...current,
-                                { below: String(Math.ceil(num(max) / 2)), statusId: statuses[0]!.id }
+                                { below: '50', percent: true, statusId: statuses[0]!.id }
                             ])
                         }}
                     >
