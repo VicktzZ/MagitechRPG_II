@@ -486,14 +486,20 @@ export function applyTrackerAction(
     }
 }
 
-/** Os status que valem para a ficha: os postos à mão mais os das regras cuja barra está abaixo do número */
+/**
+ * Os status que uma barra liga sozinha neste valor: **só os do limite mais baixo atingido** (Faminto, abaixo de 30, toma o
+ * lugar de Fome, abaixo de 50; subindo, Fome volta). Regras com o mesmo limite valem juntas
+ */
+function barStatusIds(bar: CampaignBar, value: number, known: ReadonlySet<string>): string[] {
+    const reached = bar.rules.filter(rule => known.has(rule.statusId) && value < ruleLimit(bar, rule))
+    const lowest = Math.min(...reached.map(rule => ruleLimit(bar, rule)))
+    return reached.filter(rule => ruleLimit(bar, rule) === lowest).map(rule => rule.statusId)
+}
+
+/** Os status que valem para a ficha: os postos à mão mais os de cada barra (barras diferentes se somam) */
 export function activeStatusIds(trackers: CampaignTrackers, charsheetId: string): string[] {
-    const automatic = trackers.bars.flatMap(bar =>
-        bar.rules
-            .filter(rule => (bar.values[charsheetId] ?? bar.max) < ruleLimit(bar, rule))
-            .map(rule => rule.statusId)
-    )
     const known = new Set(trackers.statuses.map(status => status.id))
+    const automatic = trackers.bars.flatMap(bar => barStatusIds(bar, bar.values[charsheetId] ?? bar.max, known))
     return [...new Set([...(trackers.applied[charsheetId] ?? []), ...automatic])].filter(id => known.has(id))
 }
 
