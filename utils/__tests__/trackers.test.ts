@@ -1,5 +1,7 @@
 import {
     applyTrackerAction,
+    barColor,
+    DEFAULT_BAR_COLOR,
     barMaxFor,
     describePenalties,
     newHarmfulStatuses,
@@ -322,3 +324,37 @@ describe('ocultar tudo', () => {
         expect(ids(hidden)).not.toContain('gm:trackers:conceal:ana')
     })
 })
+
+describe('limite em porcentagem e cor livre', () => {
+    const minute = { active: true, amount: 1, every: 1, unit: 'minute' }
+    const build = (patch: object): CampaignTrackers => {
+        let trackers = run(readTrackers(undefined), { type: 'saveStatus', status: { id: 'tenso', name: 'Tenso' } })
+        trackers = run(trackers, { type: 'saveBar', bar: { id: 'e', name: 'Estresse', max: 10, decay: minute, ...patch } })
+        return syncTrackers(trackers, 'camp', ['ana'], {}, NOW).trackers
+    }
+    const later = (trackers: CampaignTrackers, minutes: number): CampaignTrackers =>
+        syncTrackers(run(trackers, { type: 'tick' }, NOW + minutes * MINUTE), 'camp', ['ana'], {}, NOW + minutes * MINUTE).trackers
+
+    it('liga abaixo da porcentagem do máximo, também com limite quebrado (25% de 10)', () => {
+        for (const [percent, last] of [[50, 5], [25, 7]] as const) {
+            const trackers = build({ rules: [{ below: percent, percent: true, statusId: 'tenso' }] })
+            expect([percent, later(trackers, last).active]).toEqual([percent, {}])
+            expect([percent, later(trackers, last + 1).active]).toEqual([percent, { ana: ['tenso'] }])
+        }
+    })
+
+    it('recusa porcentagem fora de 1 a 100', () => {
+        for (const below of [0, 101]) {
+            const bar = { name: 'x', max: 10, decay: minute, rules: [{ below, percent: true, statusId: 'tenso' }] }
+            expect(applyTrackerAction(build({}), { type: 'saveBar', bar }, NOW, () => 'x')).toEqual(expect.any(String))
+        }
+    })
+
+    it('guarda a cor escolhida; nome antigo vira a cor dele e lixo vira a padrão', () => {
+        expect(build({ color: '#AB12cd' }).bars[0]!.color).toBe('#ab12cd')
+        expect(barColor('success')).toMatch(/^#[0-9a-f]{6}$/i)
+        expect(barColor('success')).not.toBe(DEFAULT_BAR_COLOR)
+        for (const bad of ['red', 'url(x)', '#fff', undefined, 'constructor']) expect(barColor(bad)).toBe(DEFAULT_BAR_COLOR)
+    })
+})
+

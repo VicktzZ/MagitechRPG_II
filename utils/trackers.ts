@@ -9,10 +9,25 @@
  * tirar o status devolve exatamente o que saiu.
  */
 
+import { color as tokenColor } from '../themes/tokens'
 import { planReductions, readReductions, REDUCIBLE_STATS, type ReducibleStat, type TempReductions } from './tempReductions'
 
-export const BAR_COLORS = ['amber', 'cyan', 'success', 'danger', 'warning'] as const
-export type BarColor = (typeof BAR_COLORS)[number]
+/** Os nomes de cor das barras criadas antes do seletor livre, e a cor de cada um */
+const NAMED_COLORS: Record<string, string> = {
+    amber: tokenColor.amber,
+    cyan: tokenColor.cyan,
+    success: tokenColor.success,
+    danger: tokenColor.danger,
+    warning: tokenColor.warning
+}
+export const DEFAULT_BAR_COLOR: string = tokenColor.amber
+
+/** A cor da barra em `#rrggbb` (o formato do seletor); nome antigo vira a cor dele e o que não é cor vira a padrão */
+export function barColor(value: unknown): string {
+    const text = String(value ?? '')
+    if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toLowerCase()
+    return Object.prototype.hasOwnProperty.call(NAMED_COLORS, text) ? NAMED_COLORS[text]! : DEFAULT_BAR_COLOR
+}
 
 export const DECAY_UNITS = { second: 1000, minute: 60_000, hour: 3_600_000 } as const
 export type DecayUnit = keyof typeof DECAY_UNITS
@@ -41,14 +56,24 @@ export interface BarDecay {
 export interface BarRule {
     /** O status vale enquanto a barra está **abaixo** deste número */
     below: number
+    /** `below` é porcentagem (1 a 100) do máximo da barra */
+    percent?: boolean
     statusId: string
 }
+
+/**
+ * O valor abaixo do qual a regra liga. A porcentagem é do máximo **configurado** da barra, e não do que sobrou com os status:
+ * senão um status que reduz o máximo mudaria o próprio limite
+ */
+export const ruleLimit = (bar: Pick<CampaignBar, 'max'>, rule: BarRule): number =>
+    rule.percent ? (bar.max * rule.below) / 100 : rule.below
 
 export interface CampaignBar {
     id: string
     name: string
     max: number
-    color: BarColor
+    /** `#rrggbb` (barras antigas guardam um nome: leia por `barColor`) */
+    color: string
     decay: BarDecay
     rules: BarRule[]
     /** Valor de cada jogador, por ID da ficha */
@@ -207,14 +232,15 @@ export function parseBar(
     const rules: BarRule[] = []
     for (const raw of asList<unknown>(source['rules'])) {
         const rule = asRecord(raw)
-        const below = whole(rule['below'], 0, MAX_BAR_VALUE + 1)
+        const percent = rule['percent'] === true
+        const below = percent ? whole(rule['below'], 1, 100) : whole(rule['below'], 0, MAX_BAR_VALUE + 1)
         const statusId = validId(rule['statusId'])
-        if (below === null || !statusId) return 'Regra inválida: escolha o número e o status'
-        rules.push({ below, statusId })
+        if (below === null || !statusId) return 'Regra inválida: escolha o status e o número (em %, de 1 a 100)'
+        rules.push(percent ? { below, percent, statusId } : { below, statusId })
     }
     if (rules.length > MAX_RULES) return `No máximo ${MAX_RULES} regras por barra`
 
-    const color = BAR_COLORS.find(option => option === source['color']) ?? 'amber'
+    const color = barColor(source['color'])
     return {
         id: validId(source['id']) ?? newId(),
         name,
@@ -295,8 +321,9 @@ export function settleTrackers(current: CampaignTrackers, now: number): Campaign
                 const steps = [
                     Math.ceil(value / pace.amount),
                     ...bar.rules
-                        .filter(rule => value >= rule.below && rule.below > 0)
-                        .map(rule => Math.floor((value - rule.below) / pace.amount) + 1)
+                        .map(rule => ruleLimit(bar, rule))
+                        .filter(limit => value >= limit && limit > 0)
+                        .map(limit => Math.floor((value - limit) / pace.amount) + 1)
                 ]
                 nextEvent = Math.min(nextEvent, since + Math.min(...steps) * pace.interval)
             }
@@ -463,7 +490,7 @@ export function applyTrackerAction(
 export function activeStatusIds(trackers: CampaignTrackers, charsheetId: string): string[] {
     const automatic = trackers.bars.flatMap(bar =>
         bar.rules
-            .filter(rule => (bar.values[charsheetId] ?? bar.max) < rule.below)
+            .filter(rule => (bar.values[charsheetId] ?? bar.max) < ruleLimit(bar, rule))
             .map(rule => rule.statusId)
     )
     const known = new Set(trackers.statuses.map(status => status.id))

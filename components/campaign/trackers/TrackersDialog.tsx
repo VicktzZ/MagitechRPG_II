@@ -83,7 +83,8 @@ function Row({
 
 const barDetail = (bar: CampaignBar, statuses: CampaignStatus[]): string => {
     const rules = bar.rules.map(
-        rule => `abaixo de ${rule.below}: ${statuses.find(status => status.id === rule.statusId)?.name ?? '?'}`
+        rule =>
+            `abaixo de ${rule.below}${rule.percent ? '%' : ''}: ${statuses.find(status => status.id === rule.statusId)?.name ?? '?'}`
     )
     const pace = `cai ${bar.decay.amount} a cada ${bar.decay.every} ${DECAY_UNIT_LABEL[bar.decay.unit]}`
     return [`Máximo ${bar.max}`, pace, ...rules].join(' · ')
