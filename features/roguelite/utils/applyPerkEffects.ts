@@ -19,6 +19,8 @@ interface ApplyEffectsOptions {
 interface ApplyEffectsResult {
     updates: Record<string, any>
     messages: string[]
+    /** Alvos recusados: escrever ali estragaria a ficha */
+    blocked: string[]
 }
 
 /**
@@ -26,6 +28,32 @@ interface ApplyEffectsResult {
  */
 function getNestedValue(obj: any, path: string): any {
     return path.split('.').reduce((current, key) => current?.[key], obj)
+}
+
+const isGroup = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * Um efeito só escreve número onde há número ou nada. Nunca troca um grupo (perícias, stats) ou um texto por um valor, nem
+ * escreve por dentro de um campo que não é grupo: somar 2 ao grupo das perícias gravava o texto "[object Object]2" e apagava
+ * todas
+ */
+function isSafeWrite(sheet: unknown, path: string): boolean {
+    let node: unknown = sheet
+    for (const key of path.split('.')) {
+        if (node === undefined || node === null) return true
+        if (!isGroup(node)) return false
+        node = node[key]
+    }
+    return node === undefined || node === null || typeof node === 'number'
+}
+
+/** Os nomes das perícias da ficha, se o campo está no formato certo; `null` se não está */
+function expertiseNames(sheet: any): string[] | null {
+    const expertises: unknown = sheet?.expertises
+    if (!isGroup(expertises)) return null
+    const names = Object.keys(expertises)
+    return names.length > 0 && names.every(name => isGroup(expertises[name])) ? names : null
 }
 
 /**
@@ -47,73 +75,63 @@ export function applyPerkEffects(options: ApplyEffectsOptions): ApplyEffectsResu
     const { effects, currentCharsheet } = options
     const updates: Record<string, any> = {}
     const messages: string[] = []
-    
+    const blocked: string[] = []
+
     if (!effects || !Array.isArray(effects) || effects.length === 0) {
-        return { updates, messages }
+        return { updates, messages, blocked }
     }
-    
+
+    /** Junta o que o efeito quer gravar; um alvo perigoso recusa o efeito inteiro */
+    const accept = (result: EffectResult): void => {
+        const unsafe = Object.keys(result.update ?? {}).filter(path => !isSafeWrite(currentCharsheet, path))
+        if (unsafe.length > 0) {
+            blocked.push(...unsafe)
+            console.warn('[applyPerkEffects] Efeito recusado para não estragar a ficha:', unsafe)
+            return
+        }
+        Object.assign(updates, result.update)
+        if (result.message) messages.push(result.message)
+    }
+
     for (const effect of effects) {
-        const { type, target, value  } = effect
+        const { type, target, value } = effect
         const numericValue = parseEffectValue(value)
-        
+
         try {
+            // "expertises" é o grupo inteiro (Polímata de Batalha): o bônus vai em cada perícia
+            if (type === 'add' && target === 'expertises') {
+                const names = expertiseNames(currentCharsheet)
+                if (!names) {
+                    blocked.push(target)
+                    continue
+                }
+                for (const name of names) {
+                    const result = processAddEffect(`expertises.${name}`, numericValue, currentCharsheet)
+                    accept({ update: result.update, message: null })
+                }
+                messages.push(`+${numericValue} em todas as perícias`)
+                continue
+            }
+
             switch (type) {
-            case 'add': {
-                const result = processAddEffect(target, numericValue, currentCharsheet)
-                if (result.update) {
-                    Object.assign(updates, result.update)
-                }
-                if (result.message) {
-                    messages.push(result.message)
-                }
+            case 'add':
+                accept(processAddEffect(target, numericValue, currentCharsheet))
                 break
-            }
-                
-            case 'multiply': {
-                const result = processMultiplyEffect(target, numericValue, currentCharsheet)
-                if (result.update) {
-                    Object.assign(updates, result.update)
-                }
-                if (result.message) {
-                    messages.push(result.message)
-                }
+            case 'multiply':
+                accept(processMultiplyEffect(target, numericValue, currentCharsheet))
                 break
-            }
-                
-            case 'heal': {
-                const result = processHealEffect(target, numericValue, currentCharsheet)
-                if (result.update) {
-                    Object.assign(updates, result.update)
-                }
-                if (result.message) {
-                    messages.push(result.message)
-                }
+            case 'heal':
+                accept(processHealEffect(target, numericValue, currentCharsheet))
                 break
-            }
-                
             case 'reduce': {
                 // Reduce é como multiply mas semanticamente diferente (valor < 1)
                 const result = processMultiplyEffect(target, numericValue, currentCharsheet)
-                if (result.update) {
-                    Object.assign(updates, result.update)
-                }
-                if (result.message) {
-                    messages.push(result.message.replace('multiplicado', 'reduzido'))
-                }
+                accept({ update: result.update, message: result.message?.replace('multiplicado', 'reduzido') ?? null })
                 break
             }
-                
-            case 'set': {
-                const result = processSetEffect(target, numericValue)
-                if (result.update) {
-                    Object.assign(updates, result.update)
-                }
-                if (result.message) {
-                    messages.push(result.message)
-                }
+            case 'set':
+                accept(processSetEffect(target, numericValue))
                 break
-            }
-                
             default:
                 console.warn(`[applyPerkEffects] Tipo de efeito desconhecido: ${type}`)
             }
@@ -121,8 +139,8 @@ export function applyPerkEffects(options: ApplyEffectsOptions): ApplyEffectsResu
             console.error('[applyPerkEffects] Erro ao processar efeito:', error)
         }
     }
-    
-    return { updates, messages }
+
+    return { updates, messages, blocked }
 }
 
 interface EffectResult {
