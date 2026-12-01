@@ -1,5 +1,6 @@
 'use client'
 
+import SpeedIcon from '@mui/icons-material/Speed'
 import { useCampaignContext } from '@contexts'
 import { useFirestoreRealtime } from '@hooks/useFirestoreRealtime'
 import AddItemModal from '@layout/AddItemModal'
@@ -24,6 +25,7 @@ import WidgetsIcon from '@mui/icons-material/Widgets'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import GMShopView from './actions/GMShopView'
+import TrackersDialog from '../trackers/TrackersDialog'
 
 import {
     Box,
@@ -90,6 +92,7 @@ export default function GMActions(): ReactElement {
     const [offerPerksDialogOpen, setOfferPerksDialogOpen] = useState(false)
     const [acquiredPerksOpen, setAcquiredPerksOpen] = useState(false)
     const [shopDialogOpen, setShopDialogOpen] = useState(false)
+    const [trackersOpen, setTrackersOpen] = useState(false)
     const [shopViewOpen, setShopViewOpen] = useState(false)
     const [massActionDialogOpen, setMassActionDialogOpen] = useState(false)
     const [massActionType, setMassActionType] = useState<MassActionType | null>(null)
@@ -365,6 +368,19 @@ export default function GMActions(): ReactElement {
                 <Button
                     variant="outlined"
                     color="secondary"
+                    startIcon={<SpeedIcon />}
+                    onClick={() => {
+                        setTrackersOpen(true)
+                    }}
+                    disabled={isFinished}
+                    sx={barButtonSx}
+                >
+                    Barras e status
+                </Button>
+
+                <Button
+                    variant="outlined"
+                    color="secondary"
                     startIcon={<NoteAddIcon />}
                     onClick={openAddNote}
                     sx={barButtonSx}
@@ -587,6 +603,15 @@ export default function GMActions(): ReactElement {
             />
 
             <AcquiredPerksDialog open={acquiredPerksOpen} onClose={() => setAcquiredPerksOpen(false)} />
+
+            {trackersOpen && (
+                <TrackersDialog
+                    open
+                    onClose={() => {
+                        setTrackersOpen(false)
+                    }}
+                />
+            )}
 
             <GMShopView
                 open={shopViewOpen}

@@ -43,7 +43,7 @@ export default function InventorySection(): ReactElement {
             return
         }
         try {
-            await updateCharsheet(weaponSaveFields(weapons, index, next, charsheet.capacity?.cargo))
+            await updateCharsheet(weaponSaveFields(weapons, index, next, charsheet))
             enqueueSnackbar(`${String(next['name'])} salva`, { variant: 'success' })
             setEditing(null)
         } catch (error) {

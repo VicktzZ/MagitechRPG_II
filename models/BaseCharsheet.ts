@@ -122,6 +122,8 @@ export class BaseCharsheet {
     @IsObject() capacity: {
         cargo: number;
         max: number;
+        /** Acerto manual do mestre sobre a soma dos itens (`utils/cargo.ts`) */
+        adjust?: number;
     } = {
             cargo: 0,
             max: 0

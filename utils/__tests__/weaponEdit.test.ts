@@ -1,3 +1,4 @@
+import { buildEditSnapshot, collectCharsheetChanges } from '../../components/campaign/gmDashboard/modals/charsheetDetails/charsheetEdit'
 import { accessoriesOf, baseStatsOf, composeWeapon, isDamageTerm, weaponSaveFields } from '../weaponEdit'
 
 const weapon = {
@@ -35,8 +36,33 @@ describe('edição de arma', () => {
     })
 
     test('salvar troca só a arma e ajusta a carga', () => {
-        const fields = weaponSaveFields([weapon, { id: 'x', weight: 2 }], 0, { ...weapon, weight: 1.5 }, 3)
+        const fields = weaponSaveFields([weapon, { id: 'x', weight: 2 }], 0, { ...weapon, weight: 1.5 }, {
+            capacity: { cargo: 99 }
+        })
+        // a carga sai das armas novas, não do número gravado
         expect(fields['capacity.cargo']).toBe(3.5)
         expect((fields['inventory.weapons'] as unknown[])[1]).toEqual({ id: 'x', weight: 2 })
+    })
+})
+
+describe('carga editada pelo mestre em "Informações"', () => {
+    const charsheet = {
+        capacity: { max: 20, cargo: 99 },
+        inventory: { money: 0, weapons: [{ id: 'w', name: 'Faca', weight: 2 }], armors: [], items: [] }
+    } as never
+
+    test('digitar a carga atual grava o ajuste sobre a soma dos itens', () => {
+        const base = buildEditSnapshot(charsheet)
+        // a tela parte da soma (2), não do número velho gravado (99)
+        expect(base.capacity!.cargo).toBe(2)
+        const edited = { ...base, capacity: { ...base.capacity!, cargo: 5.5 } }
+        expect(collectCharsheetChanges(edited, base)).toEqual({ 'capacity.cargo': 5.5, 'capacity.adjust': 3.5 })
+        expect(collectCharsheetChanges(base, base)).toEqual({})
+    })
+
+    test('tirar um item sem tocar na carga recalcula o número gravado', () => {
+        const base = buildEditSnapshot(charsheet)
+        const edited = { ...base, inventory: { ...base.inventory!, weapons: [] } }
+        expect(collectCharsheetChanges(edited, base)).toMatchObject({ 'capacity.cargo': 0 })
     })
 })

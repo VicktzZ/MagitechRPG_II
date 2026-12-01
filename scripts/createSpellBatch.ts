@@ -21,10 +21,12 @@ import { join } from 'path'
 import { initFirebaseAdmin } from '../utils/initializeFireOrm'
 import { planSpellBatch, type SpellBatchPlan } from '../utils/spellBatchPlan'
 import type { SeedSpell } from './data/manaRecoverySpells'
+import { SHIELD_SPELLS } from './data/shieldSpells'
 import { UTILITY_SUPPORT_MOVEMENT_SPELLS } from './data/utilitySupportMovementSpells'
 
 export const SPELL_BATCHES: Record<string, SeedSpell[]> = {
-    'utility-support-movement': UTILITY_SUPPORT_MOVEMENT_SPELLS
+    'utility-support-movement': UTILITY_SUPPORT_MOVEMENT_SPELLS,
+    shield: SHIELD_SPELLS
 }
 
 export interface CreateSpellBatchReport {

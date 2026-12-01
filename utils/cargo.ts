@@ -113,3 +113,35 @@ export function removeInventoryEntry<T = unknown>(list: unknown, target: Invento
     if (removeAt === -1) return entries;
     return entries.filter((_, position) => position !== removeAt);
 }
+
+export interface CargoSheet {
+    inventory?: CargoInventory | null
+    capacity?: { cargo?: unknown; max?: unknown; adjust?: unknown } | null
+}
+
+/** O acerto manual do mestre sobre a soma dos itens (pode ser negativo) */
+export const cargoAdjust = (capacity: CargoSheet['capacity']): number => Number(capacity?.adjust) || 0;
+
+/**
+ * A carga da ficha: soma dos itens mais o ajuste do mestre, nunca negativa. É a conta que a tela mostra **e** a que vai para
+ * `capacity.cargo` no banco
+ */
+export function sheetCargo(sheet: CargoSheet | null | undefined): number {
+    return Math.max(0, roundCargo(computeCargo(sheet?.inventory) + cargoAdjust(sheet?.capacity)));
+}
+
+const INVENTORY_LISTS = [ 'weapons', 'armors', 'items' ] as const;
+
+/**
+ * Os campos a gravar, com `capacity.cargo` recalculado quando a gravação mexe numa lista do inventário. Antes cada caminho
+ * somava ou subtraía o peso do número gravado, e um número já errado continuava errado para sempre
+ */
+export function withCargo<T extends Record<string, unknown>>(sheet: CargoSheet | null | undefined, update: T): T {
+    const changed = INVENTORY_LISTS.filter(list => `inventory.${list}` in update);
+    if (changed.length === 0) return update;
+
+    const inventory: CargoInventory = { ...sheet?.inventory };
+    for (const list of changed) inventory[list] = update[`inventory.${list}`];
+    return { ...update, 'capacity.cargo': sheetCargo({ inventory, capacity: sheet?.capacity }) };
+}
+

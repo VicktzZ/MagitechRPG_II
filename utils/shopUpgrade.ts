@@ -1,3 +1,5 @@
+import { toSheetMoney } from './shop'
+
 /**
  * Upgrade de raridade na loja (regra do dono, 30/11/2026): cada degrau dá **+2 no dano** da arma e **+4 no crítico** ou **+1 no AP**
  * da armadura. Os custos usam a unidade da ficha: com a loja em Ienes, 30 aparece como ¥30000; em Sucata, ¢30.
@@ -132,6 +134,8 @@ export function upgradeOptions(sheet: UpgradeSheet | null | undefined): UpgradeO
 
 export interface UpgradePlan {
     option: UpgradeOption
+    /** O custo na unidade do dinheiro da ficha */
+    cost: number
     /** Os campos da ficha a gravar (caminhos de campo), já com o dinheiro descontado */
     fields: Record<string, unknown>
 }
@@ -144,7 +148,8 @@ export function planUpgrade(
     sheet: UpgradeSheet,
     kind: UpgradeKind,
     key: string,
-    fromRarity: string
+    fromRarity: string,
+    currency?: unknown
 ): UpgradePlan | string {
     const field = kind === 'weapon' ? 'weapons' : 'armors'
     const list = listOf(sheet.inventory?.[field])
@@ -157,13 +162,15 @@ export function planUpgrade(
     if (!option) return 'Esse item não pode subir de raridade'
 
     const money = Number(sheet.inventory?.money) || 0
-    if (money < option.cost) return 'Dinheiro insuficiente'
+    const cost = toSheetMoney(option.cost, currency)
+    if (money < cost) return 'Dinheiro insuficiente'
 
     return {
         option,
+        cost,
         fields: {
             [`inventory.${field}`]: list.map((item, position) => (position === index ? option.upgraded : item)),
-            'inventory.money': money - option.cost,
+            'inventory.money': money - cost,
             ...(kind === 'armor'
                 ? {
                       'stats.ap': (Number(sheet.stats?.ap) || 0) + ARMOR_UPGRADE_AP,

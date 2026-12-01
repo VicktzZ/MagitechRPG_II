@@ -38,7 +38,7 @@ import { useCharsheetSystem } from '@hooks/useCharsheetSystem'
 import type { ItemTyping } from '@models/types/item'
 import type { MergedItems } from '@models/types/misc'
 import type { Charsheet } from '@models/entities'
-import { computeCargo, removeInventoryEntry } from '@utils/cargo'
+import { sheetCargo, removeInventoryEntry } from '@utils/cargo'
 
 /**
  * Converte um valor para string renderizável
@@ -245,7 +245,7 @@ function ItemWrapper({
         setValue(`inventory.${inventoryKey}`, updatedItems as any, { shouldValidate: true, shouldDirty: true })
         setValue(
             'capacity.cargo',
-            computeCargo({ ...currentInventory, [inventoryKey]: updatedItems }),
+            sheetCargo({ inventory: { ...currentInventory, [inventoryKey]: updatedItems }, capacity: getValues('capacity') }),
             { shouldValidate: true, shouldDirty: true }
         )
 

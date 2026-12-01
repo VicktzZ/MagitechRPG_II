@@ -4,6 +4,8 @@ import {
     hasStockQuantity,
     MAX_SHOP_QUANTITY,
     manualStock,
+    toSheetMoney,
+    asPurchasedData,
     canSeeShop,
     EMPTY_SHOP_FILTER,
     filterShopItems,
@@ -151,6 +153,21 @@ describe('loja', () => {
         const { itemCount, typeWeights } = manualStock(types, { ARMA: 7, ITEM: 13, ARMADURA: 0, SOBRA: 9 })
         expect(itemCount).toBe(21)
         expect(allocateByWeight(itemCount, types, typeWeights)).toEqual({ ARMA: 7, ITEM: 13, ARMADURA: 0, MAGIA: 1 })
+    })
+
+    test('loja em Ienes: o preço do estoque é em milhares e a ficha guarda o iene cheio', () => {
+        expect(toSheetMoney(253, 'YEN')).toBe(253_000)
+        expect(toSheetMoney(253, 'SCRAP')).toBe(253)
+        expect(toSheetMoney(253, undefined)).toBe(253)
+    })
+
+    test('habilidade comprada entra em Bônus, guardando de onde veio; o resto não muda', () => {
+        expect(asPurchasedData('HABILIDADE', { name: 'X', type: 'Classe' })).toEqual({
+            name: 'X',
+            type: 'Bônus',
+            origin: 'Classe'
+        })
+        expect(asPurchasedData('ITEM', { type: 'Classe' })).toEqual({ type: 'Classe' })
     })
 
     test('filtros: busca sem acento, tipo, só o que dá para pagar e ordem', () => {

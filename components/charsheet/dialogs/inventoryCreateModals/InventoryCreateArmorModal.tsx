@@ -12,7 +12,7 @@ import InventoryCreateModalWrapper, { mapArrayToOptions } from './InventoryCreat
 import { zodResolver } from '@hookform/resolvers/zod';
 import { armorSchema } from './validationSchemas';
 import { useCharsheetForm } from '@contexts/CharsheetFormProvider';
-import { computeCargo } from '@utils/cargo';
+import { sheetCargo } from '@utils/cargo';
 import { v4 as uuidv4 } from 'uuid';
 import { defaultArmors, defaultArmor } from '@constants/defaultArmors';
 import type { Armor } from '@models';
@@ -77,7 +77,7 @@ export const InventoryCreateArmorModal = memo(({
         charsheetForm.setValue('inventory.armors', [ ...current, { ...data, id: uuidv4(), type: 'armor' } as Armor ], { shouldValidate: true, shouldDirty: true });
         
         // Recalcula capacity.cargo a partir do inventário inteiro (utils/cargo.ts)
-        charsheetForm.setValue('capacity.cargo', computeCargo(charsheetForm.getValues('inventory')), { shouldValidate: true, shouldDirty: true });
+        charsheetForm.setValue('capacity.cargo', sheetCargo({ inventory: charsheetForm.getValues('inventory'), capacity: charsheetForm.getValues('capacity') }), { shouldValidate: true, shouldDirty: true });
         
         // Bônus dos acessórios na ficha (AP, LP, MP, deslocamento, carga e perícias)
         for (const [ path, value ] of Object.entries(armorBonusUpdate(charsheetForm.getValues(), data, 1, { ap: true }))) {

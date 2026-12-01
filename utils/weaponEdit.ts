@@ -4,6 +4,7 @@
  * acessório desfaz exatamente o que ele fez. Os acessórios do livro vêm do catálogo (`utils/accessories`, `auto: true`); um
  * acessório antigo ou fora do catálogo continua com o efeito que quem o colocou informar.
  */
+import { withCargo, type CargoSheet } from './cargo'
 import { accessoryNames, findAccessory, piercingMargin, transformDamage, weaponTraits } from './accessories'
 import { addToFormula } from './shopUpgrade'
 
@@ -206,14 +207,12 @@ export function weaponSaveFields(
     weapons: ReadonlyArray<Record<string, any>>,
     index: number,
     next: Record<string, any>,
-    cargo: unknown
+    sheet: CargoSheet | null | undefined
 ): Record<string, unknown> {
-    const difference = number(next['weight']) - number(weapons[index]?.['weight'])
-    return {
+    return withCargo(sheet, {
         // o Firestore recusa `undefined`
         'inventory.weapons': JSON.parse(
             JSON.stringify(weapons.map((weapon, position) => (position === index ? next : weapon)))
-        ),
-        ...(difference ? { 'capacity.cargo': Math.max(0, Math.round((number(cargo) + difference) * 100) / 100) } : {})
-    }
+        )
+    })
 }

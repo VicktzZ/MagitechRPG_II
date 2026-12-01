@@ -1,3 +1,4 @@
+import { withCargo } from '@utils/cargo';
 import type { Armor, Item, Weapon } from '@models';
 import { armorBonusUpdate } from '@utils/accessories';
 import { normalizeToArray } from '@utils/normalizeToArray';
@@ -18,7 +19,7 @@ const BASE_AP = 5;
  * - a lista do tipo sem o item;
  * - armadura: tira os pontos de armadura que ela dava (atual e máximo, nunca abaixo da base);
  * - item de Capacidade: diminui a capacidade máxima em vez de mexer na carga (ele nunca pesou na mochila);
- * - os demais: diminui a carga pelo peso (vezes a quantidade nos itens), sem passar de zero.
+ * - a carga é recalculada pelo que sobrou no inventário (`withCargo`).
  */
 export function buildRemovalUpdate(sheet: RemovalSheet, item: any, type: InventoryItemType): Record<string, unknown> {
     const update: Record<string, unknown> = {};
@@ -45,10 +46,5 @@ export function buildRemovalUpdate(sheet: RemovalSheet, item: any, type: Invento
         break;
     }
 
-    if (type !== 'item' || item.kind !== 'Capacidade') {
-        const weight = (item.weight || 0) * (item.quantity || 1);
-        update['capacity.cargo'] = parseFloat(Math.max(0, sheet.capacity.cargo - weight).toFixed(1));
-    }
-
-    return update;
+    return withCargo(sheet, update);
 }

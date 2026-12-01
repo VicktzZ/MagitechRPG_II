@@ -1,3 +1,4 @@
+import { computeCargo, sheetCargo } from '@utils/cargo';
 import type { CharsheetDTO } from '@models/dtos';
 import { normalizeToArray } from './normalizeToArray';
 
@@ -11,7 +12,8 @@ export function buildEditSnapshot(charsheet: Required<CharsheetDTO>): Partial<Ch
         gender: charsheet.gender,
         race: charsheet.race,
         stats: { ...charsheet.stats },
-        capacity: { ...charsheet.capacity },
+        // a carga que se edita é a mostrada na tela, não o número que estava gravado
+        capacity: { ...charsheet.capacity, cargo: sheetCargo(charsheet) },
         attributes: { ...charsheet.attributes },
         expertises: { ...charsheet.expertises },
         mods: {
@@ -142,5 +144,19 @@ export function collectCharsheetChanges(
         }
     };
     collectChanges(cleanedBaseline, cleanedData, '');
-    return changes;
+    return syncCargo(changes, cleanedData as Partial<CharsheetDTO>);
+}
+
+/**
+ * Carga digitada pelo mestre vira ajuste sobre a soma dos itens (senão a próxima compra a desfaria); mexer no inventário sem
+ * tocar nela recalcula o número gravado
+ */
+function syncCargo(changes: Record<string, unknown>, edited: Partial<CharsheetDTO>): Record<string, unknown> {
+    if ('capacity.cargo' in changes) {
+        const cargo = Math.max(0, Number(changes['capacity.cargo']) || 0);
+        const adjust = Math.round((cargo - computeCargo(edited.inventory)) * 100) / 100;
+        return { ...changes, 'capacity.cargo': cargo, 'capacity.adjust': adjust };
+    }
+    const changedInventory = Object.keys(changes).some(path => /^inventory\.(weapons|armors|items)/.test(path));
+    return changedInventory ? { ...changes, 'capacity.cargo': sheetCargo(edited) } : changes;
 }

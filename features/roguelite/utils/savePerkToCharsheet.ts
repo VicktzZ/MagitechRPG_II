@@ -5,7 +5,7 @@ import type { Skill, Weapon, Armor, Item, Expertises } from '@models'
 import type { SpellDTO } from '@models/dtos/SpellDTO'
 import { charsheetEntity } from '@utils/firestoreEntities'
 import { armorBonusUpdate, withPaths } from '@utils/accessories'
-import { itemCargoWeight } from '@utils/cargo'
+import { withCargo } from '@utils/cargo'
 import { applyPerkEffects } from './applyPerkEffects'
 
 type SkillType = Skill['type']
@@ -224,16 +224,13 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
         case PerkTypeEnum.WEAPON: {
             const weapon = perkToWeapon(perk)
             const currentWeapons = currentCharsheet?.inventory?.weapons || []
-            const currentCargo = currentCharsheet?.capacity?.cargo || 0
             
             if (replacedItemId) {
                 // Substituição: remove a arma antiga e adiciona a nova
                 const filteredWeapons = currentWeapons.filter((w: any) => w.id !== replacedItemId)
                 const replacedWeapon = currentWeapons.find((w: any) => w.id === replacedItemId)
-                const weightDiff = (weapon.weight || 0) - (replacedWeapon?.weight || 0)
                 updateData = { 
                     'inventory.weapons': [ ...filteredWeapons, weapon ],
-                    'capacity.cargo': parseFloat((currentCargo + weightDiff).toFixed(1))
                 }
                 field = 'inventory.weapons'
                 resultMessage = replacedWeapon 
@@ -243,7 +240,6 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 // Adição normal
                 updateData = { 
                     'inventory.weapons': [ ...currentWeapons, weapon ],
-                    'capacity.cargo': parseFloat((currentCargo + (weapon.weight || 0)).toFixed(1))
                 }
                 field = 'inventory.weapons'
                 resultMessage = `Arma "${weapon.name}" adicionada ao inventário!`
@@ -254,7 +250,6 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
         case PerkTypeEnum.ARMOR: {
             const armor = perkToArmor(perk)
             const currentArmors = currentCharsheet?.inventory?.armors || []
-            const currentCargo = currentCharsheet?.capacity?.cargo || 0
             
             // Encontra a sessão correta pelo campaignCode
             const sessions = currentCharsheet?.session || []
@@ -268,12 +263,10 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 // Substituição: remove a armadura antiga e adiciona a nova
                 const replacedArmor = currentArmors.find((a: any) => a.id === replacedItemId)
                 const filteredArmors = currentArmors.filter((a: any) => a.id !== replacedItemId)
-                const weightDiff = (armor.weight || 0) - (replacedArmor?.weight || 0)
                 const apDiff = (armor.ap || 0) - (replacedArmor?.ap || 0)
                 
                 updateData = { 
                     'inventory.armors': [ ...filteredArmors, armor ],
-                    'capacity.cargo': parseFloat((currentCargo + weightDiff).toFixed(1)),
                     // O AP vale o da ficha (é o que o combate lê e o que remover a armadura devolve)
                     'stats.ap': Number(currentCharsheet?.stats?.ap || 0) + apDiff,
                     'stats.maxAp': Number(currentCharsheet?.stats?.maxAp || 0) + apDiff
@@ -303,7 +296,6 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 
                 updateData = { 
                     'inventory.armors': [ ...currentArmors, armor ],
-                    'capacity.cargo': parseFloat((currentCargo + (armor.weight || 0)).toFixed(1)),
                     'stats.ap': Number(currentCharsheet?.stats?.ap || 0) + armorAP,
                     'stats.maxAp': Number(currentCharsheet?.stats?.maxAp || 0) + armorAP
                 }
@@ -337,7 +329,6 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
         case PerkTypeEnum.ITEM: {
             const item = perkToItem(perk)
             const currentItems = currentCharsheet?.inventory?.items || []
-            const currentCargo = currentCharsheet?.capacity?.cargo || 0
             const currentMaxCapacity = currentCharsheet?.capacity?.max || 0
             
             // Itens do tipo "Capacidade" aumentam o peso máximo, não o cargo
@@ -351,7 +342,6 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
                 // Outros itens adicionam peso ao cargo
                 updateData = { 
                     'inventory.items': [ ...currentItems, item ],
-                    'capacity.cargo': parseFloat((currentCargo + itemCargoWeight(item)).toFixed(1))
                 }
                 resultMessage = `Item "${item.name}" adicionado ao inventário!`
             }
@@ -489,7 +479,7 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
         }
 
         // Remove campos undefined antes de salvar no Firestore
-        const cleanUpdateData = removeUndefined(updateData)
+        const cleanUpdateData = removeUndefined(withCargo(currentCharsheet, updateData))
         
         // Salva no Firestore
         await updateCharsheet(charsheetId, cleanUpdateData)

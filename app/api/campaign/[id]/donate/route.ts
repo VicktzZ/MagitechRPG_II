@@ -1,6 +1,6 @@
 import { charsheetRepository } from '@repositories'
 import { armorBonusUpdate, withPaths } from '@utils/accessories'
-import { computeCargo } from '@utils/cargo'
+import { sheetCargo } from '@utils/cargo'
 import {
     assertId,
     campaignHasCharsheet,
@@ -99,7 +99,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         // de "Capacidade" aumentam o peso máximo em vez de ocupar carga
         const isCapacityItem = itemType === 'item' && item.kind === 'Capacidade'
         // soma dos itens, não o campo gravado: gravar a soma também conserta a ficha que ficou para trás
-        const currentCargo = computeCargo(targetCharsheet?.inventory)
+        const currentCargo = sheetCargo(targetCharsheet)
         const maxCargo = targetCharsheet?.capacity?.max || 0
         const itemWeight = (Number(item.weight) || 0) * (Number(item.quantity) || 1)
         const newCargo = isCapacityItem ? currentCargo : parseFloat((currentCargo + itemWeight).toFixed(1))

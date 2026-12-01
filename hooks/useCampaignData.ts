@@ -1,3 +1,4 @@
+import { withRepairedExpertises } from '@utils/charsheetNormalize'
 import type { FirestoreOnChange } from '@models/types/firestoreRealtime'
 import type { CampaignData } from '@models/types/session'
 import type { Message } from '@models'
@@ -109,7 +110,9 @@ export function useCampaignData({ campaignCode, userId, onChange }: UseCampaignD
     // Estabilidade referencial item a item: uma mudança na ficha de UM jogador
     // mantém as referências das demais fichas/usuários, permitindo que
     // componentes memoizados (ex: PlayerCard) pulem renders.
-    const stableCharsheets = useStableArrayItems(campaignCharsheets ?? [], cs => cs.id ?? '')
+    // perícias gravadas fora do formato apareciam como "+undefined" também nas telas do mestre
+    const repairedCharsheets = useMemo(() => (campaignCharsheets ?? []).map(withRepairedExpertises), [campaignCharsheets])
+    const stableCharsheets = useStableArrayItems(repairedCharsheets, cs => cs.id ?? '')
     const stableUsers = useStableArrayItems(campaignUsers ?? [], u => u.id ?? '')
 
     // Mensagens antigas, ainda dentro do documento da campanha (a lista só diminui com a migração)

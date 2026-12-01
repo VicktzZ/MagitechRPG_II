@@ -1,4 +1,5 @@
 import { isSameValue, toFirestoreValue } from '@utils/charsheetDiff';
+import { defaultCreatureExpertises } from '@utils/combat/creatureExpertises';
 import { normalizeToArray } from '@utils/normalizeToArray';
 
 type Plain = Record<string, unknown>;
@@ -106,7 +107,48 @@ function normalizeSkills(skills: unknown): unknown {
     return next;
 }
 
-function normalizeExpertises(expertises: unknown): unknown {
+const NUMBERED = /^\d+$/;
+
+/**
+ * Perícias gravadas como lista (ou com chaves 0, 1, 2...) apareciam como cartões "+undefined". Recupera cada entrada que ainda diga
+ * qual perícia é (nome, chave do sistema ou par [nome, dados]); o que não diz é descartado. Ficha do Magitech ganha de volta as
+ * perícias padrão que faltarem, com 0. Devolve null quando o formato está certo
+ */
+function repairExpertises(expertises: unknown, custom: boolean): Plain | null {
+    if (expertises === undefined || expertises === null) return null;
+    if (isPlain(expertises) && !Object.keys(expertises).some(key => NUMBERED.test(key))) return null;
+
+    const defaults: Plain = { ...defaultCreatureExpertises() };
+    const entries: Array<[ string, unknown ]> = Array.isArray(expertises)
+        ? expertises.map((raw, index) => [ String(index), raw ])
+        : isPlain(expertises) ? Object.entries(expertises) : [];
+    const found: Plain = {};
+    const named: Plain = {};
+
+    for (const [ key, raw ] of entries) {
+        if (!NUMBERED.test(key)) named[key] = raw;
+        else if (typeof raw === 'string') {
+            if (raw in defaults) found[raw] = defaults[raw];
+        } else if (Array.isArray(raw)) {
+            if (typeof raw[0] === 'string') found[raw[0]] = raw[1];
+        } else if (isPlain(raw)) {
+            const name = raw['key'] ?? raw['name'];
+            if (typeof name === 'string' && name !== '') found[name] = raw;
+        }
+    }
+
+    const merged: Plain = { ...found, ...named };
+    if (custom) return merged;
+
+    for (const [ name, fallback ] of Object.entries(defaults)) {
+        const raw = merged[name];
+        merged[name] = raw === undefined ? fallback : isPlain(raw) ? { ...(fallback as Plain), ...raw } : { ...(fallback as Plain), value: raw };
+    }
+    return merged;
+}
+
+function normalizeExpertises(stored: unknown, custom: boolean): unknown {
+    const expertises = repairExpertises(stored, custom) ?? stored;
     if (!isPlain(expertises)) return expertises;
     const next: Plain = {};
     for (const [ name, raw ] of Object.entries(expertises)) {
@@ -122,6 +164,14 @@ function normalizeExpertises(expertises: unknown): unknown {
         }
     }
     return next;
+}
+
+/** Só o reparo das perícias, para quem lê fichas sem a normalização completa (painel do mestre). Ficha certa volta a mesma */
+export function withRepairedExpertises<T extends object>(sheet: T): T {
+    const source = sheet as Plain;
+    const custom = Boolean(source['systemId']);
+    if (!repairExpertises(source['expertises'], custom)) return sheet;
+    return { ...source, expertises: normalizeExpertises(source['expertises'], custom) } as T;
 }
 
 /** `session` é da campanha: só o formato de lista é corrigido, nada é acrescentado nem removido */
@@ -161,7 +211,7 @@ export function normalizeCharsheet<T extends object>(charsheet: T, options: Norm
 
     if ('inventory' in next) next['inventory'] = normalizeInventory(next['inventory'], options.keepUnnamedItems ?? false);
     if ('skills' in next) next['skills'] = normalizeSkills(next['skills']);
-    if ('expertises' in next) next['expertises'] = normalizeExpertises(next['expertises']);
+    if ('expertises' in next) next['expertises'] = normalizeExpertises(next['expertises'], Boolean(next['systemId']));
     if ('session' in next) next['session'] = normalizeSession(next['session']);
     if ('dices' in next) next['dices'] = normalizeDices(next['dices']);
 

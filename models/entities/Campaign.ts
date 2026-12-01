@@ -94,6 +94,9 @@ export class Campaign {
     /** Data de finalização da campanha */
     finishedAt?: string
 
+    /** Barras e status criados pelo mestre (`utils/trackers.ts`) */
+    trackers?: import('@utils/trackers').CampaignTrackers
+
     /**
      * Opção do mestre: mostra aos jogadores o texto e o custo de TODOS os estágios de TODAS as magias, inclusive os ainda
      * bloqueados (na tela da campanha e na ficha de quem joga nela). Só a visualização muda: conjurar continua exigindo evoluir

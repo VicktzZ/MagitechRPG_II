@@ -1,3 +1,4 @@
+import { cargoAdjust } from '@utils/cargo';
 import { useCampaignCurrentCharsheetContext } from '@contexts';
 import { sheetOverweight } from '@utils/combat/sheetOverweight';
 import { useMemo, useState } from 'react';
@@ -18,7 +19,8 @@ export function useInventoryView() {
     const entries = useMemo(() => collectEntries({ weapons, armors, items }), [ weapons, armors, items ]);
     const filtered = useMemo(() => filterAndSortEntries(entries, { tab: activeTab, query: searchQuery, sort }), [ entries, activeTab, searchQuery, sort ]);
 
-    const totalWeight = useMemo(() => carriedWeight(entries), [ entries ]);
+    // a mesma conta do mestre e do banco: soma dos itens mais o ajuste
+    const totalWeight = Math.max(0, Math.round((carriedWeight(entries) + cargoAdjust(charsheet.capacity)) * 100) / 100);
     const capacity = capacityState(totalWeight, charsheet.capacity.max);
     const counts = useMemo(() => countByType(entries), [ entries ]);
     const armorAp = useMemo(() => totalArmorPoints(entries), [ entries ]);

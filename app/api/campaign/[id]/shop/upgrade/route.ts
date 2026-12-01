@@ -51,7 +51,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         // O upgrade já foi gravado: aviso no chat e estatísticas não podem transformá-lo em erro
         try {
-            const shownCost = result.currency === 'YEN' ? `¥${result.cost * 1000}` : `¢${result.cost}`
+            const shownCost = `${result.currency === 'YEN' ? '¥' : '¢'}${result.cost}`
             await appendCampaignMessage(
                 campaign.id,
                 new Message({
