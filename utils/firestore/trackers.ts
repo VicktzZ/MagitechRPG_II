@@ -96,7 +96,7 @@ export async function releaseTrackers(campaignId: string): Promise<void> {
                 ...trackers,
                 active: {},
                 applied: {},
-                bars: trackers.bars.map(bar => ({ ...bar, decay: { ...bar.decay, active: false, since: null } }))
+                bars: trackers.bars.map(bar => ({ ...bar, clocks: {}, decay: { ...bar.decay, active: false, since: null } }))
             }
         })
     })

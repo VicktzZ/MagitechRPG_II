@@ -10,6 +10,7 @@ import {
     type CampaignBar,
     type CampaignStatus,
     type CampaignTrackers,
+    type DecayMode,
     type DecayUnit
 } from '@utils/trackers'
 import { useState, type ReactElement, type ReactNode } from 'react'
@@ -253,6 +254,51 @@ const toAmounts = (map: Record<string, string>): Record<string, number> =>
             .filter(([, value]) => value > 0)
     )
 
+type Unit = 'flat' | 'percent'
+/** Uma penalidade em um máximo: quanto, em pontos ou em porcentagem */
+type Cut = { value: string; unit: Unit }
+
+const toCuts = (flat: Record<string, number | undefined> = {}, percent: Record<string, number | undefined> = {}): Record<string, Cut> => ({
+    ...Object.fromEntries(Object.entries(flat).map(([key, value]) => [key, { value: String(value), unit: 'flat' as const }])),
+    ...Object.fromEntries(Object.entries(percent).map(([key, value]) => [key, { value: String(value), unit: 'percent' as const }]))
+})
+const fromCuts = (cuts: Record<string, Cut>, unit: Unit): Record<string, number> =>
+    toAmounts(
+        Object.fromEntries(
+            Object.entries(cuts)
+                .filter(([, cut]) => cut.unit === unit)
+                .map(([key, cut]) => [key, cut.value])
+        )
+    )
+
+function CutField({ label, cut, onChange }: { label: string; cut?: Cut; onChange: (cut: Cut) => void }): ReactElement {
+    const current = cut ?? { value: '', unit: 'flat' as const }
+    return (
+        <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <NumberField
+                label={label}
+                value={current.value}
+                onChange={value => {
+                    onChange({ ...current, value })
+                }}
+            />
+            <TextField
+                select
+                size="small"
+                value={current.unit}
+                inputProps={{ 'aria-label': `Unidade de ${label}` }}
+                onChange={event => {
+                    onChange({ ...current, unit: event.target.value as Unit })
+                }}
+                sx={{ width: 92 }}
+            >
+                <MenuItem value="flat">pontos</MenuItem>
+                <MenuItem value="percent">%</MenuItem>
+            </TextField>
+        </Box>
+    )
+}
+
 export function StatusForm({
     status,
     trackers,
@@ -268,8 +314,16 @@ export function StatusForm({
 }): ReactElement {
     const [name, setName] = useState(status?.name ?? '')
     const [description, setDescription] = useState(status?.description ?? '')
-    const [stats, setStats] = useState(() => toTexts(status?.penalties.stats ?? {}))
-    const [bars, setBars] = useState(() => toTexts(status?.penalties.bars ?? {}))
+    const [stats, setStats] = useState(() => toCuts(status?.penalties.stats, status?.penalties.percent?.stats))
+    const [bars, setBars] = useState(() => toCuts(status?.penalties.bars, status?.penalties.percent?.bars))
+    const [decay, setDecay] = useState<Record<string, { factor: string; mode: DecayMode }>>(() =>
+        Object.fromEntries(
+            Object.entries(status?.decay ?? {}).map(([barId, effect]) => [
+                barId,
+                { factor: String(effect.factor), mode: effect.mode }
+            ])
+        )
+    )
     const [expertises, setExpertises] = useState(() => toTexts(status?.penalties.expertises ?? {}))
 
     return (
@@ -282,7 +336,21 @@ export function StatusForm({
                     id: status?.id,
                     name,
                     description,
-                    penalties: { stats: toAmounts(stats), bars: toAmounts(bars), expertises: toAmounts(expertises) }
+                    penalties: {
+                        stats: fromCuts(stats, 'flat'),
+                        bars: fromCuts(bars, 'flat'),
+                        percent: { stats: fromCuts(stats, 'percent'), bars: fromCuts(bars, 'percent') },
+                        expertises: toAmounts(expertises)
+                    },
+                    // vazio é "não mexe"; o resto o servidor confere
+                    decay: Object.fromEntries(
+                        Object.entries(decay)
+                            .filter(([, effect]) => effect.factor.trim() !== '')
+                            .map(([barId, effect]) => [
+                                barId,
+                                { factor: Number(effect.factor.replace(',', '.')), mode: effect.mode }
+                            ])
+                    )
                 })
             }}
         >
@@ -311,26 +379,69 @@ export function StatusForm({
             </Typography>
             <Box sx={row}>
                 {REDUCIBLE_STATS.map(stat => (
-                    <NumberField
+                    <CutField
                         key={stat.key}
                         label={stat.label}
-                        value={stats[stat.key] ?? ''}
-                        onChange={value => {
-                            setStats(current => ({ ...current, [stat.key]: value }))
+                        cut={stats[stat.key]}
+                        onChange={cut => {
+                            setStats(current => ({ ...current, [stat.key]: cut }))
                         }}
                     />
                 ))}
                 {trackers.bars.map(bar => (
-                    <NumberField
+                    <CutField
                         key={bar.id}
                         label={`${bar.name} (máx.)`}
-                        value={bars[bar.id] ?? ''}
-                        onChange={value => {
-                            setBars(current => ({ ...current, [bar.id]: value }))
+                        cut={bars[bar.id]}
+                        onChange={cut => {
+                            setBars(current => ({ ...current, [bar.id]: cut }))
                         }}
                     />
                 ))}
             </Box>
+
+            {trackers.bars.length > 0 && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Typography variant="body2" fontWeight={600}>
+                        Queda das barras enquanto o status vale
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        2 dobra, 3 triplica, 0,5 corta pela metade. Vários status na mesma barra multiplicam entre si (2x e 3x
+                        dão 6x). Só vale em barra que está caindo.
+                    </Typography>
+                    {trackers.bars.map(bar => {
+                        const effect = decay[bar.id] ?? { factor: '', mode: 'speed' as const }
+                        return (
+                            <Box key={bar.id} sx={row}>
+                                <TextField
+                                    size="small"
+                                    label={`${bar.name}: multiplicar por`}
+                                    value={effect.factor}
+                                    inputProps={{ inputMode: 'decimal' }}
+                                    onChange={event => {
+                                        setDecay(current => ({
+                                            ...current,
+                                            [bar.id]: { ...effect, factor: event.target.value }
+                                        }))
+                                    }}
+                                    sx={{ width: 220 }}
+                                />
+                                <Select
+                                    label="O que multiplicar"
+                                    value={effect.mode}
+                                    onChange={mode => {
+                                        setDecay(current => ({ ...current, [bar.id]: { ...effect, mode } }))
+                                    }}
+                                    options={[
+                                        { value: 'speed', label: 'a velocidade' },
+                                        { value: 'amount', label: 'as unidades' }
+                                    ]}
+                                />
+                            </Box>
+                        )
+                    })}
+                </Box>
+            )}
 
             <Box sx={row}>
                 {Object.entries(expertises).map(([expertise, value]) => (

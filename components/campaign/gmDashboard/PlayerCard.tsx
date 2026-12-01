@@ -255,7 +255,7 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                     <SheetMetricsView metrics={metrics} variant="inline" />
                 </Box>
                 <Box sx={{ mt: 1, '&:empty': { display: 'none' } }}>
-                    <TrackerPanel charsheetId={charsheet.id ?? ''} />
+                    <TrackerPanel charsheetId={charsheet.id ?? ''} viewer="gm" />
                 </Box>
             </Paper>
 

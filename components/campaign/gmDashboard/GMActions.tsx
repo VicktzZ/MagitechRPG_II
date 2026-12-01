@@ -26,6 +26,9 @@ import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import GMShopView from './actions/GMShopView'
 import TrackersDialog from '../trackers/TrackersDialog'
+import { gmTrackerCommands } from '../search/trackerCommands'
+import { useTrackerActions } from '@hooks/useTrackers'
+import { readTrackers } from '@utils/trackers'
 
 import {
     Box,
@@ -93,6 +96,7 @@ export default function GMActions(): ReactElement {
     const [acquiredPerksOpen, setAcquiredPerksOpen] = useState(false)
     const [shopDialogOpen, setShopDialogOpen] = useState(false)
     const [trackersOpen, setTrackersOpen] = useState(false)
+    const sendTracker = useTrackerActions(campaign.id)
     const [shopViewOpen, setShopViewOpen] = useState(false)
     const [massActionDialogOpen, setMassActionDialogOpen] = useState(false)
     const [massActionType, setMassActionType] = useState<MassActionType | null>(null)
@@ -280,6 +284,28 @@ export default function GMActions(): ReactElement {
 
     return (
         <Box sx={{ width: '100%' }}>
+            {/* Busca (Ctrl+K): barras e status */}
+            <SearchSource
+                source="gm:trackers"
+                build={() =>
+                    isFinished
+                        ? []
+                        : gmTrackerCommands({
+                              trackers: readTrackers(campaign.trackers),
+                              sheets: players.flatMap(player =>
+                                  player.charsheet?.id
+                                      ? [{ id: player.charsheet.id, name: player.charsheet.name || 'Sem nome' }]
+                                      : []
+                              ),
+                              open: () => {
+                                  setTrackersOpen(true)
+                              },
+                              send: action => {
+                                  void sendTracker(action)
+                              }
+                          })
+                }
+            />
             {/* Busca (Ctrl+K): os mesmos handlers dos botões */}
             <SearchSource
                 source="gm:bar"
