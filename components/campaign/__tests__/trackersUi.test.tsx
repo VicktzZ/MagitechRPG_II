@@ -21,7 +21,7 @@ const status = {
     description: '',
     penalties: { stats: { maxLp: 10 }, expertises: { Luta: 2 }, bars: {} }
 }
-const trackers = { bars: [bar], statuses: [status], applied: {}, active: { ana: ['fome'] } }
+const trackers = { bars: [bar], statuses: [status], applied: {}, active: { ana: ['fome'] }, concealed: [] as string[] }
 
 jest.mock('@contexts', () => ({ useCampaignContext: () => ({ campaign: { id: 'c1', trackers } }) }))
 jest.mock('notistack', () => ({ useSnackbar: () => ({ enqueueSnackbar: jest.fn() }) }))
@@ -37,6 +37,14 @@ describe('telas das barras e status', () => {
         expect(player).toContain('Com fome (automático)')
         expect(player).not.toContain('Tirar 1 de Comida')
         expect(render(<TrackerPanel charsheetId="ana" editable />)).toContain('Tirar 1 de Comida')
+    })
+
+    it('com tudo oculto o jogador não vê nada, nem o status; o mestre vê e pode exibir', () => {
+        trackers.concealed.push('ana')
+        expect(render(<TrackerPanel charsheetId="ana" />)).toBe('')
+        expect(render(<TrackerPanel charsheetId="ana" viewer="gm" />)).toContain('ocultos deste jogador')
+        expect(render(<TrackerPanel charsheetId="ana" editable />)).toContain('Exibir tudo')
+        trackers.concealed.length = 0
     })
 
     it('os formulários abrem para criar e para editar', () => {

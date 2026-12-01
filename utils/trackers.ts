@@ -103,6 +103,8 @@ export interface CampaignTrackers {
     statuses: CampaignStatus[]
     /** Status postos à mão, por ID da ficha */
     applied: Record<string, string[]>
+    /** Fichas cujo jogador não vê **nada** das barras e status, nem o que for criado depois (o mestre vê sempre) */
+    concealed?: string[]
     /** O que vale agora (à mão e pelas regras), calculado no servidor */
     active: Record<string, string[]>
 }
@@ -115,6 +117,7 @@ export type TrackerAction =
     | { type: 'adjustValue'; barId: string; charsheetId: string; delta: number }
     | { type: 'setStatus'; charsheetId: string; statusId: string; on: boolean }
     | { type: 'setHidden'; barId: string; charsheetIds: string[]; hidden: boolean }
+    | { type: 'setConcealed'; charsheetIds: string[]; concealed: boolean }
     | { type: 'tick' }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -127,6 +130,7 @@ export function readTrackers(stored: unknown): CampaignTrackers {
         bars: asList<CampaignBar>(source['bars']),
         statuses: asList<CampaignStatus>(source['statuses']),
         applied: asRecord(source['applied']) as Record<string, string[]>,
+        concealed: asList<string>(source['concealed']),
         active: asRecord(source['active']) as Record<string, string[]>
     }
 }
@@ -428,6 +432,18 @@ export function applyTrackerAction(
             })
         }
     }
+    case 'setConcealed': {
+        const ids = asList<unknown>(action.charsheetIds).flatMap(id => validId(id) ?? [])
+        if (ids.length === 0) return 'Escolha de quem ocultar ou mostrar'
+        const others = (trackers.concealed ?? []).filter(id => !ids.includes(id))
+        if (action.concealed) return { ...trackers, concealed: [...others, ...ids] }
+        // exibir é exibir tudo: some também o que estava oculto barra por barra
+        return {
+            ...trackers,
+            concealed: others,
+            bars: trackers.bars.map(bar => ({ ...bar, hiddenFrom: (bar.hiddenFrom ?? []).filter(id => !ids.includes(id)) }))
+        }
+    }
     case 'setStatus': {
         if (!validId(action.charsheetId)) return 'Jogador inválido'
         if (action.on && !trackers.statuses.some(status => status.id === action.statusId))
@@ -485,7 +501,10 @@ export function barMaxFor(trackers: CampaignTrackers, bar: CampaignBar, charshee
 
 /** As barras que o jogador desta ficha pode ver */
 export const visibleBars = (trackers: CampaignTrackers, charsheetId: string): CampaignBar[] =>
-    trackers.bars.filter(bar => !bar.hiddenFrom?.includes(charsheetId))
+    isConcealed(trackers, charsheetId) ? [] : trackers.bars.filter(bar => !bar.hiddenFrom?.includes(charsheetId))
+
+export const isConcealed = (trackers: CampaignTrackers, charsheetId: string): boolean =>
+    Boolean(trackers.concealed?.includes(charsheetId))
 
 /** Status que pesa contra o jogador. Só não é o que apenas deixa alguma queda mais lenta */
 export function isHarmfulStatus(status: CampaignStatus): boolean {
@@ -559,6 +578,7 @@ export function syncTrackers(
     let trackers: CampaignTrackers = {
         ...current,
         applied: keepPlayers(current.applied),
+        concealed: (current.concealed ?? []).filter(id => players.has(id)),
         active: {},
         bars: current.bars.map(bar => ({
             ...bar,

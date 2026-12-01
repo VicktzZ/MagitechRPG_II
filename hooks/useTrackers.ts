@@ -1,7 +1,7 @@
 'use client'
 
 import { errorMessage } from '@utils/errors'
-import { needsSync, newHarmfulStatuses, nextDecayAt, readTrackers, type TrackerAction } from '@utils/trackers'
+import { isConcealed, needsSync, newHarmfulStatuses, nextDecayAt, readTrackers, type TrackerAction } from '@utils/trackers'
 import { useSnackbar } from 'notistack'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -104,7 +104,8 @@ export function useStatusToasts(
 
         const { viewer: who, sheets: all } = latest.current
         for (const { charsheetId, status } of newHarmfulStatuses(previous, trackers)) {
-            if (!who.isGM && charsheetId !== who.charsheetId) continue
+            // quem está com tudo oculto não é avisado; o mestre continua sendo
+            if (!who.isGM && (charsheetId !== who.charsheetId || isConcealed(trackers, charsheetId))) continue
             const name = all.find(sheet => sheet.id === charsheetId)?.name ?? 'Um jogador'
             enqueueSnackbar(
                 who.isGM ? `${name} adquiriu o status ${status.name}` : `Você adquiriu o status ${status.name}`,

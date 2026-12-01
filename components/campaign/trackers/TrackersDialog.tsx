@@ -259,6 +259,26 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
                                     }}
                                     sx={{ maxWidth: 300, position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.paper' }}
                                 />,
+                                <Box key="visibility" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                                    {([true, false] as const).map(concealed => (
+                                        <Button
+                                            key={String(concealed)}
+                                            variant="outlined"
+                                            color="secondary"
+                                            startIcon={concealed ? <VisibilityOff /> : <Visibility />}
+                                            disabled={sheets.length === 0}
+                                            onClick={() => {
+                                                void send({
+                                                    type: 'setConcealed',
+                                                    charsheetIds: sheets.map(sheet => sheet.id!),
+                                                    concealed
+                                                })
+                                            }}
+                                        >
+                                            {concealed ? 'Ocultar tudo de todos' : 'Exibir tudo a todos'}
+                                        </Button>
+                                    ))}
+                                </Box>,
                                 ...sheets.map(sheet => (
                                 <Box
                                     key={sheet.id}

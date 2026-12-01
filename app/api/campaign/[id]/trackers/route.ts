@@ -3,7 +3,7 @@ import { badRequest } from '@utils/api/errors'
 import { updateTrackers } from '@utils/firestore/trackers'
 import type { TrackerAction } from '@utils/trackers'
 
-const ACTIONS = ['saveBar', 'deleteBar', 'saveStatus', 'deleteStatus', 'adjustValue', 'setStatus', 'setHidden', 'tick']
+const ACTIONS = ['saveBar', 'deleteBar', 'saveStatus', 'deleteStatus', 'adjustValue', 'setStatus', 'setHidden', 'setConcealed', 'tick']
 
 /**
  * POST /api/campaign/[id]/trackers — barras e status da campanha (`utils/trackers.ts`).
