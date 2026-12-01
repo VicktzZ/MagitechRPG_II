@@ -4,6 +4,7 @@ import { deleteGmNotes } from '@utils/firestore/gmNotes';
 import { deleteCombatEvents } from '@utils/firestore/combatEvents';
 import { deleteGmData } from '@utils/firestore/gmData';
 import { deletePlayerData } from '@utils/firestore/playerData';
+import { releaseTrackers } from '@utils/firestore/trackers';
 import type { Campaign } from '@models/entities/Campaign';
 import {
     assertMaxLength,
@@ -36,6 +37,13 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     try {
         const user = await requireUser();
         const { campaign } = await requireCampaignGM(params.id, user);
+
+        // Antes de apagar: as fichas recebem de volta o que os status da campanha tiravam
+        try {
+            await releaseTrackers(campaign.id);
+        } catch (error) {
+            console.error('[Campanha] Não deu para devolver o que os status tiravam das fichas:', error);
+        }
 
         await campaignRepository.delete(campaign.id);
 

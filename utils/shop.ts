@@ -6,7 +6,7 @@
 import { getWeaponDamageBonus } from './roguelite/damageBonus'
 import { spellCastDifficulty } from './spellDifficulty'
 import { accessoryNames } from './accessories'
-import { computeCargo, itemCargoWeight, type CargoInventory } from './cargo'
+import { itemCargoWeight, sheetCargo, type CargoInventory } from './cargo'
 
 export type ShopKind = 'weapon' | 'armor' | 'item' | 'spell' | 'skill' | 'upgrade' | 'other'
 
@@ -183,7 +183,22 @@ export function alreadyOwned(
     return kind === 'spell' ? 'Essa magia já está na ficha' : 'Essa habilidade já está na ficha'
 }
 
+/**
+ * Habilidade comprada na loja entra em "Bônus" na ficha, seja qual for o tipo dela no catálogo (antes ia para a lista do tipo:
+ * Classe, Linhagem, Raça...). O tipo de origem fica guardado em `origin`
+ */
+export function asPurchasedData<T extends Record<string, any>>(perkType: unknown, data: T): T {
+    if (shopKind(perkType) !== 'skill') return data
+    return { ...data, type: 'Bônus', origin: data['origin'] || data['type'] || 'Loja' }
+}
+
 export const MAX_SHOP_PRICE = 1_000_000
+
+/**
+ * O preço do estoque (e o custo do upgrade) na unidade em que a ficha guarda o dinheiro. Com a moeda Iene o estoque é em
+ * milhares (253 = ¥253000), e a ficha guarda o iene cheio. Tudo que mostra, compara ou desconta passa por aqui
+ */
+export const toSheetMoney = (price: number, currency: unknown): number => price * (currency === 'YEN' ? 1000 : 1)
 
 export const MAX_SHOP_QUANTITY = 999
 
@@ -436,7 +451,7 @@ export function carriedAfterPurchase(
     const weight = Number(data?.['weight']) || 0
     if (weight === 0) return null
 
-    const before = computeCargo(sheet?.inventory)
+    const before = sheetCargo(sheet)
     const baseMax = Number(sheet?.capacity?.max) || 0
     const addsCapacity = data?.['kind'] === 'Capacidade'
     const round = (value: number): number => Math.round(value * 100) / 100

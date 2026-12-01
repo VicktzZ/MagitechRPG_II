@@ -3,7 +3,7 @@ import type { Campaign, Charsheet } from '@models/entities'
 import { savePerkToCharsheet } from '@features/roguelite/utils'
 import { badRequest, forbidden, notFound } from '@utils/api/errors'
 import { initFirebaseAdmin } from '@utils/initializeFireOrm'
-import { alreadyOwned, canSeeShop, purchaseRestriction, shopKind } from '@utils/shop'
+import { alreadyOwned, asPurchasedData, canSeeShop, purchaseRestriction, shopKind, toSheetMoney } from '@utils/shop'
 import { planUpgrade, type UpgradeKind } from '@utils/shopUpgrade'
 import { randomUUID } from 'crypto'
 
@@ -43,7 +43,7 @@ export async function upgradeShopItem(input: {
         if (!canSeeShop(campaign.shop, input.userId, input.isGM))
             throw forbidden('Essa loja não está disponível para você')
 
-        const plan = planUpgrade(sheet, input.kind, input.itemKey, input.fromRarity)
+        const plan = planUpgrade(sheet, input.kind, input.itemKey, input.fromRarity, campaign.shop.currency)
         if (typeof plan === 'string') throw badRequest(plan)
 
         transaction.update(sheetRef, { ...plan.fields, updatedAt: admin.firestore.FieldValue.serverTimestamp() })
@@ -51,7 +51,7 @@ export async function upgradeShopItem(input: {
         return {
             itemName: plan.option.name,
             rarity: plan.option.next,
-            cost: plan.option.cost,
+            cost: plan.cost,
             currency: campaign.shop.currency === 'YEN' ? ('YEN' as const) : ('SCRAP' as const),
             buyerName: String(sheet.name ?? 'Alguém'),
             buyerUserId: String(sheet.userId ?? '')
@@ -105,13 +105,13 @@ export async function purchaseShopItem(input: {
         const restriction = purchaseRestriction(sheet, item.perkType, campaign.mode)
         if (restriction) throw badRequest(restriction)
 
-        const price = Number(item.price) || 0
+        const price = toSheetMoney(Number(item.price) || 0, campaign.shop.currency)
         const money = Number(sheet.inventory?.money) || 0
         if (money < price) throw badRequest('Dinheiro insuficiente')
 
         // Equipamento ganha id próprio a cada compra: com estoque que não esgota, dois iguais na ficha não podem dividir o id
         const perCopy = ['weapon', 'armor', 'item'].includes(shopKind(item.perkType))
-        const data = { ...(item.data ?? {}), ...(perCopy ? { id: randomUUID() } : {}) }
+        const data = asPurchasedData(item.perkType, { ...(item.data ?? {}), ...(perCopy ? { id: randomUUID() } : {}) })
         const owned = alreadyOwned(sheet, item.perkType, data)
         if (owned) throw badRequest(owned)
         let fields: Record<string, unknown> = {}

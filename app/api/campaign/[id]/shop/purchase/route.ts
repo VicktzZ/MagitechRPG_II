@@ -35,10 +35,9 @@ export async function POST(
         // A compra já foi gravada: aviso no chat e estatísticas não podem transformá-la em erro
         try {
             const symbol = purchase.currency === 'YEN' ? '¥' : '¢'
-            const shownPrice = purchase.currency === 'YEN' ? purchase.price * 1000 : purchase.price
             await appendCampaignMessage(campaign.id, new Message({
                 id: crypto.randomUUID(),
-                text: `**${purchase.buyerName}** comprou **${purchase.itemName}** na loja por ${symbol}${shownPrice}.`,
+                text: `**${purchase.buyerName}** comprou **${purchase.itemName}** na loja por ${symbol}${purchase.price}.`,
                 type: MessageType.TEXT,
                 by: { id: 'shop-system', name: 'Loja', image: '', isBot: true },
                 timestamp: new Date().toISOString()

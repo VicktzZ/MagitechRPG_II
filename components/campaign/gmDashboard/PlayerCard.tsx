@@ -1,3 +1,4 @@
+import TrackerPanel from '../trackers/TrackerPanel'
 import { Add, Backpack, Block, Bolt, ChatBubbleOutline, Edit, RestartAlt, DirectionsRun, LocalPolice, MonetizationOn, MoreVert, Upgrade, ViewList, ViewSidebar, TrendingDown } from '@mui/icons-material'
 import {
     Box,
@@ -19,7 +20,7 @@ import useNumbersWithSpaces from '@hooks/useNumbersWithSpace'
 import { color, font } from '@themes/tokens'
 import SheetMetricsView from './SheetMetricsView'
 import StatMeter from './StatMeter'
-import { computeCargo } from '@utils/cargo'
+import { sheetCargo } from '@utils/cargo'
 import { getSheetMetrics } from '@utils/charsheetMetrics'
 import { isCombatantInTurn } from '@utils/combatTurn'
 import { useCharsheetPointsView } from './useCharsheetPointsView'
@@ -241,7 +242,7 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                         <Backpack aria-hidden />
                         <Box component="span" sx={srOnly}>Carga:</Box>
                         <Typography component="span" className="value">
-                            {computeCargo(charsheet.inventory)}/{charsheet.capacity.max}{weightUnit ? ` ${weightUnit}` : ''}
+                            {sheetCargo(charsheet)}/{charsheet.capacity.max}{weightUnit ? ` ${weightUnit}` : ''}
                         </Typography>
                     </Box>
 
@@ -252,6 +253,9 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                     </Box>
 
                     <SheetMetricsView metrics={metrics} variant="inline" />
+                </Box>
+                <Box sx={{ mt: 1, '&:empty': { display: 'none' } }}>
+                    <TrackerPanel charsheetId={charsheet.id ?? ''} />
                 </Box>
             </Paper>
 

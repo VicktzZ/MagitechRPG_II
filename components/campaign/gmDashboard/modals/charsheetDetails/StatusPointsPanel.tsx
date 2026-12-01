@@ -1,7 +1,7 @@
 import { Box, Grid, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableRow, TextField, Typography } from '@mui/material';
 import { Edit } from '@mui/icons-material';
 import AvailablePoints from './AvailablePoints';
-import { computeCargo } from '@utils/cargo';
+import { sheetCargo } from '@utils/cargo';
 import { getInputValue } from './charsheetEdit';
 import type { CharsheetTabProps, HandleNumberInputChange } from './types';
 
@@ -133,18 +133,27 @@ export default function StatusPointsPanel({
                             <TableCell>
                                 {isEditing ? (
                                     <Box display="flex" gap={0.5} alignItems="center">
-                                        {/* a carga é a soma dos itens: só o máximo se edita */}
-                                        {computeCargo(editedData.inventory ?? charsheet.inventory)} /
+                                        {/* a carga atual é a soma dos itens; o que o mestre digitar fica como ajuste */}
                                         <TextField
                                             size="small"
                                             type="number"
+                                            inputProps={{ min: 0, step: 0.1, 'aria-label': 'Carga atual' }}
+                                            value={editedData.capacity?.cargo ?? sheetCargo(charsheet)}
+                                            onChange={(e) => updateNestedField('capacity.cargo', e.target.value === '' ? '' : Number(e.target.value))}
+                                            sx={{ width: 80 }}
+                                        />
+                                        /
+                                        <TextField
+                                            size="small"
+                                            type="number"
+                                            inputProps={{ min: 0, step: 0.1, 'aria-label': 'Capacidade máxima' }}
                                             value={getInputValue(editedData.capacity?.max, charsheet.capacity.max)}
                                             onChange={(e) => handleNumberInputChange('capacity.max', e.target.value)}
                                             sx={{ width: 70 }}
                                         />
                                         {weightUnit && <Typography variant="caption" color="text.secondary">{weightUnit}</Typography>}
                                     </Box>
-                                ) : `${computeCargo(charsheet.inventory)}/${charsheet.capacity.max}${weightUnit ? ` ${weightUnit}` : ''}`}
+                                ) : `${sheetCargo(charsheet)}/${charsheet.capacity.max}${weightUnit ? ` ${weightUnit}` : ''}`}
                             </TableCell>
                         </TableRow>
                         <TableRow>

@@ -15,7 +15,7 @@ import { defaultWeapons, defaultWeapon } from '@constants/defaultWeapons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { weaponSchema,  type WeaponFormFields  } from '@schemas/itemsSchemas';
 import { useCharsheetForm } from '@contexts/CharsheetFormProvider';
-import { computeCargo } from '@utils/cargo';
+import { sheetCargo } from '@utils/cargo';
 import { v4 as uuidv4 } from 'uuid';
 import { useAudio } from '@hooks';
 import {
@@ -141,7 +141,7 @@ export const InventoryCreateWeaponModal = memo(({
         charsheetForm.setValue('inventory.weapons', [ ...current, payload ], { shouldValidate: true, shouldDirty: true });
         
         // Recalcula capacity.cargo a partir do inventário inteiro (utils/cargo.ts)
-        charsheetForm.setValue('capacity.cargo', computeCargo(charsheetForm.getValues('inventory')), { shouldValidate: true, shouldDirty: true });
+        charsheetForm.setValue('capacity.cargo', sheetCargo({ inventory: charsheetForm.getValues('inventory'), capacity: charsheetForm.getValues('capacity') }), { shouldValidate: true, shouldDirty: true });
         
         enqueueSnackbar(`${payload.name} criado com sucesso!`, toastDefault('itemCreated', 'success'));
         action();

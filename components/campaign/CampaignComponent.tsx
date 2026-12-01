@@ -1,5 +1,6 @@
 'use client';
 
+import { useTrackerTicker } from '@hooks/useTrackers';
 import { campaignCurrentCharsheetContext, useCampaignContext } from '@contexts';
 import { useCompleteCharsheet } from '@hooks/useCompleteCharsheet';
 import { Backdrop, Box, CircularProgress, Stack } from '@mui/material';
@@ -57,6 +58,9 @@ export default function CampaignComponent(): ReactElement {
     const effectiveCharsheetId = devPreviewCharsheetId || charsheetId;
 
     const { data: charsheet, loading } = useCompleteCharsheet({ charsheetId: effectiveCharsheetId });
+
+    // Barras que caem com o tempo: quem está com a campanha aberta pede o acerto quando vence
+    useTrackerTicker(campaign, isUserGM);
 
     // Presença: entra na sessão ao abrir a campanha e sai ao deixá-la (trocar de tela ou fechar a aba).
     // Os dados mais novos vêm por ref para que mudar de ficha ou o mestre alternar a visão não reconecte.

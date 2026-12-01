@@ -27,6 +27,7 @@ import {
     purchaseRestriction,
     SHOP_KIND_LABEL,
     shopKind,
+    toSheetMoney,
     type ShopFilter,
     type ShopKind,
     type ShopSort
@@ -101,7 +102,9 @@ export default function ShopPanel({
     const items = (shop?.items ?? []) as unknown as ShopItemView[]
     const money = Number(buyer?.inventory?.money ?? 0)
     const inYen = shop?.currency === 'YEN'
-    const formatPrice = (value: number): string => `${inYen ? '¥' : '¢'}${Math.round(inYen ? value * 1000 : value)}`
+    // Saldo, custo e preço já convertido estão na unidade da ficha
+    const formatPrice = (value: number): string => `${inYen ? '¥' : '¢'}${Math.round(value)}`
+    const priceOf = (item: ShopItemView): number => toSheetMoney(item.price, shop?.currency)
 
     const restrictionOf = (item: ShopItemView): string | null =>
         buyer
@@ -112,7 +115,7 @@ export default function ShopPanel({
               })
             : null
     const missingOf = (item: ShopItemView): string | null =>
-        buyer && money < item.price ? formatPrice(item.price - money) : null
+        buyer && money < priceOf(item) ? formatPrice(priceOf(item) - money) : null
     const blockedOf = (item: ShopItemView): string | null => {
         const missing = missingOf(item)
         return restrictionOf(item) ?? (missing ? `Faltam ${missing}` : null)
@@ -129,7 +132,8 @@ export default function ShopPanel({
         kind: filter.kind !== 'all' && !kinds.includes(filter.kind) ? 'all' : filter.kind,
         affordableOnly: Boolean(buyer) && filter.affordableOnly
     }
-    const visible = filterShopItems(items, activeFilter, money)
+    // o filtro compara com o preço do estoque, então o saldo vai na unidade dele
+    const visible = filterShopItems(items, activeFilter, money / toSheetMoney(1, shop?.currency))
     const patch = (change: Partial<ShopFilter>): void => {
         setFilter(current => ({ ...current, ...change }))
     }
@@ -148,7 +152,7 @@ export default function ShopPanel({
             if (!response.ok || !result.success)
                 throw new Error(result.message || result.error || 'Erro ao comprar item')
             enqueueSnackbar(
-                `${item.name} comprado${buyingFor ? ` para ${buyingFor}` : ''} por ${formatPrice(item.price)}`,
+                `${item.name} comprado${buyingFor ? ` para ${buyingFor}` : ''} por ${formatPrice(priceOf(item))}`,
                 { variant: 'success' }
             )
         } catch (error) {
@@ -302,6 +306,7 @@ export default function ShopPanel({
                             sheet={buyer}
                             buyingFor={buyingFor}
                             formatPrice={formatPrice}
+                            currency={shop?.currency}
                         />
                     ) : visible.length === 0 ? (
                         <Box sx={{ textAlign: 'center', py: 4 }}>
@@ -325,7 +330,7 @@ export default function ShopPanel({
                                 <ShopItemCard
                                     key={item.id}
                                     item={item}
-                                    price={formatPrice(item.price)}
+                                    price={formatPrice(priceOf(item))}
                                     missing={missingOf(item)}
                                     restriction={restrictionOf(item)}
                                     busy={buying === item.id}
@@ -352,7 +357,7 @@ export default function ShopPanel({
             {viewing && (
                 <ShopItemDetails
                     item={viewing}
-                    price={formatPrice(viewing.price)}
+                    price={formatPrice(priceOf(viewing))}
                     blocked={
                         items.some(item => item.id === viewing.id)
                             ? blockedOf(viewing)
@@ -389,13 +394,13 @@ export default function ShopPanel({
                         <Typography>
                             Preço:{' '}
                             <Box component="strong" sx={{ fontFamily: font.mono }}>
-                                {formatPrice(confirming.price)}
+                                {formatPrice(priceOf(confirming))}
                             </Box>
                         </Typography>
                         <Typography color="text.secondary">
                             Saldo depois da compra:{' '}
                             <Box component="span" sx={{ fontFamily: font.mono }}>
-                                {formatPrice(Math.max(0, money - confirming.price))}
+                                {formatPrice(Math.max(0, money - priceOf(confirming)))}
                             </Box>
                         </Typography>
                         {buyingFor && (
@@ -415,7 +420,7 @@ export default function ShopPanel({
                         </Button>
                         <Button
                             variant="contained"
-                            disabled={money < confirming.price}
+                            disabled={money < priceOf(confirming)}
                             onClick={() => {
                                 void buy(confirming)
                             }}

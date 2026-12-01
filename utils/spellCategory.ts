@@ -21,6 +21,8 @@
  * dos casos o filtro "Tipo: Recuperação" encontra a magia.
  */
 
+import { grantsShield } from './spellShield';
+
 /** Categorias conhecidas do catálogo. Categorias novas aparecem no filtro conforme são carregadas. */
 export const SPELL_CATEGORIES = [
     'Ataque',
@@ -32,6 +34,7 @@ export const SPELL_CATEGORIES = [
     'Mentalização',
     'Movimento',
     'Recuperação',
+    'Sobrescudo',
     'Suporte',
     'Transmutação',
     'Utilidade'
@@ -163,7 +166,11 @@ export function getSpellExecution(execution?: string | null): string[] {
  */
 export const SPELL_TYPE_FILTER = {
     label: 'Tipo',
-    getValue: (spell: { type?: string | null }) => getSpellCategories(spell.type),
+    // Sobrescudo também sai do texto dos estágios: a magia que dá AP entra no filtro sem trocar o `type` dela
+    getValue: (spell: { type?: string | null; stages?: unknown }) => {
+        const categories = getSpellCategories(spell.type);
+        return grantsShield(spell) ? unique([ ...categories, 'Sobrescudo' ]) : categories;
+    },
     options: SPELL_CATEGORIES,
     subFilter: {
         label: 'Subtipo',

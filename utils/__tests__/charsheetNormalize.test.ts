@@ -2,6 +2,28 @@ import { normalizeCharsheet, planNormalization } from '@utils/charsheetNormalize
 import { healthySheet, type Sheet } from './charsheetFixture';
 
 describe('normalizeCharsheet', () => {
+    test('perícias gravadas como lista voltam a ter nome e valor, e as que faltam entram com 0', () => {
+        const sheet = healthySheet();
+        sheet.expertises = [ { name: 'Luta', value: 4 }, 'Magia', [ 'Atletismo', { value: 2 } ], null, { qualquer: 1 } ] as any;
+        const { expertises } = normalizeCharsheet(sheet) as any;
+        expect(expertises['Luta']).toMatchObject({ value: 4, defaultAttribute: 'vig' });
+        expect(expertises['Atletismo']).toMatchObject({ value: 2, defaultAttribute: 'vig' });
+        expect(expertises['Magia'].value).toBe(0);
+        expect(expertises['Furtividade']).toEqual({ value: 0, defaultAttribute: 'des' });
+        expect(Object.keys(expertises).some(name => /^\d+$/.test(name))).toBe(false);
+    });
+
+    test('chaves numéricas misturadas às perícias saem sem apagar as boas; ficha de sistema próprio não ganha as do Magitech', () => {
+        const sheet = healthySheet();
+        sheet.expertises = { 0: {}, 1: 'x', 'Luta': { value: 5, defaultAttribute: 'vig' } } as any;
+        const { expertises } = normalizeCharsheet(sheet) as any;
+        expect(expertises['Luta'].value).toBe(5);
+        expect(expertises['0']).toBeUndefined();
+        expect(Object.keys(expertises).length).toBeGreaterThan(30);
+        const custom = normalizeCharsheet({ systemId: 's1', expertises: [ { key: 'hack', value: 3 } ] }) as any;
+        expect(custom.expertises).toEqual({ hack: { key: 'hack', value: 3, defaultAttribute: null } });
+    });
+
     test('uma ficha saudável não muda', () => {
         const sheet = healthySheet();
         expect(normalizeCharsheet(sheet)).toEqual(sheet);

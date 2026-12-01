@@ -1,3 +1,4 @@
+import { sheetCargo } from '@utils/cargo';
 import type { NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@app/api/auth/[...nextauth]/route';
@@ -220,7 +221,7 @@ export async function PATCH(
                 ? items.map((i: any, idx: number) => idx === body.itemIndex ? { ...i, quantity: remainingQty } : i)
                 : items.filter((_: any, idx: number) => idx !== body.itemIndex);
 
-            const newCargo = Math.max(0, parseFloat(((charsheet.capacity?.cargo || 0) - itemWeight * transferQty).toFixed(2)));
+            const newCargo = sheetCargo({ inventory: { ...charsheet.inventory, items: newItems }, capacity: charsheet.capacity });
 
             await charsheetRepository.update({
                 ...charsheet,
@@ -249,7 +250,7 @@ export async function PATCH(
             const transferQty = Math.max(1, Math.min(body.quantity ?? stockItem.quantity, stockItem.quantity));
             const itemWeight = stockItem.weight || 0;
 
-            const currentCargo = charsheet.capacity?.cargo || 0;
+            const currentCargo = sheetCargo(charsheet);
             const maxCargo = charsheet.capacity?.max || 0;
             const newCargo = parseFloat((currentCargo + itemWeight * transferQty).toFixed(2));
             if (maxCargo > 0 && newCargo > maxCargo) {
@@ -343,7 +344,7 @@ export async function PATCH(
                 }
 
                 const outputWeight = (recipe.output.weight || 0) * outputQty;
-                const currentCargo = craftCharsheet.capacity?.cargo || 0;
+                const currentCargo = sheetCargo(craftCharsheet);
                 const maxCargo = craftCharsheet.capacity?.max || 0;
                 const newCargo = parseFloat((currentCargo + outputWeight).toFixed(2));
                 if (maxCargo > 0 && newCargo > maxCargo) {
@@ -368,7 +369,7 @@ export async function PATCH(
                     weight: recipe.output.weight ?? (recipe.output.itemData as any)?.weight ?? 0
                 }));
                 const outputWeight = (recipe.output.weight || 0) * outputQty;
-                const newCargo = parseFloat(((craftCharsheet.capacity?.cargo || 0) + outputWeight).toFixed(2));
+                const newCargo = parseFloat((sheetCargo(craftCharsheet) + outputWeight).toFixed(2));
                 await charsheetRepository.update({
                     ...craftCharsheet,
                     inventory: { ...craftCharsheet.inventory, [invKey]: [ ...currentList, ...newEntries ] },
@@ -402,7 +403,7 @@ export async function PATCH(
                         effects: []
                     } ];
                 const outputWeight = (recipe.output.weight || 0) * outputQty;
-                const newCargo = parseFloat(((craftCharsheet.capacity?.cargo || 0) + outputWeight).toFixed(2));
+                const newCargo = parseFloat((sheetCargo(craftCharsheet) + outputWeight).toFixed(2));
                 await charsheetRepository.update({
                     ...craftCharsheet,
                     inventory: { ...craftCharsheet.inventory, items: newItems },

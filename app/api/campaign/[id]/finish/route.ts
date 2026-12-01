@@ -1,3 +1,4 @@
+import { releaseTrackers } from '@utils/firestore/trackers';
 import type { NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@app/api/auth/[...nextauth]/route';
@@ -36,6 +37,13 @@ export async function POST(
         campaign.status = 'finished';
         campaign.finishedAt = new Date().toISOString();
         await campaignRepository.update(campaign);
+
+        // Depois da gravação acima (que regrava a campanha inteira): as fichas recebem de volta o que os status tiravam
+        try {
+            await releaseTrackers(campaign.id);
+        } catch (error) {
+            console.error('[Campanha] Finalizada, mas as fichas não receberam de volta o que os status tiravam:', error);
+        }
 
         return Response.json({ message: 'OK', finishedAt: campaign.finishedAt });
     } catch (error) {

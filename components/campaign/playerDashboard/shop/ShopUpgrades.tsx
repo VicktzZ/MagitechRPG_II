@@ -4,6 +4,7 @@ import { Upgrade } from '@mui/icons-material'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { font } from '@themes/tokens'
 import { errorMessage } from '@utils/errors'
+import { toSheetMoney } from '@utils/shop'
 import { upgradeOptions, type UpgradeOption, type UpgradeSheet } from '@utils/shopUpgrade'
 import { useSnackbar } from 'notistack'
 import { useState, type ReactElement } from 'react'
@@ -15,16 +16,25 @@ interface ShopUpgradesProps {
     /** O mestre melhorando o item de um jogador */
     buyingFor?: string
     formatPrice: (value: number) => string
+    /** A moeda da loja, para pôr o custo na unidade do dinheiro da ficha */
+    currency?: unknown
 }
 
 /** Subir a raridade das armas e armaduras da ficha: mostra o antes e o depois, o custo e pede confirmação. Quem decide é o servidor */
-export default function ShopUpgrades({ campaignId, sheet, buyingFor, formatPrice }: ShopUpgradesProps): ReactElement {
+export default function ShopUpgrades({
+    campaignId,
+    sheet,
+    buyingFor,
+    formatPrice,
+    currency
+}: ShopUpgradesProps): ReactElement {
     const { enqueueSnackbar } = useSnackbar()
     const [confirming, setConfirming] = useState<UpgradeOption | null>(null)
     const [saving, setSaving] = useState(false)
 
     const options = upgradeOptions(sheet)
     const money = Number(sheet.inventory?.money ?? 0)
+    const costOf = (option: UpgradeOption): number => toSheetMoney(option.cost, currency)
 
     const upgrade = async (option: UpgradeOption): Promise<void> => {
         setConfirming(null)
@@ -105,10 +115,10 @@ export default function ShopUpgrades({ campaignId, sheet, buyingFor, formatPrice
                                     fontSize: 18,
                                     fontWeight: 600,
                                     whiteSpace: 'nowrap',
-                                    color: money < option.cost ? 'error.light' : 'text.primary'
+                                    color: money < costOf(option) ? 'error.light' : 'text.primary'
                                 }}
                             >
-                                {formatPrice(option.cost)}
+                                {formatPrice(costOf(option))}
                             </Typography>
                         </Box>
                         {option.changes.map(change => (
@@ -117,16 +127,16 @@ export default function ShopUpgrades({ campaignId, sheet, buyingFor, formatPrice
                             </Typography>
                         ))}
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            {money < option.cost && (
+                            {money < costOf(option) && (
                                 <Typography sx={{ fontSize: 12, color: 'error.light', fontWeight: 600 }}>
-                                    Faltam {formatPrice(option.cost - money)}
+                                    Faltam {formatPrice(costOf(option) - money)}
                                 </Typography>
                             )}
                             <Button
                                 size="small"
                                 variant="contained"
                                 startIcon={<Upgrade />}
-                                disabled={saving || money < option.cost}
+                                disabled={saving || money < costOf(option)}
                                 onClick={() => {
                                     setConfirming(option)
                                 }}
@@ -163,10 +173,10 @@ export default function ShopUpgrades({ campaignId, sheet, buyingFor, formatPrice
                             </Typography>
                         ))}
                         <Typography sx={{ mt: 1 }}>
-                            Custo: <strong>{formatPrice(confirming.cost)}</strong>
+                            Custo: <strong>{formatPrice(costOf(confirming))}</strong>
                         </Typography>
                         <Typography color="text.secondary">
-                            Saldo depois: {formatPrice(Math.max(0, money - confirming.cost))}
+                            Saldo depois: {formatPrice(Math.max(0, money - costOf(confirming)))}
                         </Typography>
                     </DialogContent>
                     <DialogActions>
@@ -180,7 +190,7 @@ export default function ShopUpgrades({ campaignId, sheet, buyingFor, formatPrice
                         </Button>
                         <Button
                             variant="contained"
-                            disabled={money < confirming.cost}
+                            disabled={money < costOf(confirming)}
                             onClick={() => {
                                 void upgrade(confirming)
                             }}

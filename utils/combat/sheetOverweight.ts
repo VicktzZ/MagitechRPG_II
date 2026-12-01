@@ -1,3 +1,4 @@
+import { cargoAdjust } from '@utils/cargo';
 import { carriedWeight, collectEntries } from '@components/campaign/playerDashboard/inventory/inventoryList';
 import { excessKg, expertiseOverweightPenalty } from './engine/overweight';
 
@@ -35,7 +36,7 @@ export function sheetOverweight(sheet: unknown): SheetOverweight {
     const max = Number(asRecord(source['capacity'])['max']);
     if (!Number.isFinite(max) || max <= 0) return NONE;
 
-    const carried = roundWeight(carriedWeight(collectEntries(asRecord(source['inventory']))));
+    const carried = Math.max(0, roundWeight(carriedWeight(collectEntries(asRecord(source['inventory']))) + cargoAdjust(asRecord(source['capacity']))));
     const excess = excessKg(carried, max);
     // sem `-0` quando está dentro da capacidade
     return { carried, max, excess, penalty: excess > 0 ? -excess : 0 };

@@ -9,7 +9,7 @@ import InventoryCreateModalWrapper, { mapArrayToOptions } from './InventoryCreat
 import { zodResolver } from '@hookform/resolvers/zod';
 import { itemSchema, type ItemFormFields } from '@schemas/itemsSchemas';
 import { useCharsheetForm } from '@contexts/CharsheetFormProvider';
-import { computeCargo } from '@utils/cargo';
+import { sheetCargo } from '@utils/cargo';
 import { v4 as uuidv4 } from 'uuid';
 import { defaultItems, defaultItem } from '@constants/defaultItems';
 import type { Item } from '@models';
@@ -85,7 +85,7 @@ export const InventoryCreateItemModal = memo(({
         charsheetForm.setValue('inventory.items', [ ...current, payload ], { shouldValidate: true, shouldDirty: true });
         
         // Recalcula capacity.cargo a partir do inventário inteiro (utils/cargo.ts)
-        charsheetForm.setValue('capacity.cargo', computeCargo(charsheetForm.getValues('inventory')), { shouldValidate: true, shouldDirty: true });
+        charsheetForm.setValue('capacity.cargo', sheetCargo({ inventory: charsheetForm.getValues('inventory'), capacity: charsheetForm.getValues('capacity') }), { shouldValidate: true, shouldDirty: true });
         
         enqueueSnackbar(`${data.name} criado com sucesso!`, toastDefault('itemCreated', 'success'));
         action();
