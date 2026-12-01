@@ -1,9 +1,9 @@
 'use client'
 
 import { errorMessage } from '@utils/errors'
-import { needsSync, nextDecayAt, readTrackers, type TrackerAction } from '@utils/trackers'
+import { needsSync, newHarmfulStatuses, nextDecayAt, readTrackers, type TrackerAction } from '@utils/trackers'
 import { useSnackbar } from 'notistack'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 async function postTrackers(campaignId: string, action: TrackerAction): Promise<void> {
     const response = await fetch(`/api/campaign/${campaignId}/trackers`, {
@@ -77,3 +77,40 @@ export function useTrackerTicker(campaign: TickingCampaign | null | undefined, i
         }
     }, [id, finished, stored, players, isGM, attempt])
 }
+
+/**
+ * Avisa quando um status que pesa contra o jogador **entra**: o jogador é avisado do dele, o mestre de todos. O que já valia
+ * quando a campanha foi aberta não avisa
+ */
+export function useStatusToasts(
+    campaign: TickingCampaign | null | undefined,
+    viewer: { isGM: boolean; charsheetId?: string | null },
+    sheets: ReadonlyArray<{ id?: string; name?: string }>
+): void {
+    const { enqueueSnackbar } = useSnackbar()
+    const seen = useRef<{ id: string; active: Record<string, string[]> } | null>(null)
+    const id = campaign?.id
+    const stored = campaign?.trackers
+    // lidos na hora do aviso: mudar de nome ou chegar uma ficha não é motivo para avisar de novo
+    const latest = useRef({ viewer, sheets })
+    latest.current = { viewer, sheets }
+
+    useEffect(() => {
+        if (!id) return
+        const trackers = readTrackers(stored)
+        const previous = seen.current?.id === id ? seen.current.active : null
+        seen.current = { id, active: trackers.active }
+        if (!previous) return
+
+        const { viewer: who, sheets: all } = latest.current
+        for (const { charsheetId, status } of newHarmfulStatuses(previous, trackers)) {
+            if (!who.isGM && charsheetId !== who.charsheetId) continue
+            const name = all.find(sheet => sheet.id === charsheetId)?.name ?? 'Um jogador'
+            enqueueSnackbar(
+                who.isGM ? `${name} adquiriu o status ${status.name}` : `Você adquiriu o status ${status.name}`,
+                { variant: 'warning', autoHideDuration: 8000, key: `status:${charsheetId}:${status.id}`, preventDuplicate: true }
+            )
+        }
+    }, [id, stored, enqueueSnackbar])
+}
+

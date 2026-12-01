@@ -53,13 +53,40 @@ export interface CampaignBar {
     rules: BarRule[]
     /** Valor de cada jogador, por ID da ficha */
     values: Record<string, number>
+    /** Relógio da queda de cada jogador (o ritmo muda com os status dele); sem ele vale o começo da barra no ritmo normal */
+    clocks?: Record<string, BarClock>
+    /** Fichas cujo jogador não vê esta barra (o mestre vê sempre) */
+    hiddenFrom?: string[]
 }
+
+export interface BarClock {
+    since: string
+    /** O intervalo em vigor, em ms */
+    interval: number
+}
+
+export const DECAY_MODES = { speed: 'mais rápido', amount: 'mais unidades' } as const
+export type DecayMode = keyof typeof DECAY_MODES
+
+/** O que um status faz com a queda de uma barra: multiplica a velocidade ou as unidades */
+export interface StatusDecay {
+    mode: DecayMode
+    factor: number
+}
+
+export const MIN_FACTOR = 0.1
+export const MAX_FACTOR = 100
 
 export interface StatusPenalties {
     stats: Partial<Record<ReducibleStat, number>>
     expertises: Record<string, number>
     /** Quanto sai do máximo de cada barra da campanha, por ID dela */
     bars: Record<string, number>
+    /** O mesmo em porcentagem do máximo (1 a 100) */
+    percent?: {
+        stats: Partial<Record<ReducibleStat, number>>
+        bars: Record<string, number>
+    }
 }
 
 export interface CampaignStatus {
@@ -67,6 +94,8 @@ export interface CampaignStatus {
     name: string
     description: string
     penalties: StatusPenalties
+    /** Por ID de barra: como o status mexe na queda dela */
+    decay?: Record<string, StatusDecay>
 }
 
 export interface CampaignTrackers {
@@ -85,6 +114,7 @@ export type TrackerAction =
     | { type: 'deleteStatus'; statusId: string }
     | { type: 'adjustValue'; barId: string; charsheetId: string; delta: number }
     | { type: 'setStatus'; charsheetId: string; statusId: string; on: boolean }
+    | { type: 'setHidden'; barId: string; charsheetIds: string[]; hidden: boolean }
     | { type: 'tick' }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -127,16 +157,35 @@ export function parseStatus(value: unknown, newId: () => string): CampaignStatus
     const bars = penaltyMap(penalties['bars'], key => validId(key) !== null)
     if (!stats || !expertises || !bars) return 'Penalidade inválida: use inteiros de 1 a 9999'
 
+    const percent = asRecord(penalties['percent'])
+    const percentStats = penaltyMap(percent['stats'], key => REDUCIBLE_STATS.some(stat => stat.key === key))
+    const percentBars = penaltyMap(percent['bars'], key => validId(key) !== null)
+    const overHundred = [percentStats, percentBars].some(map => Object.values(map ?? {}).some(value => value > 100))
+    if (!percentStats || !percentBars || overHundred) return 'Porcentagem inválida: use inteiros de 1 a 100'
+
+    const decay: Record<string, StatusDecay> = {}
+    for (const [barId, raw] of Object.entries(asRecord(source['decay']))) {
+        const entry = asRecord(raw)
+        const factor = Number(entry['factor'])
+        if (!validId(barId) || !(factor >= MIN_FACTOR && factor <= MAX_FACTOR))
+            return `Multiplicador inválido: use de ${MIN_FACTOR} a ${MAX_FACTOR}`
+        if (factor !== 1) decay[barId] = { mode: entry['mode'] === 'amount' ? 'amount' : 'speed', factor }
+    }
+
     return {
         id: validId(source['id']) ?? newId(),
         name,
         description: text(source['description'], 300),
-        penalties: { stats, expertises, bars }
+        penalties: { stats, expertises, bars, percent: { stats: percentStats, bars: percentBars } },
+        decay
     }
 }
 
 /** A barra pedida pelo mestre, conferida (sem os valores dos jogadores nem o relógio, que são do servidor) */
-export function parseBar(value: unknown, newId: () => string): Omit<CampaignBar, 'values'> | string {
+export function parseBar(
+    value: unknown,
+    newId: () => string
+): Omit<CampaignBar, 'values' | 'clocks' | 'hiddenFrom'> | string {
     const source = asRecord(value)
     const name = text(source['name'], 40)
     if (!name) return 'Dê um nome à barra'
@@ -174,28 +223,103 @@ export function parseBar(value: unknown, newId: () => string): Omit<CampaignBar,
 
 export const decayInterval = (decay: BarDecay): number => decay.every * (DECAY_UNITS[decay.unit] ?? DECAY_UNITS.minute)
 
-/** Aplica o tempo que passou: tira o que caiu e adianta o relógio só pelos intervalos completos (o resto continua contando) */
-export function settleDecay(bar: CampaignBar, now: number): CampaignBar {
-    const { decay } = bar
-    if (!decay.active || !decay.since) return bar
-    const since = Date.parse(decay.since)
-    const steps = Math.floor((now - since) / decayInterval(decay))
-    if (!Number.isFinite(steps) || steps <= 0) return bar
-
-    return {
-        ...bar,
-        values: Object.fromEntries(
-            Object.entries(bar.values).map(([id, value]) => [id, Math.max(0, value - steps * decay.amount)])
-        ),
-        decay: { ...decay, since: new Date(since + steps * decayInterval(decay)).toISOString() }
+/**
+ * O ritmo de queda de uma barra para quem tem estes status. Os multiplicadores **se acumulam multiplicando** (2x e 3x dão 6x).
+ * O resultado tira sempre unidades inteiras, num intervalo ajustado para a taxa ficar exata e nunca menor que o mínimo
+ */
+export function effectiveDecay(
+    statuses: readonly CampaignStatus[],
+    bar: CampaignBar,
+    activeIds: readonly string[]
+): { amount: number; interval: number } {
+    let speed = 1
+    let units = 1
+    for (const status of statuses.filter(each => activeIds.includes(each.id))) {
+        const effect = status.decay?.[bar.id]
+        if (effect?.mode === 'speed') speed *= effect.factor
+        else if (effect) units *= effect.factor
     }
+
+    const wanted = bar.decay.amount * units
+    let amount = Math.max(1, Math.floor(wanted))
+    let interval = ((decayInterval(bar.decay) / speed) * amount) / wanted
+    if (interval < MIN_DECAY_MS) {
+        const times = Math.ceil(MIN_DECAY_MS / interval)
+        amount *= times
+        interval *= times
+    }
+    return { amount, interval: Math.round(interval) }
+}
+
+const isDecaying = (bar: CampaignBar): boolean => bar.decay.active && Boolean(bar.decay.since)
+
+const clockOf = (bar: CampaignBar, charsheetId: string): BarClock =>
+    bar.clocks?.[charsheetId] ?? { since: bar.decay.since!, interval: decayInterval(bar.decay) }
+
+/**
+ * Aplica o tempo que passou, jogador por jogador e **na ordem em que as coisas aconteceram**: quando uma barra cruza o número
+ * de uma regra no meio do atraso, o status que entra muda o ritmo das outras só dali em diante. Quando o ritmo muda, a fração
+ * do intervalo já contada é mantida
+ */
+export function settleTrackers(current: CampaignTrackers, now: number): CampaignTrackers {
+    const bars = current.bars.map(bar => ({ ...bar, values: { ...bar.values }, clocks: { ...bar.clocks } }))
+    const trackers: CampaignTrackers = { ...current, bars }
+    const players = [...new Set(bars.filter(isDecaying).flatMap(bar => Object.keys(bar.values)))]
+
+    for (const id of players) {
+        let cursor = now
+        // cada volta termina numa regra cruzada ou numa barra zerada; o limite só protege contra dado estragado
+        for (let round = 0; round < 500; round++) {
+            const active = activeStatusIds(trackers, id)
+            const running = bars
+                .filter(bar => isDecaying(bar) && bar.values[id] !== undefined)
+                .map(bar => {
+                    const pace = effectiveDecay(trackers.statuses, bar, active)
+                    const clock = clockOf(bar, id)
+                    let since = Date.parse(clock.since)
+                    if (clock.interval !== pace.interval) {
+                        since = cursor - ((cursor - since) / clock.interval) * pace.interval
+                    }
+                    return { bar, pace, since }
+                })
+
+            // quando acontece a próxima coisa que pode mudar os status
+            let nextEvent = Infinity
+            for (const { bar, pace, since } of running) {
+                const value = bar.values[id]!
+                if (value <= 0) continue
+                const steps = [
+                    Math.ceil(value / pace.amount),
+                    ...bar.rules
+                        .filter(rule => value >= rule.below && rule.below > 0)
+                        .map(rule => Math.floor((value - rule.below) / pace.amount) + 1)
+                ]
+                nextEvent = Math.min(nextEvent, since + Math.min(...steps) * pace.interval)
+            }
+
+            const target = Math.min(nextEvent, now)
+            for (const { bar, pace, since } of running) {
+                const steps = Math.max(0, Math.floor((target - since) / pace.interval))
+                bar.values[id] = Math.max(0, bar.values[id]! - steps * pace.amount)
+                bar.clocks[id] = {
+                    since: new Date(since + steps * pace.interval).toISOString(),
+                    interval: pace.interval
+                }
+            }
+            if (nextEvent > now) break
+            cursor = target
+        }
+    }
+    return trackers
 }
 
 /** Quando a próxima queda da campanha vence (ms); `null` sem barra caindo ou com todas zeradas */
 export function nextDecayAt(trackers: CampaignTrackers): number | null {
-    const due = trackers.bars
-        .filter(bar => bar.decay.active && bar.decay.since && Object.values(bar.values).some(value => value > 0))
-        .map(bar => Date.parse(bar.decay.since!) + decayInterval(bar.decay))
+    const due = trackers.bars.filter(isDecaying).flatMap(bar =>
+        Object.entries(bar.values)
+            .filter(([, value]) => value > 0)
+            .map(([id]) => Date.parse(clockOf(bar, id).since) + clockOf(bar, id).interval)
+    )
     return due.length > 0 ? Math.min(...due) : null
 }
 
@@ -221,7 +345,7 @@ export function applyTrackerAction(
     newId: () => string
 ): CampaignTrackers | string {
     // O atraso é acertado com a regra antiga antes de qualquer mudança: trocar o ritmo não vale para o tempo que já passou
-    const trackers: CampaignTrackers = { ...current, bars: current.bars.map(bar => settleDecay(bar, now)) }
+    const trackers = settleTrackers(current, now)
 
     switch (action.type) {
     case 'tick':
@@ -238,7 +362,14 @@ export function applyTrackerAction(
             previous.decay.since &&
             decayInterval(previous.decay) === decayInterval(parsed.decay)
         const since = !parsed.decay.active ? null : keepClock ? previous!.decay.since : new Date(now).toISOString()
-        const bar: CampaignBar = { ...parsed, decay: { ...parsed.decay, since }, values: previous?.values ?? {} }
+        const bar: CampaignBar = {
+            ...parsed,
+            decay: { ...parsed.decay, since },
+            values: previous?.values ?? {},
+            // relógio novo quando a queda recomeça: cada jogador volta a contar de agora
+            clocks: keepClock ? previous?.clocks ?? {} : {},
+            hiddenFrom: previous?.hiddenFrom ?? []
+        }
         return {
             ...trackers,
             bars: previous ? trackers.bars.map(each => (each.id === bar.id ? bar : each)) : [...trackers.bars, bar]
@@ -284,6 +415,19 @@ export function applyTrackerAction(
             )
         }
     }
+    case 'setHidden': {
+        const ids = asList<unknown>(action.charsheetIds).flatMap(id => validId(id) ?? [])
+        if (!trackers.bars.some(bar => bar.id === action.barId)) return 'Essa barra não existe mais'
+        if (ids.length === 0) return 'Escolha de quem ocultar ou mostrar'
+        return {
+            ...trackers,
+            bars: trackers.bars.map(bar => {
+                if (bar.id !== action.barId) return bar
+                const others = (bar.hiddenFrom ?? []).filter(id => !ids.includes(id))
+                return { ...bar, hiddenFrom: action.hidden ? [...others, ...ids] : others }
+            })
+        }
+    }
     case 'setStatus': {
         if (!validId(action.charsheetId)) return 'Jogador inválido'
         if (action.on && !trackers.statuses.some(status => status.id === action.statusId))
@@ -310,35 +454,75 @@ export function activeStatusIds(trackers: CampaignTrackers, charsheetId: string)
     return [...new Set([...(trackers.applied[charsheetId] ?? []), ...automatic])].filter(id => known.has(id))
 }
 
-/** A soma das penalidades dos status */
+/** A soma das penalidades dos status (os números somam, as porcentagens somam entre si) */
 export function sumPenalties(trackers: CampaignTrackers, statusIds: readonly string[]): StatusPenalties {
-    const total: StatusPenalties = { stats: {}, expertises: {}, bars: {} }
+    const total = { stats: {}, expertises: {}, bars: {}, percent: { stats: {}, bars: {} } }
+    const add = (into: Record<string, number>, from: Record<string, number | undefined> | undefined): void => {
+        for (const [key, amount] of Object.entries(from ?? {})) into[key] = (into[key] ?? 0) + (amount ?? 0)
+    }
     for (const status of trackers.statuses.filter(each => statusIds.includes(each.id))) {
-        for (const group of ['stats', 'expertises', 'bars'] as const) {
-            const into = total[group] as Record<string, number>
-            for (const [key, amount] of Object.entries(status.penalties?.[group] ?? {})) {
-                into[key] = (into[key] ?? 0) + (amount as number)
-            }
-        }
+        add(total.stats, status.penalties?.stats)
+        add(total.expertises, status.penalties?.expertises)
+        add(total.bars, status.penalties?.bars)
+        add(total.percent.stats, status.penalties?.percent?.stats)
+        add(total.percent.bars, status.penalties?.percent?.bars)
     }
     return total
 }
 
+/**
+ * Quanto sai de um máximo: o número fixo mais a porcentagem dele, sem passar do máximo. A porcentagem arredonda a favor da
+ * penalidade (o que sobra é arredondado para baixo, como nos efeitos de combate)
+ */
+export const removedFromMax = (base: number, flat = 0, percent = 0): number =>
+    Math.min(Math.max(0, base), flat + Math.ceil((Math.max(0, base) * Math.min(100, percent)) / 100))
+
 /** O máximo da barra para a ficha agora, já com o que os status dela tiram */
 export function barMaxFor(trackers: CampaignTrackers, bar: CampaignBar, charsheetId: string): number {
-    const penalty = sumPenalties(trackers, trackers.active[charsheetId] ?? []).bars[bar.id] ?? 0
-    return Math.max(0, bar.max - penalty)
+    const penalties = sumPenalties(trackers, trackers.active[charsheetId] ?? [])
+    return bar.max - removedFromMax(bar.max, penalties.bars[bar.id], penalties.percent?.bars[bar.id])
+}
+
+/** As barras que o jogador desta ficha pode ver */
+export const visibleBars = (trackers: CampaignTrackers, charsheetId: string): CampaignBar[] =>
+    trackers.bars.filter(bar => !bar.hiddenFrom?.includes(charsheetId))
+
+/** Status que pesa contra o jogador. Só não é o que apenas deixa alguma queda mais lenta */
+export function isHarmfulStatus(status: CampaignStatus): boolean {
+    const { stats, expertises, bars, percent } = status.penalties
+    const maps = [stats, expertises, bars, percent?.stats ?? {}, percent?.bars ?? {}]
+    const factors = Object.values(status.decay ?? {}).map(effect => effect.factor)
+    return maps.some(map => Object.keys(map).length > 0) || factors.length === 0 || factors.some(factor => factor > 1)
+}
+
+/** Os status que pesam contra o jogador e entraram desde o retrato anterior, por ficha */
+export function newHarmfulStatuses(
+    previous: Record<string, string[]>,
+    trackers: CampaignTrackers
+): Array<{ charsheetId: string; status: CampaignStatus }> {
+    return Object.entries(trackers.active).flatMap(([charsheetId, ids]) =>
+        ids
+            .filter(id => !previous[charsheetId]?.includes(id))
+            .flatMap(id => trackers.statuses.filter(status => status.id === id && isHarmfulStatus(status)))
+            .map(status => ({ charsheetId, status }))
+    )
 }
 
 /** Os campos da ficha a gravar para ela ficar com exatamente estas penalidades desta campanha; vazio se nada muda */
 export function planSheetStatus(sheet: unknown, campaignId: string, penalties: StatusPenalties): Record<string, unknown> {
     const ledger = asRecord(asRecord(sheet)['statusReductions'])[campaignId]
     const have = readReductions({ reductions: ledger })
+    const stats = asRecord(asRecord(sheet)['stats'])
 
     const wanted: TempReductions = {}
     for (const { key } of REDUCIBLE_STATS) {
+        const flat = penalties.stats[key] ?? 0
+        const percent = penalties.percent?.stats[key] ?? 0
+        // a porcentagem é sobre o máximo sem o que estes status já tinham tirado, então repetir não encolhe de novo
+        const base = (Number(stats[key]) || 0) + (have[key] ?? 0)
+        const target = percent > 0 ? removedFromMax(base, flat, percent) : flat
         // o que já estava tirado e não está no pedido volta (0)
-        if (have[key] || penalties.stats[key]) wanted[key] = penalties.stats[key] ?? 0
+        if (have[key] || target) wanted[key] = target
     }
     const names = new Set([...Object.keys(have.expertises ?? {}), ...Object.keys(penalties.expertises)])
     if (names.size > 0) {
@@ -365,7 +549,8 @@ export function syncTrackers(
     current: CampaignTrackers,
     campaignId: string,
     playerSheetIds: readonly string[],
-    sheets: Record<string, unknown>
+    sheets: Record<string, unknown>,
+    now: number = Date.now()
 ): TrackerSync {
     const players = new Set(playerSheetIds)
     const keepPlayers = <T>(record: Record<string, T>): Record<string, T> =>
@@ -377,7 +562,16 @@ export function syncTrackers(
         active: {},
         bars: current.bars.map(bar => ({
             ...bar,
-            values: Object.fromEntries(playerSheetIds.map(id => [id, Math.min(bar.max, bar.values[id] ?? bar.max)]))
+            values: Object.fromEntries(playerSheetIds.map(id => [id, Math.min(bar.max, bar.values[id] ?? bar.max)])),
+            // quem acabou de entrar conta o tempo a partir de agora, não desde que a barra começou a cair
+            clocks: keepPlayers({
+                ...Object.fromEntries(
+                    playerSheetIds
+                        .filter(id => bar.decay.active && bar.values[id] === undefined)
+                        .map(id => [id, { since: new Date(now).toISOString(), interval: decayInterval(bar.decay) }])
+                ),
+                ...bar.clocks
+            })
         }))
     }
 
@@ -399,6 +593,9 @@ export function syncTrackers(
         if (!changed) break
     }
 
+    // Os status de agora fixam o ritmo a partir deste instante: o próximo acerto não o aplica ao tempo que já passou
+    trackers = { ...settleTrackers(trackers, now), active: trackers.active }
+
     const sheetFields: TrackerSync['sheetFields'] = {}
     for (const [id, sheet] of Object.entries(sheets)) {
         const penalties = sumPenalties(trackers, players.has(id) ? trackers.active[id] ?? [] : [])
@@ -409,16 +606,31 @@ export function syncTrackers(
     return { trackers, sheetFields }
 }
 
-/** "LP máximo −10", "Luta −2", "Fome −20 no máximo": o que um status tira */
-export function describePenalties(trackers: CampaignTrackers, penalties: StatusPenalties): string[] {
+/** "LP máximo −10%", "Luta −2", "Oxigênio cai 2x mais rápido": o que um status faz. `hidden`: barras que não podem aparecer */
+export function describePenalties(
+    trackers: CampaignTrackers,
+    penalties: StatusPenalties,
+    decay: ReadonlyArray<Record<string, StatusDecay> | undefined> = [],
+    hidden: readonly string[] = []
+): string[] {
+    const barName = (barId: string): string | null =>
+        hidden.includes(barId) ? null : trackers.bars.find(bar => bar.id === barId)?.name ?? null
     return [
-        ...REDUCIBLE_STATS.flatMap(({ key, label }) =>
-            penalties.stats[key] ? [`${label} −${penalties.stats[key]}`] : []
-        ),
+        ...REDUCIBLE_STATS.flatMap(({ key, label }) => [
+            ...(penalties.stats[key] ? [`${label} −${penalties.stats[key]}`] : []),
+            ...(penalties.percent?.stats[key] ? [`${label} −${penalties.percent.stats[key]}%`] : [])
+        ]),
         ...Object.entries(penalties.expertises).map(([name, amount]) => `${name} −${amount}`),
-        ...Object.entries(penalties.bars).flatMap(([barId, amount]) => {
-            const bar = trackers.bars.find(each => each.id === barId)
-            return bar ? [`${bar.name} (máximo) −${amount}`] : []
-        })
+        ...Object.entries(penalties.bars).flatMap(([barId, amount]) =>
+            barName(barId) ? [`${barName(barId)} (máximo) −${amount}`] : []
+        ),
+        ...Object.entries(penalties.percent?.bars ?? {}).flatMap(([barId, amount]) =>
+            barName(barId) ? [`${barName(barId)} (máximo) −${amount}%`] : []
+        ),
+        ...decay.flatMap(effects =>
+            Object.entries(effects ?? {}).flatMap(([barId, effect]) =>
+                barName(barId) ? [`${barName(barId)} cai ${effect.factor}x ${DECAY_MODES[effect.mode]}`] : []
+            )
+        )
     ]
 }

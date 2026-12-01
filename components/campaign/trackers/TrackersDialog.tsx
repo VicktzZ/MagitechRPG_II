@@ -2,7 +2,7 @@
 
 import { useCampaignContext } from '@contexts'
 import { useTrackerActions } from '@hooks/useTrackers'
-import { Add, Delete, Edit } from '@mui/icons-material'
+import { Add, Delete, Edit, Visibility, VisibilityOff } from '@mui/icons-material'
 import {
     Box,
     Button,
@@ -15,6 +15,7 @@ import {
     Switch,
     Tab,
     Tabs,
+    TextField,
     Typography
 } from '@mui/material'
 import {
@@ -94,12 +95,17 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
     const send = useTrackerActions(campaign.id)
     const [tab, setTab] = useState<Tabbed>('bars')
     const [editing, setEditing] = useState<Editing>(null)
+    // um passo só para os botões de mais e menos de todas as barras de todos os jogadores
+    const [stepText, setStepText] = useState('1')
+    const step = Math.max(1, Math.floor(Number(stepText) || 1))
 
     const trackers = readTrackers((campaign as { trackers?: unknown }).trackers)
     const sheets = charsheets.filter(sheet => campaign.players?.some(player => player.charsheetId === sheet.id))
     const expertiseNames = [...new Set(sheets.flatMap(sheet => Object.keys(sheet.expertises ?? {})))].sort((a, b) =>
         a.localeCompare(b, 'pt-BR')
     )
+    const hiddenFromAll = (bar: CampaignBar): boolean =>
+        sheets.length > 0 && sheets.every(sheet => bar.hiddenFrom?.includes(sheet.id!))
     const close = (): void => {
         setEditing(null)
     }
@@ -162,6 +168,22 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
                                             void send({ type: 'deleteBar', barId: bar.id })
                                         }}
                                     >
+                                        <Button
+                                            size="small"
+                                            color="secondary"
+                                            startIcon={hiddenFromAll(bar) ? <VisibilityOff /> : <Visibility />}
+                                            disabled={sheets.length === 0}
+                                            onClick={() => {
+                                                void send({
+                                                    type: 'setHidden',
+                                                    barId: bar.id,
+                                                    charsheetIds: sheets.map(sheet => sheet.id!),
+                                                    hidden: !hiddenFromAll(bar)
+                                                })
+                                            }}
+                                        >
+                                            {hiddenFromAll(bar) ? 'Mostrar a todos' : 'Ocultar de todos'}
+                                        </Button>
                                         <FormControlLabel
                                             label={bar.decay.active ? 'Caindo' : 'Parada'}
                                             control={
@@ -204,8 +226,9 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
                                         key={status.id}
                                         title={status.name}
                                         detail={
-                                            describePenalties(trackers, sumPenalties(trackers, [status.id])).join(', ') ||
-                                            'Sem penalidades'
+                                            describePenalties(trackers, sumPenalties(trackers, [status.id]), [
+                                                status.decay
+                                            ]).join(', ') || 'Sem penalidades'
                                         }
                                         onEdit={() => {
                                             setEditing(status.id)
@@ -223,7 +246,20 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
                         (trackers.bars.length === 0 && trackers.statuses.length === 0 ? (
                             <Typography color="text.secondary">Crie uma barra ou um status primeiro.</Typography>
                         ) : (
-                            sheets.map(sheet => (
+                            [
+                                <TextField
+                                    key="step"
+                                    size="small"
+                                    type="number"
+                                    label="Quanto somar ou tirar a cada clique"
+                                    value={stepText}
+                                    inputProps={{ min: 1 }}
+                                    onChange={event => {
+                                        setStepText(event.target.value)
+                                    }}
+                                    sx={{ maxWidth: 300, position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.paper' }}
+                                />,
+                                ...sheets.map(sheet => (
                                 <Box
                                     key={sheet.id}
                                     sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
@@ -231,9 +267,10 @@ export default function TrackersDialog({ open, onClose }: { open: boolean; onClo
                                     <Typography fontWeight={600} sx={{ mb: 1 }}>
                                         {sheet.name}
                                     </Typography>
-                                    <TrackerPanel charsheetId={sheet.id!} editable />
+                                    <TrackerPanel charsheetId={sheet.id!} editable step={step} />
                                 </Box>
-                            ))
+                                ))
+                            ]
                         ))}
                 </Box>
             </DialogContent>

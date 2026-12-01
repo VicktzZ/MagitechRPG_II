@@ -2,31 +2,45 @@
 
 import { useCampaignContext } from '@contexts'
 import { useTrackerActions } from '@hooks/useTrackers'
-import { Add, Remove } from '@mui/icons-material'
-import { Box, Chip, IconButton, LinearProgress, TextField, Tooltip, Typography } from '@mui/material'
+import { Add, Remove, Visibility, VisibilityOff } from '@mui/icons-material'
+import { Box, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material'
 import { color, font } from '@themes/tokens'
-import { barMaxFor, describePenalties, readTrackers, sumPenalties, type CampaignBar } from '@utils/trackers'
-import { useState, type ReactElement } from 'react'
+import { barMaxFor, describePenalties, readTrackers, sumPenalties, visibleBars, type CampaignBar } from '@utils/trackers'
+import type { ReactElement } from 'react'
+import { SearchSource } from '../search/SearchProvider'
+import { PLAYER_TRACKERS_ID, playerTrackerCommands } from '../search/trackerCommands'
 
 function BarRow({
     bar,
     value,
     max,
-    onAdjust
+    step,
+    hidden,
+    onAdjust,
+    onToggleHidden
 }: {
     bar: CampaignBar
     value: number
     max: number
+    step: number
+    /** Oculta deste jogador (só o mestre chega a ver a linha) */
+    hidden: boolean
     onAdjust?: (delta: number) => void
+    onToggleHidden?: () => void
 }): ReactElement {
-    const [amount, setAmount] = useState('1')
-    const step = Math.max(1, Math.floor(Number(amount) || 1))
-
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{bar.name}</Typography>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                        {bar.name}
+                        {hidden && (
+                            <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
+                                {' '}
+                                (oculta do jogador)
+                            </Box>
+                        )}
+                    </Typography>
                     <Typography sx={{ fontSize: 13, fontFamily: font.mono }}>
                         {value}/{max}
                     </Typography>
@@ -38,6 +52,7 @@ function BarRow({
                     sx={{
                         height: 8,
                         borderRadius: 1,
+                        opacity: hidden ? 0.5 : 1,
                         bgcolor: 'background.raised',
                         '& .MuiLinearProgress-bar': { bgcolor: color[bar.color] }
                     }}
@@ -54,16 +69,6 @@ function BarRow({
                     >
                         <Remove fontSize="small" />
                     </IconButton>
-                    <TextField
-                        variant="standard"
-                        type="number"
-                        value={amount}
-                        onChange={event => {
-                            setAmount(event.target.value)
-                        }}
-                        inputProps={{ min: 1, 'aria-label': `Quanto mudar em ${bar.name}` }}
-                        sx={{ width: 52 }}
-                    />
                     <IconButton
                         size="small"
                         aria-label={`Pôr ${step} em ${bar.name}`}
@@ -75,39 +80,77 @@ function BarRow({
                     </IconButton>
                 </Box>
             )}
+            {onToggleHidden && (
+                <Tooltip title={hidden ? 'Mostrar ao jogador' : 'Ocultar do jogador'} arrow>
+                    <IconButton
+                        size="small"
+                        aria-label={`${hidden ? 'Mostrar' : 'Ocultar'} ${bar.name}`}
+                        aria-pressed={hidden}
+                        onClick={onToggleHidden}
+                    >
+                        {hidden ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                    </IconButton>
+                </Tooltip>
+            )}
         </Box>
     )
 }
 
 /**
- * As barras e os status da campanha de um personagem. Só leitura para o jogador; com `editable` o mestre muda os valores e
- * liga ou desliga status. Sem nada para mostrar, não desenha
+ * As barras e os status da campanha de um personagem. `viewer="player"` esconde o que o mestre ocultou dele; `editable` (do
+ * mestre) muda os valores pelo `step`, oculta barras e liga ou desliga status. Sem nada para mostrar, não desenha
  */
 export default function TrackerPanel({
     charsheetId,
-    editable = false
+    viewer = 'player',
+    editable = false,
+    step = 1
 }: {
     charsheetId: string
+    viewer?: 'player' | 'gm'
     editable?: boolean
+    step?: number
 }): ReactElement | null {
     const { campaign } = useCampaignContext()
     const send = useTrackerActions(campaign?.id ?? '')
     const trackers = readTrackers((campaign as { trackers?: unknown } | undefined)?.trackers)
+    const gm = viewer === 'gm' || editable
 
     const active = trackers.active[charsheetId] ?? []
     const manual = trackers.applied[charsheetId] ?? []
+    const bars = gm ? trackers.bars : visibleBars(trackers, charsheetId)
+    // o nome de uma barra oculta também não pode aparecer na descrição de um status
+    const secret = gm ? [] : trackers.bars.filter(bar => !bars.includes(bar)).map(bar => bar.id)
     // o mestre vê todos os status para ligar; o jogador, só os que valem para ele
     const statuses = trackers.statuses.filter(status => editable || active.includes(status.id))
-    if (trackers.bars.length === 0 && statuses.length === 0) return null
+    if (bars.length === 0 && statuses.length === 0) return null
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {trackers.bars.map(bar => (
+        <Box
+            id={gm ? undefined : PLAYER_TRACKERS_ID}
+            sx={{ display: 'flex', flexDirection: 'column', gap: 1, scrollMarginTop: 'var(--campaign-sticky-offset)' }}
+        >
+            {!gm && <SearchSource source="player:trackers" build={playerTrackerCommands} />}
+            {bars.map(bar => (
                 <BarRow
                     key={bar.id}
                     bar={bar}
                     value={bar.values[charsheetId] ?? bar.max}
                     max={barMaxFor(trackers, bar, charsheetId)}
+                    step={step}
+                    hidden={gm && Boolean(bar.hiddenFrom?.includes(charsheetId))}
+                    onToggleHidden={
+                        editable
+                            ? () => {
+                                  void send({
+                                      type: 'setHidden',
+                                      barId: bar.id,
+                                      charsheetIds: [charsheetId],
+                                      hidden: !bar.hiddenFrom?.includes(charsheetId)
+                                  })
+                              }
+                            : undefined
+                    }
                     onAdjust={
                         editable
                             ? delta => {
@@ -123,7 +166,12 @@ export default function TrackerPanel({
                     {statuses.map(status => {
                         const on = active.includes(status.id)
                         const automatic = on && !manual.includes(status.id)
-                        const penalties = describePenalties(trackers, sumPenalties(trackers, [status.id]))
+                        const penalties = describePenalties(
+                            trackers,
+                            sumPenalties(trackers, [status.id]),
+                            [status.decay],
+                            secret
+                        )
                         const detail = [
                             status.description,
                             penalties.join(', '),
