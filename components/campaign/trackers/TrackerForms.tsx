@@ -201,6 +201,10 @@ export function BarForm({
                 <Typography variant="body2" fontWeight={600}>
                     Status automáticos
                 </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    Nesta barra vale só o limite mais baixo atingido: ele toma o lugar do anterior, que volta quando a barra
+                    sobe. Status de barras diferentes se somam.
+                </Typography>
                 {statuses.length === 0 && (
                     <Typography variant="body2" color="text.secondary">
                         Crie um status na aba Status para ligá-lo a esta barra.

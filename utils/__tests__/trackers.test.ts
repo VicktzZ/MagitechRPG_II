@@ -358,3 +358,53 @@ describe('limite em porcentagem e cor livre', () => {
     })
 })
 
+describe('numa barra vale só o limite mais baixo atingido; entre barras os status se somam', () => {
+    const still = { active: false, amount: 1, every: 1, unit: 'minute' }
+    const hungry = [
+        { below: 50, statusId: 'fome' },
+        { below: 30, percent: true, statusId: 'faminto' }
+    ]
+    const build = (): CampaignTrackers => {
+        let trackers = readTrackers(undefined)
+        for (const [id, maxLp] of [['fome', 2], ['faminto', 5], ['hipoxemia', 1]] as const) {
+            trackers = run(trackers, { type: 'saveStatus', status: { id, name: id, penalties: { stats: { maxLp } } } })
+        }
+        for (const bar of [
+            { id: 'saciedade', name: 'Saciedade', max: 100, decay: still, rules: hungry },
+            { id: 'o2', name: 'Oxigênio', max: 100, decay: still, rules: [{ below: 20, statusId: 'hipoxemia' }] }
+        ]) {
+            trackers = run(trackers, { type: 'saveBar', bar })
+        }
+        return syncTrackers(trackers, 'camp', ['ana'], {}, NOW).trackers
+    }
+    let ficha: any = { stats: { lp: 20, maxLp: 20 } }
+    const move = (trackers: CampaignTrackers, barId: string, delta: number): CampaignTrackers => {
+        const next = run(trackers, { type: 'adjustValue', barId, charsheetId: 'ana', delta })
+        const synced = syncTrackers(next, 'camp', ['ana'], { ana: ficha }, NOW)
+        ficha = apply(ficha, synced.sheetFields['ana'] ?? {})
+        return synced.trackers
+    }
+    const active = (trackers: CampaignTrackers): string[] => [...(trackers.active['ana'] ?? [])].sort()
+
+    it('Faminto substitui Fome e, subindo de novo, Fome volta; Hipoxemia, de outra barra, soma', () => {
+        let trackers = move(build(), 'saciedade', -60)
+        expect(active(trackers)).toEqual(['fome'])
+        trackers = move(trackers, 'o2', -90)
+        expect(active(trackers)).toEqual(['fome', 'hipoxemia'])
+        expect(ficha.stats.maxLp).toBe(17)
+        trackers = move(trackers, 'saciedade', -15)
+        expect(active(trackers)).toEqual(['faminto', 'hipoxemia'])
+        // a penalidade de Fome sai: valem só a de Faminto e a de Hipoxemia
+        expect(ficha.stats.maxLp).toBe(14)
+        expect(newHarmfulStatuses({ ana: ['fome', 'hipoxemia'] }, trackers).map(each => each.status.id)).toEqual(['faminto'])
+        trackers = move(trackers, 'saciedade', 15)
+        expect(active(trackers)).toEqual(['fome', 'hipoxemia'])
+        expect(ficha.stats.maxLp).toBe(17)
+    })
+
+    it('o status que o mestre deu à mão fica, mesmo com um limite mais baixo atingido', () => {
+        const manual = run(build(), { type: 'setStatus', charsheetId: 'ana', statusId: 'fome', on: true })
+        expect(active(move(manual, 'saciedade', -75))).toEqual(['faminto', 'fome'])
+    })
+})
+
