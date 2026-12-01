@@ -43,6 +43,8 @@ describe('categoria Sobrescudo', () => {
     })
 
     it('lote novo: ids e nomes sem repetir, todas na categoria, 3 estágios e no máximo uma rolagem por estágio', () => {
+        expect(SHIELD_SPELLS).toHaveLength(20)
+        for (const spell of SHIELD_SPELLS) expect(spell.type.includes('(sustentado')).toBe(spell.stages[0].includes('concentração'))
         const taken = new Set(OTHERS.flatMap(spell => [spell.id, spell.name.toLowerCase()]))
         expect(new Set(SHIELD_SPELLS.flatMap(spell => [spell.id, spell.name.toLowerCase()])).size).toBe(
             SHIELD_SPELLS.length * 2
