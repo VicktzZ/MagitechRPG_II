@@ -78,3 +78,59 @@ describe('alvos dos perks padrão', () => {
         expect(wrong.map(({ perk }) => perk)).toEqual([]);
     });
 });
+
+describe('efeito sobre todas as perícias (Polímata de Batalha)', () => {
+    const charsheet = () => ({
+        money: '100',
+        expertises: { 'Luta': { value: 5, defaultAttribute: 'vig' }, 'RES Física': { value: 0, defaultAttribute: null } },
+        stats: { maxLp: 30 }
+    })
+    const apply = (effects: Array<{ type: any; target: string; value: number }>, sheet: any = charsheet()) =>
+        applyPerkEffects({ effects, currentCharsheet: sheet, campaignCode: 'c' })
+
+    test('soma em cada perícia e nunca grava o campo inteiro', () => {
+        const { updates, blocked } = apply([ { type: 'add', target: 'expertises', value: 2 } ])
+        expect(updates).toEqual({ 'expertises.Luta.value': 7, 'expertises.RES Física.value': 2 })
+        expect(blocked).toEqual([])
+    })
+
+    test('com o campo de perícias quebrado não grava nada e avisa', () => {
+        for (const expertises of [ '[object Object]2', [ 'Luta' ], undefined ]) {
+            const { updates, blocked } = apply([ { type: 'add', target: 'expertises', value: 2 } ], { expertises })
+            expect(updates).toEqual({})
+            expect(blocked).toEqual([ 'expertises' ])
+        }
+    })
+
+    test('nenhum efeito troca um grupo por número ou texto, nem escreve por dentro de um campo quebrado', () => {
+        for (const type of [ 'add', 'multiply', 'set', 'reduce' ]) {
+            // somar numa perícia pelo nome é o uso certo; multiplicar ou definir a perícia inteira não
+            for (const target of type === 'add' ? [ 'stats', 'money' ] : [ 'stats', 'expertises.Luta', 'money' ]) {
+                const { updates, blocked } = apply([ { type, target, value: 2 } ])
+                expect([ type, target, updates ]).toEqual([ type, target, {} ])
+                expect(blocked).toEqual([ target ])
+            }
+        }
+        const inside = apply([ { type: 'add', target: 'expertises.Luta.value', value: 2 } ], { expertises: '[object Object]2' })
+        expect(inside.updates).toEqual({})
+    })
+
+    test('o que já funcionava continua: perícia, atributo e campo novo', () => {
+        const { updates } = apply([
+            { type: 'add', target: 'expertises.Pontaria', value: 2 },
+            { type: 'add', target: 'stats.maxLp', value: 5 },
+            { type: 'add', target: 'spellSpace', value: 1 }
+        ])
+        expect(updates).toEqual({ 'expertises.Pontaria.value': 2, 'stats.maxLp': 35, spellSpace: 1 })
+    })
+
+    test('a Polímata de Batalha como está cadastrada soma em cada perícia', () => {
+        const { updates, messages } = applyPerkEffects({
+            effects: findPerk('Polímata de Batalha').effects as never,
+            currentCharsheet: charsheet(),
+            campaignCode: 'c'
+        })
+        expect(updates).toEqual({ 'expertises.Luta.value': 7, 'expertises.RES Física.value': 2 })
+        expect(messages).toEqual([ '+2 em todas as perícias' ])
+    })
+})

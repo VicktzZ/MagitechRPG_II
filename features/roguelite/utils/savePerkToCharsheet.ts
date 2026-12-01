@@ -387,11 +387,15 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
             
             if (effects.length > 0) {
                 // Aplica os efeitos
-                const { updates, messages } = applyPerkEffects({
+                const { updates, messages, blocked } = applyPerkEffects({
                     effects,
                     currentCharsheet,
                     campaignCode
                 })
+                // Falha a vantagem inteira (na loja, sem cobrar) em vez de aplicar pela metade
+                if (blocked.length > 0) {
+                    throw new Error(`o campo "${blocked[0]}" desta ficha não aceita este efeito`)
+                }
                 Object.assign(updateData, updates)
                 field = 'expertises'
                 resultMessage = messages.length > 0 
@@ -416,11 +420,15 @@ export async function savePerkToCharsheet(options: SavePerkOptions): Promise<Sav
             const effects = perkData.effects || perk.effects || []
             
             if (effects.length > 0) {
-                const { updates, messages } = applyPerkEffects({
+                const { updates, messages, blocked } = applyPerkEffects({
                     effects,
                     currentCharsheet,
                     campaignCode
                 })
+                // Falha a vantagem inteira (na loja, sem cobrar) em vez de aplicar pela metade
+                if (blocked.length > 0) {
+                    throw new Error(`o campo "${blocked[0]}" desta ficha não aceita este efeito`)
+                }
                 Object.assign(updateData, updates)
                 field = 'effects'
                 resultMessage = messages.length > 0 
