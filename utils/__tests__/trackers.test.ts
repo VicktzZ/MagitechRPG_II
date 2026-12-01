@@ -277,3 +277,48 @@ describe('barras e status no Ctrl+K', () => {
     })
 })
 
+describe('ocultar tudo', () => {
+    const players = ['ana', 'bia']
+    const both = (): CampaignTrackers => syncTrackers(setup(), 'camp', players, {}, NOW).trackers
+    const conceal = (trackers: CampaignTrackers, ids: string[], concealed: boolean): CampaignTrackers =>
+        run(trackers, { type: 'setConcealed', charsheetIds: ids, concealed })
+
+    it('some tudo para quem foi escolhido, inclusive o que for criado depois', () => {
+        let trackers = conceal(both(), ['ana'], true)
+        trackers = run(trackers, { type: 'saveBar', bar: { ...energy, id: 'nova', name: 'Nova' } })
+        trackers = syncTrackers(trackers, 'camp', players, {}, NOW).trackers
+        expect(visibleBars(trackers, 'ana')).toEqual([])
+        expect(visibleBars(trackers, 'bia')).toHaveLength(3)
+    })
+
+    it('exibir devolve tudo, até o que estava oculto barra por barra', () => {
+        let trackers = run(both(), { type: 'setHidden', barId: 'comida', charsheetIds: ['ana'], hidden: true })
+        trackers = conceal(conceal(trackers, players, true), players, false)
+        expect(trackers.concealed).toEqual([])
+        expect(visibleBars(trackers, 'ana')).toHaveLength(2)
+    })
+
+    it('no Ctrl+K, um clique vale para todos; por jogador aparece o que faz sentido', () => {
+        const sent: unknown[] = []
+        const commandsFor = (trackers: CampaignTrackers) =>
+            gmTrackerCommands({
+                trackers,
+                sheets: players.map(id => ({ id, name: id })),
+                open: () => {},
+                send: action => sent.push(action)
+            })
+        const before = commandsFor(both())
+        before.find(each => each.id === 'gm:trackers:conceal-all')!.run!()
+        before.find(each => each.id === 'gm:trackers:reveal-all')!.run!()
+        expect(sent).toEqual([
+            { type: 'setConcealed', charsheetIds: players, concealed: true },
+            { type: 'setConcealed', charsheetIds: players, concealed: false }
+        ])
+        const ids = (trackers: CampaignTrackers) => commandsFor(trackers).map(each => each.id)
+        expect(ids(both())).toContain('gm:trackers:conceal:ana')
+        expect(ids(both())).not.toContain('gm:trackers:reveal:ana')
+        const hidden = conceal(both(), ['ana'], true)
+        expect(ids(hidden)).toContain('gm:trackers:reveal:ana')
+        expect(ids(hidden)).not.toContain('gm:trackers:conceal:ana')
+    })
+})

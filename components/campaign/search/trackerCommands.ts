@@ -44,8 +44,40 @@ export function gmTrackerCommands({ trackers, sheets, open, send }: GmTrackerCon
         )
     )
 
+    // um clique, sem segundo passo: é só o que o jogador vê
+    const conceal = (id: string, title: string, charsheetIds: string[], concealed: boolean): SearchCommand =>
+        command(
+            id,
+            group,
+            title,
+            () => {
+                send({ type: 'setConcealed', charsheetIds, concealed })
+            },
+            { keywords: `${KEYWORDS} ocultar esconder exibir mostrar visibilidade` }
+        )
+    const anything = bars.length > 0 || statuses.length > 0
+    const everyone = sheets.map(sheet => sheet.id)
+    const visibility =
+        anything && sheets.length > 0
+            ? [
+                  conceal('gm:trackers:conceal-all', 'Ocultar barras e status de todos os jogadores', everyone, true),
+                  conceal('gm:trackers:reveal-all', 'Exibir barras e status a todos os jogadores', everyone, false)
+              ]
+            : []
+
     const perPlayer = sheets.flatMap(sheet => {
         const commands: SearchCommand[] = []
+        const concealed = Boolean(trackers.concealed?.includes(sheet.id))
+        if (anything && !concealed) {
+            commands.push(
+                conceal(`gm:trackers:conceal:${sheet.id}`, `Ocultar barras e status de ${sheet.name}`, [sheet.id], true)
+            )
+        }
+        if (anything && (concealed || bars.some(bar => bar.hiddenFrom?.includes(sheet.id)))) {
+            commands.push(
+                conceal(`gm:trackers:reveal:${sheet.id}`, `Exibir barras e status a ${sheet.name}`, [sheet.id], false)
+            )
+        }
         if (bars.length > 0) {
             commands.push({
                 id: `gm:trackers:value:${sheet.id}`,
@@ -81,7 +113,8 @@ export function gmTrackerCommands({ trackers, sheets, open, send }: GmTrackerCon
                             `${hidden ? 'Mostrar' : 'Ocultar'} ${bar.name}`,
                             () => {
                                 send({ type: 'setHidden', barId: bar.id, charsheetIds: [sheet.id], hidden: !hidden })
-                            }
+                            },
+                            concealed ? { disabled: true, detail: 'Tudo está oculto: use "Exibir barras e status"' } : {}
                         )
                     })
             })
@@ -111,5 +144,10 @@ export function gmTrackerCommands({ trackers, sheets, open, send }: GmTrackerCon
         return commands
     })
 
-    return [command('gm:trackers:open', group, 'Abrir barras e status', open, { keywords: KEYWORDS }), ...decay, ...perPlayer]
+    return [
+        command('gm:trackers:open', group, 'Abrir barras e status', open, { keywords: KEYWORDS }),
+        ...visibility,
+        ...decay,
+        ...perPlayer
+    ]
 }

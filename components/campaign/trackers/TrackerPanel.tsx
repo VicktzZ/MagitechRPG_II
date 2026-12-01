@@ -3,9 +3,9 @@
 import { useCampaignContext } from '@contexts'
 import { useTrackerActions } from '@hooks/useTrackers'
 import { Add, Remove, Visibility, VisibilityOff } from '@mui/icons-material'
-import { Box, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material'
 import { color, font } from '@themes/tokens'
-import { barMaxFor, describePenalties, readTrackers, sumPenalties, visibleBars, type CampaignBar } from '@utils/trackers'
+import { barMaxFor, describePenalties, isConcealed, readTrackers, sumPenalties, visibleBars, type CampaignBar } from '@utils/trackers'
 import type { ReactElement } from 'react'
 import { SearchSource } from '../search/SearchProvider'
 import { PLAYER_TRACKERS_ID, playerTrackerCommands } from '../search/trackerCommands'
@@ -123,7 +123,13 @@ export default function TrackerPanel({
     const secret = gm ? [] : trackers.bars.filter(bar => !bars.includes(bar)).map(bar => bar.id)
     // o mestre vê todos os status para ligar; o jogador, só os que valem para ele
     const statuses = trackers.statuses.filter(status => editable || active.includes(status.id))
-    if (bars.length === 0 && statuses.length === 0) return null
+    const concealed = isConcealed(trackers, charsheetId)
+    if ((!gm && concealed) || (bars.length === 0 && statuses.length === 0)) return null
+    // há algo para o botão "Exibir tudo" desfazer
+    const partlyHidden = trackers.bars.some(bar => bar.hiddenFrom?.includes(charsheetId))
+    const conceal = (value: boolean): void => {
+        void send({ type: 'setConcealed', charsheetIds: [charsheetId], concealed: value })
+    }
 
     return (
         <Box
@@ -131,6 +137,39 @@ export default function TrackerPanel({
             sx={{ display: 'flex', flexDirection: 'column', gap: 1, scrollMarginTop: 'var(--campaign-sticky-offset)' }}
         >
             {!gm && <SearchSource source="player:trackers" build={playerTrackerCommands} />}
+            {gm && concealed && (
+                <Typography sx={{ fontSize: 12, color: 'warning.light' }}>
+                    Barras e status ocultos deste jogador
+                </Typography>
+            )}
+            {editable && (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    {!concealed && (
+                        <Button
+                            size="small"
+                            color="secondary"
+                            startIcon={<VisibilityOff />}
+                            onClick={() => {
+                                conceal(true)
+                            }}
+                        >
+                            Ocultar tudo
+                        </Button>
+                    )}
+                    {(concealed || partlyHidden) && (
+                        <Button
+                            size="small"
+                            color="secondary"
+                            startIcon={<Visibility />}
+                            onClick={() => {
+                                conceal(false)
+                            }}
+                        >
+                            Exibir tudo
+                        </Button>
+                    )}
+                </Box>
+            )}
             {bars.map(bar => (
                 <BarRow
                     key={bar.id}
@@ -138,9 +177,9 @@ export default function TrackerPanel({
                     value={bar.values[charsheetId] ?? bar.max}
                     max={barMaxFor(trackers, bar, charsheetId)}
                     step={step}
-                    hidden={gm && Boolean(bar.hiddenFrom?.includes(charsheetId))}
+                    hidden={gm && (concealed || Boolean(bar.hiddenFrom?.includes(charsheetId)))}
                     onToggleHidden={
-                        editable
+                        editable && !concealed
                             ? () => {
                                   void send({
                                       type: 'setHidden',
