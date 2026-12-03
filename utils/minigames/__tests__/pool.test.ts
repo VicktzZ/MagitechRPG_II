@@ -1,6 +1,6 @@
 /** Sinuca: a física da tacada (caçapas, tabelas, batidas) e as regras da partida */
 import { applyPoolShot, removePoolSeat, skipPoolTurn, startPool, teamOf, teamScore, type PoolMatch } from '../pool'
-import { BALL_RADIUS, predictShot, simulateShot, TABLE_HEIGHT, TABLE_WIDTH, type Ball } from '../poolPhysics'
+import { BALL_RADIUS, CUE_AFTER_PREVIEW, CUE_PREVIEW, predictShot, simulateShot, TABLE_HEIGHT, TABLE_WIDTH, TARGET_PREVIEW, type Ball } from '../poolPhysics'
 
 const ball = (id: number, x: number, y: number): Ball => ({ id, x, y, pocketed: false })
 const find = (balls: readonly Ball[], id: number) => balls.find(item => item.id === id)!
@@ -76,25 +76,60 @@ describe('predictShot', () => {
         const guess = predictShot(balls, Math.PI, 0.2)
         expect(guess.target).toBeNull()
         expect(guess.cue[0]).toEqual({ x: 50, y: 50 })
+        expect(guess.after).toEqual([])
         near(last(guess.cue), find(simulateShot(balls, Math.PI, 0.2).balls, 0))
     })
 
-    it('mostra o ricochete na tabela', () => {
-        const guess = predictShot([ball(0, 170, 30)], 0.3, 0.5)
-        const far = Math.max(...guess.cue.map(point => point.x))
-        expect(far).toBeCloseTo(TABLE_WIDTH - BALL_RADIUS, 6)
-        expect(last(guess.cue).x).toBeLessThan(far - 10)
+    const length = (path: ReadonlyArray<{ x: number; y: number }>) =>
+        path.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - path[index]!.x, point.y - path[index]!.y), 0)
+
+    it('segue a branca até a primeira tabela e dali só mostra um traço curto de saída', () => {
+        const guess = predictShot([ball(0, 170, 30)], 0.3, 1)
+        expect(last(guess.cue).x).toBeCloseTo(TABLE_WIDTH - BALL_RADIUS, 6)
+        expect(guess.after[0]).toEqual(last(guess.cue))
+        expect(length(guess.after)).toBeCloseTo(CUE_AFTER_PREVIEW, 6)
+        expect(last(guess.after).x).toBeLessThan(guess.after[0]!.x)
     })
 
-    it('na batida mostra o caminho da branca e o da bola atingida, até onde cada uma vai', () => {
+    it('depois da tabela não mostra o caminho de nenhuma bola atingida', () => {
+        const guess = predictShot([ball(0, 170, 30), ball(1, 190, 45)], 0.3, 1)
+        expect(guess.target).toBeNull()
+        expect(length(guess.after)).toBeLessThan(CUE_AFTER_PREVIEW)
+    })
+
+    it('numa batida fraca mostra a saída da branca e o caminho da bola atingida até onde cada uma para', () => {
         const balls = [ball(0, 60, 40), ball(1, 100, 52)]
         const angle = angleTo(balls[0]!, 100, 50)
-        const guess = predictShot(balls, angle, 0.45)
-        const shot = simulateShot(balls, angle, 0.45)
+        const guess = predictShot(balls, angle, 0.26)
+        const shot = simulateShot(balls, angle, 0.26)
         expect(guess.target!.id).toBe(1)
         near(guess.target!.path[0]!, balls[1]!)
         near(last(guess.target!.path), find(shot.balls, 1))
-        near(last(guess.cue), find(shot.balls, 0))
+        expect(guess.after[0]).toEqual(last(guess.cue))
+        near(last(guess.after), find(shot.balls, 0))
+    })
+
+    it('mesmo com força total os traços são curtos: a saída da branca é o menor', () => {
+        const guess = predictShot([ball(0, 40, 50), ball(1, 70, 50)], 0, 1)
+        expect(CUE_AFTER_PREVIEW).toBeLessThan(TARGET_PREVIEW)
+        expect(TARGET_PREVIEW).toBeLessThan(CUE_PREVIEW)
+        expect(length(guess.cue)).toBeLessThan(26)
+        expect(length(guess.after)).toBeCloseTo(CUE_AFTER_PREVIEW, 6)
+        expect(length(guess.target!.path)).toBeCloseTo(TARGET_PREVIEW, 6)
+    })
+
+    it('não revela a batida em uma bola além do alcance da mira', () => {
+        const guess = predictShot([ball(0, 20, 50), ball(1, 150, 50)], 0, 1)
+        expect(guess.target).toBeNull()
+        expect(guess.after).toEqual([])
+        expect(last(guess.cue).x).toBeCloseTo(20 + CUE_PREVIEW, 6)
+    })
+
+    it('o caminho da bola atingida acaba na tabela, sem o ricochete', () => {
+        const guess = predictShot([ball(0, 170, 50), ball(1, 185, 50)], 0, 1)
+        const path = guess.target!.path
+        expect(last(path).x).toBeCloseTo(TABLE_WIDTH - BALL_RADIUS, 6)
+        expect(length(path)).toBeLessThan(TARGET_PREVIEW)
     })
 
     it('não mostra o que vem depois da segunda batida, nem uma terceira bola', () => {
@@ -103,7 +138,7 @@ describe('predictShot', () => {
         expect(guess.target!.id).toBe(1)
         // a atingida para de ser desenhada ao encostar na bola 2
         expect(last(guess.target!.path).x).toBeLessThanOrEqual(110 - BALL_RADIUS * 2 + 0.5)
-        expect(Object.keys(guess)).toEqual(['cue', 'target'])
+        expect(Object.keys(guess)).toEqual(['cue', 'after', 'target'])
         const free = predictShot(balls.slice(0, 2), 0, 0.8)
         expect(last(free.target!.path).x).toBeGreaterThan(last(guess.target!.path).x)
     })
@@ -113,7 +148,7 @@ describe('predictShot', () => {
         const copy = JSON.parse(JSON.stringify(balls))
         predictShot(balls, 0.02, 1)
         expect(balls).toEqual(copy)
-        expect(predictShot(balls.map(item => (item.id === 0 ? { ...item, pocketed: true } : item)), 0, 1)).toEqual({ cue: [], target: null })
+        expect(predictShot(balls.map(item => (item.id === 0 ? { ...item, pocketed: true } : item)), 0, 1)).toEqual({ cue: [], after: [], target: null })
     })
 })
 

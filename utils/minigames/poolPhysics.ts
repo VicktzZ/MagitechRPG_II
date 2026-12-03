@@ -93,15 +93,19 @@ function advance(ball: Moving): void {
     ball.y += ball.vy * STEP
 }
 
-function bounce(ball: Moving): void {
-    if (ball.x < BALL_RADIUS || ball.x > TABLE_WIDTH - BALL_RADIUS) {
+/** Devolve a bola para dentro da mesa; `true` se ela bateu numa tabela */
+function bounce(ball: Moving): boolean {
+    const offX = ball.x < BALL_RADIUS || ball.x > TABLE_WIDTH - BALL_RADIUS
+    const offY = ball.y < BALL_RADIUS || ball.y > TABLE_HEIGHT - BALL_RADIUS
+    if (offX) {
         ball.x = Math.min(Math.max(ball.x, BALL_RADIUS), TABLE_WIDTH - BALL_RADIUS)
         ball.vx *= -WALL_BOUNCE
     }
-    if (ball.y < BALL_RADIUS || ball.y > TABLE_HEIGHT - BALL_RADIUS) {
+    if (offY) {
         ball.y = Math.min(Math.max(ball.y, BALL_RADIUS), TABLE_HEIGHT - BALL_RADIUS)
         ball.vy *= -WALL_BOUNCE
     }
+    return offX || offY
 }
 
 const inPocket = (ball: Ball): boolean => POCKETS.some(([x, y]) => (ball.x - x) ** 2 + (ball.y - y) ** 2 < POCKET_RADIUS ** 2)
@@ -118,9 +122,12 @@ const launch = (balls: readonly Ball[], angle: number, power: number): Moving[] 
 
 /**
  * Anda passo a passo até todas as bolas pararem (ou `after` pedir para parar), mudando `moving`. A cada passo entrega as batidas
- * entre bolas; devolve quem caiu, na ordem.
+ * entre bolas e quem bateu numa tabela; devolve quem caiu, na ordem.
  */
-function run(moving: Moving[], after: (step: number, hits: ReadonlyArray<readonly [Moving, Moving]>) => boolean): number[] {
+function run(
+    moving: Moving[],
+    after: (step: number, hits: ReadonlyArray<readonly [Moving, Moving]>, railed: readonly Moving[]) => boolean
+): number[] {
     const pocketed: number[] = []
     for (let step = 0; step < MAX_STEPS; step++) {
         const onTable = moving.filter(ball => !ball.pocketed)
@@ -132,15 +139,16 @@ function run(moving: Moving[], after: (step: number, hits: ReadonlyArray<readonl
                 if (collide(one, other)) hits.push([one, other])
             }
         })
+        const railed: Moving[] = []
         for (const ball of onTable) {
             if (inPocket(ball)) {
                 ball.pocketed = true
                 ball.vx = 0
                 ball.vy = 0
                 pocketed.push(ball.id)
-            } else bounce(ball)
+            } else if (bounce(ball)) railed.push(ball)
         }
-        if (after(step, hits)) break
+        if (after(step, hits, railed)) break
     }
     return pocketed
 }
@@ -164,48 +172,82 @@ export interface Point {
 }
 
 export interface Prediction {
-    /** O caminho da branca */
+    /** O caminho da branca até a primeira batida, numa tabela ou numa bola */
     cue: Point[]
-    /** A primeira bola que ela toca e o caminho que essa bola faz */
+    /** Para onde a branca sai dessa batida; vazio se ela não bate em nada ao alcance */
+    after: Point[]
+    /** A bola em que ela bate primeiro, sem passar por tabela, e o caminho que essa bola faz */
     target: { id: number; path: Point[] } | null
 }
 
+/** Até onde a mira enxerga, em unidades da mesa: curta de propósito, senão a tacada fica fácil demais */
+export const CUE_PREVIEW = 50
+export const CUE_AFTER_PREVIEW = 8
+export const TARGET_PREVIEW = 30
+
 const at = ({ x, y }: Moving): Point => ({ x, y })
 
+/** Um caminho que ainda pode crescer `left` unidades; com zero está encerrado */
+interface Trace {
+    path: Point[]
+    left: number
+}
+
+function extend(trace: Trace, to: Point): void {
+    if (!trace.left) return
+    const from = trace.path[trace.path.length - 1]!
+    const length = Math.hypot(to.x - from.x, to.y - from.y)
+    const part = length > trace.left ? trace.left / length : 1
+    trace.path.push({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part })
+    trace.left = Math.max(trace.left - length, 0)
+}
+
 /**
- * A mira: o caminho da branca, com os ricochetes, e o da primeira bola em que ela encostar, na mesma física da tacada. Cada
- * caminho termina quando a bola para, cai ou encosta em outra de novo: o que vem depois da segunda batida não se mostra.
+ * A mira, na mesma física da tacada. A branca é seguida até a primeira batida (tabela ou bola) e dali só um trecho curto, que diz
+ * para onde ela sai. Quando a primeira batida é numa bola, o caminho dela vai até a tabela. Cada trecho termina também quando a
+ * bola para, cai, bate de novo ou gasta o seu alcance; uma batida além do alcance da branca não aparece.
  */
 export function predictShot(balls: readonly Ball[], angle: number, power: number): Prediction {
     const moving = launch(balls, angle, power)
     const cue = moving.find(ball => ball.id === 0 && !ball.pocketed)
-    if (!cue) return { cue: [], target: null }
-    const path = [at(cue)]
-    let target: { ball: Moving; path: Point[]; open: boolean } | null = null
-    let open = true
+    if (!cue) return { cue: [], after: [], target: null }
+    const white: Trace = { path: [at(cue)], left: CUE_PREVIEW }
+    let after: Trace | null = null
+    let target: (Trace & { ball: Moving }) | null = null
 
-    run(moving, (_, hits) => {
-        if (open) path.push(at(cue))
-        if (target?.open) target.path.push(at(target.ball))
+    run(moving, (_, hits, railed) => {
+        extend(after ?? white, at(cue))
+        if (target) extend(target, at(target.ball))
+        let struck = railed.includes(cue)
+        if (after && struck) after.left = 0
         for (const [one, other] of hits) {
             const withCue = one === cue || other === cue
-            if (!target) {
-                if (withCue) {
-                    const ball = one === cue ? other : one
-                    // até aqui ela estava parada: o caminho sai de onde estava, antes do empurrão que desfaz a sobreposição
-                    const rest = balls.find(item => item.id === ball.id)!
-                    target = { ball, path: [{ x: rest.x, y: rest.y }, at(ball)], open: true }
-                }
-                continue
+            if (target && (one === target.ball || other === target.ball)) target.left = 0
+            if (!withCue) continue
+            if (after) after.left = 0
+            else if (white.left) {
+                struck = true
+                if (target) continue
+                const ball = one === cue ? other : one
+                // até aqui ela estava parada: o caminho sai de onde estava, antes do empurrão que desfaz a sobreposição
+                const rest = balls.find(item => item.id === ball.id)!
+                target = { ball, path: [{ x: rest.x, y: rest.y }], left: TARGET_PREVIEW }
+                extend(target, at(ball))
             }
-            if (withCue) open = false
-            if (one === target.ball || other === target.ball) target.open = false
         }
-        open &&= !stopped(cue)
-        if (target) target.open &&= !stopped(target.ball)
-        return !open && !target?.open
+        if (!after && struck && white.left) {
+            white.left = 0
+            after = { path: [at(cue)], left: CUE_AFTER_PREVIEW }
+        }
+        if (stopped(cue)) {
+            white.left = 0
+            if (after) after.left = 0
+        }
+        if (target && (stopped(target.ball) || railed.includes(target.ball))) target.left = 0
+        return !white.left && !after?.left && !target?.left
     })
 
-    const hit = target as { ball: Moving; path: Point[] } | null
-    return { cue: path, target: hit ? { id: hit.ball.id, path: hit.path } : null }
+    const tail = after as Trace | null
+    const hit = target as (Trace & { ball: Moving }) | null
+    return { cue: white.path, after: tail?.path ?? [], target: hit ? { id: hit.ball.id, path: hit.path } : null }
 }
