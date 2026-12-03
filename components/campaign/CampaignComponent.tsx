@@ -23,6 +23,7 @@ import CampaignWidgetPanel from './widget/CampaignWidgetPanel';
 import CombatStatus from './CombatStatus';
 import DevViewSwitcher from './DevViewSwitcher';
 import FloatingDock from './FloatingDock';
+import { MinigameDockCard, MinigamesProvider } from './minigames/Minigames';
 import SearchButton from './search/SearchButton';
 import { SearchProvider } from './search/SearchProvider';
 import { GmSearchSource } from './search/SearchSources';
@@ -154,22 +155,25 @@ export default function CampaignComponent(): ReactElement {
 
     const content = (
         <SearchProvider>
-            {body}
-            <SessionChat />
-            <FloatingDock>
-                {/* Primeiro filho do dock (coluna invertida): fica embaixo, sempre à vista */}
-                <SearchButton />
-                {/* O mestre tem o painel de combate no dashboard (ordem, passar turno, dano e cura): o card do canto é do jogador */}
-                {!effectiveIsUserGM && (
-                    <CombatStatus
-                        campaignId={campaign.id}
-                        combat={campaign.session?.combat ?? null}
-                        userCharsheetId={charsheetId || undefined}
-                    />
-                )}
-                {/* Widgets da campanha: visíveis a todos, empilhados com o combate */}
-                <CampaignWidgetPanel />
-            </FloatingDock>
+            <MinigamesProvider isGM={effectiveIsUserGM} userId={userId}>
+                {body}
+                <SessionChat />
+                <FloatingDock>
+                    {/* Primeiro filho do dock (coluna invertida): fica embaixo, sempre à vista */}
+                    <SearchButton />
+                    <MinigameDockCard />
+                    {/* O mestre tem o painel de combate no dashboard (ordem, passar turno, dano e cura): o card do canto é do jogador */}
+                    {!effectiveIsUserGM && (
+                        <CombatStatus
+                            campaignId={campaign.id}
+                            combat={campaign.session?.combat ?? null}
+                            userCharsheetId={charsheetId || undefined}
+                        />
+                    )}
+                    {/* Widgets da campanha: visíveis a todos, empilhados com o combate */}
+                    <CampaignWidgetPanel />
+                </FloatingDock>
+            </MinigamesProvider>
         </SearchProvider>
     );
 

@@ -1,0 +1,100 @@
+/** O pedido que chega à rota dos minijogos: leitura do corpo, quem pode sentar e quem pode fazer o quê */
+import { assertSeatIds, parseMinigameAction, runAction } from '../actions'
+import { startMatch } from '../liarsDice'
+
+const roll = () => 3
+const match = () =>
+    startMatch(
+        'm1',
+        [
+            { id: 'ana', name: 'Aria' },
+            { id: 'bia', name: 'Borin' },
+            { id: 'gm', name: 'Taverneiro' }
+        ],
+        roll
+    )
+const bid = { type: 'bid', quantity: 2, face: 3 } as const
+const seen = { matchId: 'm1', version: 1 }
+
+describe('parseMinigameAction', () => {
+    it('lê cada pedido e joga fora o que sobra', () => {
+        expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: '  Velho Tom  ', extra: 1 })).toEqual({ type: 'start', seats: ['ana', 'gm'], gmName: 'Velho Tom' })
+        expect(parseMinigameAction({ type: 'move', ...seen, move: { ...bid, extra: 1 } })).toEqual({ type: 'move', ...seen, move: bid })
+        expect(parseMinigameAction({ type: 'move', ...seen, move: { type: 'challenge' } })).toEqual({ type: 'move', ...seen, move: { type: 'challenge' } })
+        expect(parseMinigameAction({ type: 'skip', ...seen })).toEqual({ type: 'skip', ...seen })
+        expect(parseMinigameAction({ type: 'leave' })).toEqual({ type: 'leave' })
+        expect(parseMinigameAction({ type: 'leave', seatId: 'bia' })).toEqual({ type: 'leave', seatId: 'bia' })
+        expect(parseMinigameAction({ type: 'close' })).toEqual({ type: 'close' })
+    })
+
+    it('o nome do mestre à mesa tem padrão e tamanho máximo', () => {
+        expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'] })).toMatchObject({ gmName: 'Taverneiro' })
+        expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: 'x'.repeat(99) })).toMatchObject({ gmName: 'x'.repeat(40) })
+    })
+
+    it.each([
+        null,
+        {},
+        { type: 'win' },
+        { type: 'start' },
+        { type: 'start', seats: 'ana' },
+        { type: 'start', seats: ['ana', 7] },
+        // lista enorme é recusada antes de a rota ler uma ficha por assento
+        { type: 'start', seats: Array(9).fill('ana') },
+        { type: 'move', ...seen },
+        { type: 'move', ...seen, move: { type: 'cheat' } },
+        { type: 'move', ...seen, move: { type: 'bid', quantity: '2', face: 3 } },
+        { type: 'move', move: bid },
+        { type: 'skip', matchId: 'm1', version: '1' },
+        { type: 'leave', seatId: 7 }
+    ])('recusa %j', body => {
+        expect(() => parseMinigameAction(body)).toThrow()
+    })
+})
+
+describe('assertSeatIds', () => {
+    const campaign = { players: [{ userId: 'ana' }, { userId: 'bia' }] }
+
+    it('aceita jogadores da campanha e o próprio mestre', () => {
+        expect(() => assertSeatIds(['ana', 'bia', 'gm'], campaign, 'gm')).not.toThrow()
+    })
+
+    it('recusa quem não é da campanha', () => {
+        expect(() => assertSeatIds(['ana', 'zeca'], campaign, 'gm')).toThrow('não joga nesta campanha')
+    })
+
+    it.each(['a/b', 'a.b', ''])('recusa o ID %j, que não serve de caminho', id => {
+        expect(() => assertSeatIds([id], { players: [{ userId: id }] }, 'gm')).toThrow()
+    })
+})
+
+describe('runAction', () => {
+    const run = (action: Parameters<typeof runAction>[1], userId: string, isGM = false) => runAction(match(), action, { userId, isGM }, roll)
+
+    it('quem tem a vez joga', () => {
+        expect(run({ type: 'move', ...seen, move: bid }, 'ana').table.bid).toMatchObject({ seatId: 'ana' })
+    })
+
+    it('o mestre não joga pela vez dos outros', () => {
+        expect(() => run({ type: 'move', ...seen, move: bid }, 'gm', true)).toThrow('Não é a sua vez')
+    })
+
+    it.each([
+        { matchId: 'outra', version: 1 },
+        { matchId: 'm1', version: 2 }
+    ])('recusa jogada de quem viu a mesa velha (%j)', stale => {
+        expect(() => run({ type: 'move', ...stale, move: bid }, 'ana')).toThrow('A mesa mudou')
+        expect(() => run({ type: 'skip', ...stale }, 'gm', true)).toThrow('A mesa mudou')
+    })
+
+    it('só o mestre passa a vez', () => {
+        expect(() => run({ type: 'skip', ...seen }, 'bia')).toThrow('mestre')
+        expect(run({ type: 'skip', ...seen }, 'gm', true).table.turnId).toBe('bia')
+    })
+
+    it('cada um sai por si; só o mestre tira os outros', () => {
+        expect(run({ type: 'leave' }, 'bia').table.seats.find(seat => seat.id === 'bia')?.dice).toBe(0)
+        expect(() => run({ type: 'leave', seatId: 'ana' }, 'bia')).toThrow('mestre')
+        expect(run({ type: 'leave', seatId: 'ana' }, 'gm', true).table.seats.find(seat => seat.id === 'ana')?.dice).toBe(0)
+    })
+})

@@ -42,6 +42,10 @@ beforeEach(async () => {
         await setDoc(doc(fs, 'campaigns/camp1/gmData/creature-defenses:goblin'), { kind: 'creatureDefenses', creatureId: 'goblin', elementalMastery: 'Fogo', weaknesses: [ 'Cortante' ], damageModifiers: [] });
         await setDoc(doc(fs, 'campaigns/camp1/gmData/awareness'), { kind: 'awareness', entries: [ { id: 'u1', hiderId: 'sheetA', observerId: 'goblin-1', cause: 'furtivo' } ] });
         await setDoc(doc(fs, 'campaigns/camp1/playerData/alice'), { kind: 'awareness', hiddenFrom: [ { hiderId: 'sheetA', observerName: 'Goblin', cause: 'furtivo' } ] });
+        await setDoc(doc(fs, 'campaigns/camp1/minigames/current'), { id: 'm1', game: 'liarsDice', status: 'playing', turnId: 'alice' });
+        await setDoc(doc(fs, 'campaigns/camp1/minigames/current/hands/alice'), { matchId: 'm1', dice: [ 1, 2, 3 ] });
+        await setDoc(doc(fs, 'campaigns/camp1/minigames/current/hands/bob'), { matchId: 'm1', dice: [ 4, 5, 6 ] });
+        await setDoc(doc(fs, 'campaigns/camp1/minigames/current/secret/state'), { deck: [ 7 ] });
         await setDoc(doc(fs, 'campaigns/camp2'), { id: 'camp2', campaignCode: 'WXYZ9999', admin: [ 'carol' ], players: [ { userId: 'bob', charsheetId: 'sheetB' } ] });
         await setDoc(doc(fs, 'campaigns/campSemMestre'), { id: 'campSemMestre', campaignCode: 'SEMM0001', players: [] });
         await setDoc(doc(fs, 'campaigns/campSemMestre/gmNotes/x'), { text: 'sem mestre' });
@@ -384,5 +388,39 @@ describe('catálogos e coleções internas', () => {
             await assertFails(getDoc(doc(alice(), path)));
             await assertFails(getDoc(doc(admin(), path)));
         }
+    });
+});
+
+describe('minijogos (campaigns/{id}/minigames)', () => {
+    const table = 'campaigns/camp1/minigames/current';
+
+    it('quem está logado vê a mesa; anônimo não', async () => {
+        await assertSucceeds(getDoc(doc(alice(), table)));
+        await assertSucceeds(getDoc(doc(bob(), table)));
+        await assertFails(getDoc(doc(anon(), table)));
+    });
+
+    it('cada um lê só a própria mão', async () => {
+        await assertSucceeds(getDoc(doc(alice(), `${table}/hands/alice`)));
+        await assertFails(getDoc(doc(alice(), `${table}/hands/bob`)));
+        await assertFails(getDocs(collection(alice(), `${table}/hands`)));
+        await assertFails(getDoc(doc(anon(), `${table}/hands/alice`)));
+    });
+
+    it('nem o mestre nem o administrador do site veem a mão dos outros', async () => {
+        await assertFails(getDoc(doc(bob(), `${table}/hands/alice`)));
+        await assertFails(getDocs(collection(bob(), `${table}/hands`)));
+        await assertFails(getDoc(doc(admin(), `${table}/hands/alice`)));
+    });
+
+    it('o que não tem regra (o segredo da partida) só o servidor acessa', async () => {
+        await assertFails(getDoc(doc(bob(), `${table}/secret/state`)));
+        await assertFails(getDoc(doc(admin(), `${table}/secret/state`)));
+    });
+
+    it('ninguém escreve pelo cliente, nem na própria mão', async () => {
+        await assertFails(updateDoc(doc(alice(), table), { turnId: 'bob' }));
+        await assertFails(setDoc(doc(alice(), `${table}/hands/alice`), { matchId: 'm1', dice: [ 6, 6, 6 ] }));
+        await assertFails(deleteDoc(doc(bob(), table)));
     });
 });
