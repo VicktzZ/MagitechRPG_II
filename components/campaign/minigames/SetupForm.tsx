@@ -1,7 +1,8 @@
 'use client'
 
-import { Button, Checkbox, FormControlLabel, FormGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { DEFAULT_GM_SEAT_NAME, GAMES, MAX_GM_SEAT_NAME, type GameId, type MinigameAction } from '@utils/minigames/actions'
+import { isPoolSize, POOL_MAX_SEATS } from '@utils/minigames/pool'
 import { useState, type ReactElement } from 'react'
 
 interface SetupFormProps {
@@ -20,12 +21,22 @@ export default function SetupForm({ players, gmId, busy, onStart, initialGame = 
     const [out, setOut] = useState<string[]>([])
     const [gmSits, setGmSits] = useState(false)
     const [gmName, setGmName] = useState(DEFAULT_GM_SEAT_NAME)
-    const seats = [
+    const [partner, setPartner] = useState('')
+    const picked = [
         ...players.filter(player => !out.includes(player.userId)).map(player => player.userId),
         ...(gmSits ? [gmId] : [])
     ]
     const { min, max, about } = GAMES[game]
-    const valid = seats.length >= min && seats.length <= max
+    const pool = game === 'pool'
+    const valid = pool ? isPoolSize(picked.length) : picked.length >= min && picked.length <= max
+    const seatName = (id: string): string => (id === gmId ? gmName : (players.find(player => player.userId === id)?.name ?? id))
+    // sinuca em duplas: os assentos alternam as equipes, então o parceiro do primeiro vai para o terceiro lugar
+    const [first = '', ...others] = picked
+    const doubles = pool && picked.length === POOL_MAX_SEATS
+    const mate = others.includes(partner) ? partner : (others[1] ?? '')
+    const rivals = others.filter(id => id !== mate)
+    const seats = doubles ? [first, rivals[0]!, mate, rivals[1]!] : picked
+    const limits = pool ? '2, ou 4 em duplas' : `de ${min} a ${max}`
 
     return (
         <Stack spacing={1.5}>
@@ -84,9 +95,26 @@ export default function SetupForm({ players, gmId, busy, onStart, initialGame = 
                     }}
                 />
             )}
+            {doubles && (
+                <TextField
+                    select
+                    label={`Parceiro de ${seatName(first)}`}
+                    helperText={`Contra ${rivals.map(seatName).join(' e ')}`}
+                    value={mate}
+                    onChange={event => {
+                        setPartner(event.target.value)
+                    }}
+                >
+                    {others.map(id => (
+                        <MenuItem key={id} value={id}>
+                            {seatName(id)}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
             <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1}>
                 <Typography role="status" color={valid ? 'text.secondary' : 'warning.light'}>
-                    {`${seats.length} na mesa (${min === max ? `precisa de ${min}` : `de ${min} a ${max}`})`}
+                    {`${picked.length} na mesa (${limits})`}
                 </Typography>
                 <Button
                     variant="contained"

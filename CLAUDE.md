@@ -310,11 +310,16 @@ testes de perícia para trapacear.
   volta, até 20; quem erra sai; vence o último (sozinho, joga até errar); pular a vez não elimina; dá para ouvir de novo até
   tocar a primeira tecla. A melodia da volta é pública (o navegador toca e envia o que foi repetido): dá para trapacear lendo a
   rede, aceito porque não há prêmio.
-- Regras da sinuca (**premissas a confirmar**): 2 jogadores, a branca e sete bolas iguais; cada bola vale um ponto e dá outra
-  tacada; sem encaçapar, passa; branca na caçapa é falta (volta à saída, o que caiu junto conta para o adversário, a vez passa);
-  acabadas as bolas, vence quem tem mais; quem sai perde. A física é `utils/minigames/poolPhysics.ts` (pura, sem sorteio):
-  o servidor simula a tacada e grava o resultado, o navegador repete a conta com `last.from` para animar e termina nas
-  posições do servidor. A tela é SVG. **A animação não respeita `prefers-reduced-motion` de propósito**: as bolas rolando são o
+- Regras da sinuca (**premissas a confirmar**): 2 jogadores ou 4 em duplas (pedido do dono, 03/12/2026: vence a dupla com mais
+  pontos), a branca e sete bolas iguais; cada bola vale um ponto e dá outra tacada; sem encaçapar, passa; branca na caçapa é
+  falta (volta à saída, o que caiu junto conta para a outra equipe, a vez passa); acabadas as bolas, vence quem tem mais. Nas
+  duplas a roda alterna as equipes (assentos pares contra ímpares; o `SetupForm` pergunta o parceiro do primeiro e ordena), quem
+  sai deixa a vez para o parceiro e a equipe só perde quando os dois saem; um contra um, quem sai perde. **A branca vem
+  rolando**: depois de bater em outra ela ainda leva 2/7 do que andava (`CUE_FOLLOW`); sem isso a batida de frente a matava no
+  lugar e a tacada parecia cortada. A mira (`predictShot`, mesma física) mostra o caminho da branca, com ricochetes, e o da
+  primeira bola atingida; cada um acaba na segunda batida dele (pedido do dono: nada de trajetórias adicionais). A física é
+  `utils/minigames/poolPhysics.ts` (pura, sem sorteio): o servidor simula a tacada e grava o resultado, o navegador repete a
+  conta com `last.from` para animar e termina nas posições do servidor. A tela é SVG. **A animação não respeita `prefers-reduced-motion` de propósito**: as bolas rolando são o
   jogo, e o Windows com animações desligadas as esconderia.
 
 ## Loja da campanha

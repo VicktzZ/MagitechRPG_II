@@ -4,7 +4,7 @@ import { handValue, type BlackjackResult, type BlackjackSeat, type BlackjackTabl
 import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
 import type { PianoSeat, PianoTable } from './piano'
-import type { PoolSeat, PoolTable } from './pool'
+import { POOL_MAX_SEATS, teamOf, teamScore, teamSeats, type PoolSeat, type PoolTable } from './pool'
 
 interface Seated {
     seats: ReadonlyArray<{ id: string; name: string }>
@@ -30,6 +30,11 @@ export function lowestBid(table: LiarsDiceTable): { quantity: number; face: numb
 const MY_RESULT: Record<BlackjackResult, string> = { win: 'você venceu a banca', lose: 'a banca venceu', push: 'você empatou com a banca' }
 const RESULT: Record<BlackjackResult, string> = { win: 'venceu', lose: 'perdeu', push: 'empatou' }
 
+const isDoubles = (table: PoolTable): boolean => table.seats.length === POOL_MAX_SEATS
+
+/** "Aria e Caio" */
+const teamName = (table: PoolTable, team: number): string => teamSeats(table, team).map(seat => seat.name).join(' e ')
+
 export function tableHeadline(table: MinigameTable, userId: string): string {
     const game = GAMES[table.game].name
     if (table.status === 'finished') {
@@ -43,6 +48,10 @@ export function tableHeadline(table: MinigameTable, userId: string): string {
             return `${game}: ${table.seats[0]!.name} repetiu ${table.seats[0]!.best} notas`
         }
         if (!table.winnerId) return `${game}: empate`
+        if (table.game === 'pool' && isDoubles(table)) {
+            const team = teamOf(table, table.winnerId)
+            return `${game}: ${isSeated(table, userId) && teamOf(table, userId) === team ? 'sua dupla venceu' : `${teamName(table, team)} venceram`}`
+        }
         return `${game}: ${table.winnerId === userId ? 'você venceu' : `${nameOf(table, table.winnerId)} venceu`}`
     }
     return `${game}: ${table.turnId === userId ? 'sua vez' : `vez de ${nameOf(table, table.turnId)}`}`
@@ -92,11 +101,16 @@ export function lastPianoSentence(table: PianoTable): string | null {
     return `${nameOf(table, last.seatId)} ${last.ok ? 'acertou' : 'errou e saiu'}`
 }
 
-/** O assento da sinuca: os pontos */
-export function poolDetail(seat: PoolSeat): string {
+/** O assento da sinuca: a dupla, se houver, e os pontos */
+export function poolDetail(table: PoolTable, seat: PoolSeat): string {
     const balls = `${seat.score} ${seat.score === 1 ? 'bola' : 'bolas'}`
-    return seat.out ? `fora · ${balls}` : balls
+    const team = isDoubles(table) ? `dupla ${teamOf(table, seat.id) + 1} · ` : ''
+    return `${seat.out ? 'fora · ' : ''}${team}${balls}`
 }
+
+/** O placar das duplas; um contra um não precisa, os assentos já o mostram */
+export const poolScoreboard = (table: PoolTable): string | null =>
+    isDoubles(table) ? `${teamName(table, 0)} ${teamScore(table, 0)} × ${teamScore(table, 1)} ${teamName(table, 1)}` : null
 
 /** A última tacada em uma frase; na falta, o que caiu junto conta para o adversário */
 export function lastPoolSentence(table: PoolTable): string | null {
