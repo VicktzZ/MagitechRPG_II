@@ -1,6 +1,8 @@
 /**
- * A física da sinuca: bolas iguais, atrito constante, tabelas e seis caçapas. Pura e sem sorteio: a mesma tacada dá o mesmo
- * resultado, então o servidor decide e o navegador repete a conta para animar. A mesa mede 200 × 100.
+ * A física do 8 Ball Pool: bolas iguais, atrito constante, tabelas e seis caçapas. Pura e sem sorteio: a mesma tacada dá o mesmo
+ * resultado, então o servidor decide e o navegador repete a conta para animar. A mesa mede 200 × 100. Além de onde as bolas
+ * param, a tacada diz o que as regras precisam: a primeira bola que a branca tocou, quem bateu na tabela e em qual caçapa
+ * cada bola caiu.
  */
 
 export const TABLE_WIDTH = 200
@@ -18,6 +20,11 @@ export const POCKETS: ReadonlyArray<readonly [number, number]> = [
 
 /** Velocidade da branca com força 1 */
 const MAX_SPEED = 300
+/**
+ * A abertura bate mais forte (medido em 120 aberturas com força total: a 300 só 4% valiam, a 600 são 93%, com 0,6 bola
+ * encaçapada em média): 15 bolas juntas dividem a pancada e, na velocidade das tacadas comuns, quase nenhuma chega à tabela
+ */
+export const BREAK_SPEED = 600
 const FRICTION = 70
 const WALL_BOUNCE = 0.85
 const BALL_BOUNCE = 0.95
@@ -46,6 +53,14 @@ export interface ShotResult {
     balls: Ball[]
     /** Quem caiu, na ordem */
     pocketed: number[]
+    /** Em qual caçapa (índice de `POCKETS`) caiu cada uma de `pocketed`, na mesma ordem */
+    pockets: number[]
+    /** A primeira bola em que a branca bateu; `null` se ela não tocou em nenhuma */
+    firstHit: number | null
+    /** As bolas (sem a branca) que bateram numa tabela, sem repetir */
+    railed: number[]
+    /** Alguma bola, a branca inclusive, bateu numa tabela depois de a branca tocar em outra */
+    railAfterContact: boolean
     /** As posições ao longo da tacada, só quando pedidas */
     frames: Ball[][]
 }
@@ -108,27 +123,29 @@ function bounce(ball: Moving): boolean {
     return offX || offY
 }
 
-const inPocket = (ball: Ball): boolean => POCKETS.some(([x, y]) => (ball.x - x) ** 2 + (ball.y - y) ** 2 < POCKET_RADIUS ** 2)
+/** O índice da caçapa em que a bola está; -1 se não está em nenhuma */
+const pocketAt = (ball: Ball): number => POCKETS.findIndex(([x, y]) => (ball.x - x) ** 2 + (ball.y - y) ** 2 < POCKET_RADIUS ** 2)
 
 const stopped = (ball: Moving): boolean => ball.pocketed || (ball.vx === 0 && ball.vy === 0)
 
 /** As bolas no instante da tacada: só a branca anda */
-const launch = (balls: readonly Ball[], angle: number, power: number): Moving[] =>
+const launch = (balls: readonly Ball[], angle: number, power: number, speed: number): Moving[] =>
     balls.map(ball => ({
         ...ball,
-        vx: ball.id === 0 ? Math.cos(angle) * power * MAX_SPEED : 0,
-        vy: ball.id === 0 ? Math.sin(angle) * power * MAX_SPEED : 0
+        vx: ball.id === 0 ? Math.cos(angle) * power * speed : 0,
+        vy: ball.id === 0 ? Math.sin(angle) * power * speed : 0
     }))
 
 /**
  * Anda passo a passo até todas as bolas pararem (ou `after` pedir para parar), mudando `moving`. A cada passo entrega as batidas
- * entre bolas e quem bateu numa tabela; devolve quem caiu, na ordem.
+ * entre bolas e quem bateu numa tabela; devolve quem caiu, na ordem, e em qual caçapa.
  */
 function run(
     moving: Moving[],
     after: (step: number, hits: ReadonlyArray<readonly [Moving, Moving]>, railed: readonly Moving[]) => boolean
-): number[] {
+): { pocketed: number[]; pockets: number[] } {
     const pocketed: number[] = []
+    const pockets: number[] = []
     for (let step = 0; step < MAX_STEPS; step++) {
         const onTable = moving.filter(ball => !ball.pocketed)
         if (onTable.every(stopped)) break
@@ -141,29 +158,41 @@ function run(
         })
         const railed: Moving[] = []
         for (const ball of onTable) {
-            if (inPocket(ball)) {
+            const pocket = pocketAt(ball)
+            if (pocket >= 0) {
                 ball.pocketed = true
                 ball.vx = 0
                 ball.vy = 0
                 pocketed.push(ball.id)
+                pockets.push(pocket)
             } else if (bounce(ball)) railed.push(ball)
         }
         if (after(step, hits, railed)) break
     }
-    return pocketed
+    return { pocketed, pockets }
 }
 
 /** Bate na branca com o ângulo (radianos) e a força (0 a 1) e roda até tudo parar */
-export function simulateShot(balls: readonly Ball[], angle: number, power: number, record = false): ShotResult {
-    const moving = launch(balls, angle, power)
+export function simulateShot(balls: readonly Ball[], angle: number, power: number, record = false, speed = MAX_SPEED): ShotResult {
+    const moving = launch(balls, angle, power, speed)
     const frames: Ball[][] = []
-    const pocketed = run(moving, step => {
+    let firstHit: number | null = null
+    let railAfterContact = false
+    const railed = new Set<number>()
+    const { pocketed, pockets } = run(moving, (step, hits, rails) => {
+        for (const [one, other] of hits) {
+            if (firstHit === null && (one.id === 0 || other.id === 0)) firstHit = one.id === 0 ? other.id : one.id
+        }
+        for (const ball of rails) {
+            if (ball.id !== 0) railed.add(ball.id)
+            if (firstHit !== null) railAfterContact = true
+        }
         if (record && step % STEPS_PER_FRAME === 0) frames.push(moving.map(still))
         return false
     })
     const result = moving.map(still)
     if (record) frames.push(result)
-    return { balls: result, pocketed, frames }
+    return { balls: result, pocketed, pockets, firstHit, railed: [...railed], railAfterContact, frames }
 }
 
 export interface Point {
@@ -207,8 +236,8 @@ function extend(trace: Trace, to: Point): void {
  * para onde ela sai. Quando a primeira batida é numa bola, o caminho dela vai até a tabela. Cada trecho termina também quando a
  * bola para, cai, bate de novo ou gasta o seu alcance; uma batida além do alcance da branca não aparece.
  */
-export function predictShot(balls: readonly Ball[], angle: number, power: number): Prediction {
-    const moving = launch(balls, angle, power)
+export function predictShot(balls: readonly Ball[], angle: number, power: number, speed = MAX_SPEED): Prediction {
+    const moving = launch(balls, angle, power, speed)
     const cue = moving.find(ball => ball.id === 0 && !ball.pocketed)
     if (!cue) return { cue: [], after: [], target: null }
     const white: Trace = { path: [at(cue)], left: CUE_PREVIEW }

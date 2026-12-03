@@ -46,6 +46,15 @@ describe('parseMinigameAction', () => {
         }
     })
 
+    it('a tacada leva, se for o caso, a branca posta e a caçapa da bola 8', () => {
+        const move = (extra: Record<string, unknown>) => ({ type: 'move', ...seen, move: { type: 'shoot', angle: 1, power: 0.5, ...extra } })
+        expect(parseMinigameAction(move({ cue: { x: 30, y: 40 }, pocket: 3 }))).toMatchObject({ move: { cue: { x: 30, y: 40 }, pocket: 3 } })
+        expect(parseMinigameAction(move({}))).toEqual({ type: 'move', ...seen, move: { type: 'shoot', angle: 1, power: 0.5 } })
+        for (const extra of [{ cue: { x: '1', y: 2 } }, { cue: { x: 1 } }, { cue: 'aqui' }, { pocket: 1.5 }, { pocket: '2' }]) {
+            expect(() => parseMinigameAction(move(extra))).toThrow('Jogada inválida')
+        }
+    })
+
     it('a sinuca vai à mesa e responde a tacada, saída e vez pulada', () => {
         const pool = newMatch('pool', 'm1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], roll, () => 0)
         const ana = { userId: 'ana', isGM: false }

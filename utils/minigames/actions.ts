@@ -82,7 +82,7 @@ export const GAMES = {
         name: 'Sinuca',
         min: POOL_MIN_SEATS,
         max: POOL_MAX_SEATS,
-        about: 'Um contra um, ou em duplas. Mire e dê a tacada: cada bola encaçapada vale um ponto; branca na caçapa é falta.'
+        about: 'Como o 8 Ball Pool: lisas contra listradas, falta dá a branca na mão e a bola 8, na caçapa cantada, decide. Um contra um, ou em duplas.'
     }
 } as const
 
@@ -136,10 +136,25 @@ function readSeen(body: Record<string, unknown>): Seen {
     return { matchId, version }
 }
 
+/** A branca posta, quando o navegador a manda */
+function readCue(value: unknown): Pick<PoolMove, 'cue'> {
+    if (value === undefined || value === null) return {}
+    const { x, y } = record(value)
+    if (!isNumber(x) || !isNumber(y)) throw badRequest('Jogada inválida')
+    return { cue: { x, y } }
+}
+
+/** A caçapa da bola 8, quando o navegador a manda */
+function readPocket(value: unknown): Pick<PoolMove, 'pocket'> {
+    if (value === undefined || value === null) return {}
+    if (typeof value !== 'number' || !Number.isInteger(value)) throw badRequest('Jogada inválida')
+    return { pocket: value }
+}
+
 function readMove(value: unknown): MinigameMove {
-    const { type, quantity, face, tile, side, notes, angle, power } = record(value)
+    const { type, quantity, face, tile, side, notes, angle, power, cue, pocket } = record(value)
     if (type === 'repeat' && Array.isArray(notes) && notes.length <= PIANO_MAX_NOTES && notes.every(isNote)) return { type, notes }
-    if (type === 'shoot' && isNumber(angle) && isNumber(power)) return { type, angle, power }
+    if (type === 'shoot' && isNumber(angle) && isNumber(power)) return { type, angle, power, ...readCue(cue), ...readPocket(pocket) }
     if (type === 'challenge' || type === 'draw' || type === 'pass' || type === 'hit' || type === 'stand') return { type }
     if (type === 'bid' && typeof quantity === 'number' && typeof face === 'number') return { type, quantity, face }
     if (type === 'play' && typeof tile === 'string' && (side === 'left' || side === 'right')) return { type, tile, side }

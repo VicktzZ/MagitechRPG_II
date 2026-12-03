@@ -310,11 +310,26 @@ testes de perícia para trapacear.
   volta, até 20; quem erra sai; vence o último (sozinho, joga até errar); pular a vez não elimina; dá para ouvir de novo até
   tocar a primeira tecla. A melodia da volta é pública (o navegador toca e envia o que foi repetido): dá para trapacear lendo a
   rede, aceito porque não há prêmio.
-- Regras da sinuca (**premissas a confirmar**): 2 jogadores ou 4 em duplas (pedido do dono, 03/12/2026: vence a dupla com mais
-  pontos), a branca e sete bolas iguais; cada bola vale um ponto e dá outra tacada; sem encaçapar, passa; branca na caçapa é
-  falta (volta à saída, o que caiu junto conta para a outra equipe, a vez passa); acabadas as bolas, vence quem tem mais. Nas
-  duplas a roda alterna as equipes (assentos pares contra ímpares; o `SetupForm` pergunta o parceiro do primeiro e ordena), quem
-  sai deixa a vez para o parceiro e a equipe só perde quando os dois saem; um contra um, quem sai perde. **A branca vem
+- Regras da sinuca (**refeitas em 03/12/2026 a pedido do dono: "igual ao 8 Ball Pool"; a tela foi conferida só em HTML estático, não num navegador contra os emuladores; as regras têm teste, 56 casos em `pool.test.ts`; premissas minhas marcadas**): a branca e 15 bolas (1 a 7 lisas, 9 a 15
+  listradas, 8 preta), triângulo com a 8 no centro e uma lisa e uma listrada nos cantos de trás (resto sorteado). **Abertura**: a
+  branca sai de atrás da linha (`HEAD_STRING`) e a abertura bate com `BREAK_SPEED` 600 (a 300 das tacadas comuns só 4% das
+  aberturas passavam, medido em 120; a 600 são 93%); vale se cai alguma bola ou 4 bolas batem na tabela, senão é falta; **a mesa
+  fica aberta** depois dela. **Mesa aberta**: a 1ª bola encaçapada numa tacada limpa define o grupo de quem jogou (se caem duas
+  de grupos diferentes, vale a primeira que caiu: premissa minha) e tocar na 8 primeiro é falta. **Tacada limpa**: a 1ª bola
+  tocada é do grupo de quem joga (ou a 8, depois de limpar o grupo) e algo cai ou bate na tabela depois do contato; encaçapar
+  bola do próprio grupo dá outra tacada, só do adversário passa a vez, e as bolas caídas ficam fora. **Falta** (branca na caçapa,
+  nada tocado, bola errada primeiro, nada cai nem bate na tabela, abertura fraca): o adversário joga com a **branca na mão**,
+  em qualquer ponto livre (`ballInHand`; na abertura só atrás da linha; `canPlaceCue`, longe das caçapas e sem tocar outra bola).
+  **Bola 8**: só depois de limpar o grupo, com a **caçapa cantada** (`pocket` na jogada, obrigatório); na cantada e sem falta
+  vence; antes da hora, em outra caçapa ou numa tacada com falta perde (`ending`: `eight`, `earlyEight`, `wrongPocket`,
+  `foulEight`). **A 8 na abertura volta ao centro e o jogo segue** (premissa minha: não perde nem reempacota; o app não tem
+  sorteio na jogada). Sem pontos: `PoolSeat.score` e `teamScore` saíram; o que se mostra é o grupo e quantas bolas faltam
+  (`teamRemaining`, `poolTeamStatus`). Estado novo na mesa: `breaking`, `groups` (por equipe), `ballInHand`, `last.reason/called/opening`,
+  `ending`. **Mesa de sinuca já aberta antes desta mudança (7 bolas, com `score`) não é desenhada pela tela nova** (`PoolView` mostra um aviso e, para o mestre, "Abrir outra mesa"). A tacada diz à regra a 1ª bola tocada, as bolas que bateram na tabela e a caçapa de cada queda (`ShotResult.firstHit`,
+  `railed`, `railAfterContact`, `pockets`); a bola numerada usa `poolBall` de `themes/tokens.ts` (reaproveita marcas existentes) e
+  a listrada é faixa colorida sobre o branco. Nas duplas a roda alterna as equipes (assentos pares contra ímpares; o `SetupForm`
+  pergunta o parceiro do primeiro e ordena), **a dupla divide o grupo**, quem sai deixa a vez para o parceiro e a equipe só perde
+  quando os dois saem; um contra um, quem sai perde. Pular a vez (mestre) tira a bola na mão, menos na abertura. **A branca vem
   rolando**: depois de bater em outra ela ainda leva 2/7 do que andava (`CUE_FOLLOW`); sem isso a batida de frente a matava no
   lugar e a tacada parecia cortada. A mira (`predictShot`, mesma física) segue a branca (tracejada)
   **só até a primeira batida**, tabela ou bola, e dali mostra um traço liso bem curto com a direção de saída; se a primeira batida é

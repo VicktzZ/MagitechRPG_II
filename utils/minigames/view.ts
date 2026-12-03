@@ -4,7 +4,7 @@ import { handValue, type BlackjackResult, type BlackjackSeat, type BlackjackTabl
 import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
 import type { PianoSeat, PianoTable } from './piano'
-import { POOL_MAX_SEATS, teamOf, teamScore, teamSeats, type PoolSeat, type PoolTable } from './pool'
+import { POOL_MAX_SEATS, targetOf, teamOf, teamRemaining, teamSeats, type PoolEnding, type PoolFoul, type PoolGroup, type PoolSeat, type PoolTable } from './pool'
 
 interface Seated {
     seats: ReadonlyArray<{ id: string; name: string }>
@@ -101,25 +101,66 @@ export function lastPianoSentence(table: PianoTable): string | null {
     return `${nameOf(table, last.seatId)} ${last.ok ? 'acertou' : 'errou e saiu'}`
 }
 
-/** O assento da sinuca: a dupla, se houver, e os pontos */
+export const POOL_GROUP_LABEL: Record<PoolGroup, string> = { solids: 'lisas', stripes: 'listradas' }
+
+/** O grupo de uma equipe e quantas bolas faltam: "lisas, 3 restantes", "bola 8" ou "mesa aberta" */
+export function poolTeamStatus(table: PoolTable, team: number): string {
+    const group = table.groups[team]
+    if (!group) return 'mesa aberta'
+    const left = teamRemaining(table, team)!
+    return left === 0 ? `${POOL_GROUP_LABEL[group]}, só a bola 8` : `${POOL_GROUP_LABEL[group]}, ${left} ${left === 1 ? 'restante' : 'restantes'}`
+}
+
+/** O assento da sinuca: a dupla, se houver, e o grupo da equipe */
 export function poolDetail(table: PoolTable, seat: PoolSeat): string {
-    const balls = `${seat.score} ${seat.score === 1 ? 'bola' : 'bolas'}`
     const team = isDoubles(table) ? `dupla ${teamOf(table, seat.id) + 1} · ` : ''
-    return `${seat.out ? 'fora · ' : ''}${team}${balls}`
+    return `${seat.out ? 'fora · ' : ''}${team}${poolTeamStatus(table, teamOf(table, seat.id))}`
 }
 
 /** O placar das duplas; um contra um não precisa, os assentos já o mostram */
 export const poolScoreboard = (table: PoolTable): string | null =>
-    isDoubles(table) ? `${teamName(table, 0)} ${teamScore(table, 0)} × ${teamScore(table, 1)} ${teamName(table, 1)}` : null
+    isDoubles(table) ? `${teamName(table, 0)} (${poolTeamStatus(table, 0)}) × (${poolTeamStatus(table, 1)}) ${teamName(table, 1)}` : null
 
-/** A última tacada em uma frase; na falta, o que caiu junto conta para o adversário */
+/** A dica de quem está olhando: o que mirar e o que vale */
+export function poolHint(table: PoolTable, userId: string): string {
+    if (table.status !== 'playing') return 'Partida encerrada'
+    if (!isSeated(table, userId) || table.turnId !== userId) {
+        return table.groups[0] || table.groups[1] ? 'Quem tem a vez mira e dá a tacada' : 'Mesa aberta: a primeira bola encaçapada define os grupos'
+    }
+    if (table.breaking) return 'Abertura: ponha a branca atrás da linha e abra o triângulo; é preciso encaçapar ou levar 4 bolas à tabela'
+    const target = targetOf(table, userId)
+    if (target === 'eight') return 'Só falta a bola 8: cante a caçapa e acerte nela'
+    if (target === 'open') return 'Mesa aberta: a primeira bola encaçapada define o seu grupo (a 8 não)'
+    return `Seu grupo: ${POOL_GROUP_LABEL[target]}. Encaçapar uma delas dá outra tacada`
+}
+
+const FOUL: Record<PoolFoul, string> = {
+    scratch: 'a branca caiu',
+    noContact: 'a branca não tocou em nenhuma bola',
+    wrongBall: 'a primeira bola tocada não era a da vez',
+    noRail: 'nenhuma bola caiu ou bateu na tabela depois do contato',
+    weakBreak: 'a abertura não encaçapou nem levou 4 bolas à tabela'
+}
+
+const ENDING: Record<PoolEnding, string> = {
+    eight: 'encaçapou a bola 8 e venceu',
+    earlyEight: 'encaçapou a bola 8 cedo demais e perdeu',
+    wrongPocket: 'encaçapou a bola 8 em outra caçapa e perdeu',
+    foulEight: 'encaçapou a bola 8 com falta e perdeu'
+}
+
+/** A última tacada em uma frase */
 export function lastPoolSentence(table: PoolTable): string | null {
     const last = table.last
     if (!last) return null
     const name = nameOf(table, last.seatId)
-    const count = last.pocketed.length
+    if (table.ending) return `${name} ${ENDING[table.ending]}`
+    const count = last.pocketed.filter(id => id !== 0).length
     const balls = count === 1 ? 'uma bola' : `${count} bolas`
-    if (last.foul) return `Falta de ${name}: a branca caiu${count ? ` e ${balls} contou para o adversário` : ''}`
+    if (last.foul) {
+        const fell = count ? ` e ${balls} ${count === 1 ? 'caiu' : 'caíram'}` : ''
+        return `Falta de ${name}: ${FOUL[last.reason ?? 'scratch']}${fell}. ${nameOf(table, table.turnId)} joga com a branca na mão`
+    }
     return count ? `${name} encaçapou ${balls}` : `${name} não encaçapou`
 }
 

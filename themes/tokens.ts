@@ -99,6 +99,22 @@ export const rarity = {
 } as const
 
 /**
+ * Cor de cada bola numerada da sinuca (1 a 7; a 9 a 15 repetem as cores com a faixa). Reaproveita marcas que já passam de 3:1
+ * sobre o pano; a 8 é a cor do fundo da página (borda clara na tela) e a branca é o texto principal.
+ */
+export const poolBall = {
+    1: rarity.Relíquia,
+    2: classMark.Especialista,
+    3: classMark.Combatente,
+    4: classMark.Bruxo,
+    5: rarity.Lendário,
+    6: classMark.Druida,
+    7: element.TERRA,
+    8: color.canvas,
+    cue: color.ink
+} as const
+
+/**
  * Famílias de fonte. Tech-arcano: Chakra Petch nos títulos, IBM Plex Sans no texto e IBM Plex Mono
  * nos números. Os arquivos e as licenças (OFL) ficam em `public/fonts`, carregados por `fonts.css`.
  */

@@ -169,11 +169,45 @@ describe('mesa de sinuca', () => {
     it('quem tem a vez mira e dá a tacada; o outro só vê a mesa', () => {
         const html = poolView(pool.table, 'ana')
         expect(html).toContain('Sinuca: sua vez')
-        expect(html).toContain('aria-label="Mesa de sinuca: a branca e 7 bolas"')
+        expect(html).toContain('aria-label="Mesa de sinuca: a branca e 15 bolas"')
         expect(html).toContain('Mira em graus')
         expect(html).toContain('Tacar')
-        expect(html).toContain('0 bolas')
+        expect(html).toContain('Aria: mesa aberta')
         expect(poolView(pool.table, 'bia')).not.toContain('Tacar')
+    })
+
+    it('na abertura mostra a linha de saída e deixa pôr a branca atrás dela', () => {
+        const html = poolView(pool.table, 'ana')
+        expect(html).toContain('data-kitchen')
+        expect(html).toContain('Pôr a branca (atrás da linha)')
+        expect(html).toContain('Abertura')
+        expect(poolView(pool.table, 'bia')).not.toContain('Pôr a branca')
+    })
+
+    it('desenha as 15 bolas: as listradas com faixa e as lisas inteiras', () => {
+        const html = poolView(pool.table, 'ana')
+        expect(html.match(/data-ball="/g)).toHaveLength(16)
+        expect(html.match(/<clipPath/g)).toHaveLength(7)
+    })
+
+    it('depois de uma falta, o adversário joga com a bola na mão; sem ela não há botão', () => {
+        const foul = applyPoolShot(pool, 'ana', { type: 'shoot', angle: -Math.PI / 2, power: 0.05 }).table
+        expect(foul.ballInHand).toBe('anywhere')
+        expect(poolView(foul, 'bia')).toContain('Pôr a branca (bola na mão)')
+        expect(poolView(foul, 'bia')).not.toContain('data-kitchen')
+        expect(poolView({ ...foul, ballInHand: null }, 'bia')).not.toContain('Pôr a branca')
+        expect(poolView(foul, 'ana')).toContain('Falta de Aria')
+    })
+
+    it('só falta a bola 8: pede a caçapa cantada e segura o Tacar', () => {
+        const last = { ...pool.table, breaking: false, ballInHand: null, groups: ['solids', 'stripes'] as PoolTable['groups'], balls: [pool.table.balls[0]!, { id: 8, x: 150, y: 50, pocketed: false }, { id: 9, x: 30, y: 30, pocketed: false }] }
+        const html = poolView(last, 'ana')
+        expect(html).toContain('Caçapa da bola 8')
+        expect(html).toContain('Inf. dir.')
+        expect(html).toMatch(/<button[^>]*disabled[^>]*>Tacar/)
+        expect(html).toContain('só a bola 8')
+        expect(poolView(last, 'bia')).not.toContain('Caçapa da bola 8')
+        expect(poolView({ ...last, balls: [...last.balls, { id: 3, x: 60, y: 30, pocketed: false }] }, 'ana')).not.toContain('Caçapa da bola 8')
     })
 
     it('em duplas mostra o placar das duplas e quem venceu junto', () => {
@@ -183,8 +217,10 @@ describe('mesa de sinuca', () => {
             () => 0
         )
         const html = poolView(four.table, 'ana')
-        expect(html).toContain('Aria e Caio 0 × 0 Borin e Dana')
-        expect(html).toContain('dupla 2 · 0 bolas')
+        expect(html).toContain('Aria e Caio (mesa aberta) × (mesa aberta) Borin e Dana')
+        expect(html).toContain('dupla 2 · mesa aberta')
+        const grouped = { ...four.table, breaking: false, groups: ['solids', 'stripes'] as PoolTable['groups'] }
+        expect(poolView(grouped, 'ana')).toContain('Aria e Caio (lisas, 7 restantes) × (listradas, 7 restantes) Borin e Dana')
         const done = removePoolSeat(removePoolSeat(four, 'bia'), 'dana').table
         expect(poolView(done, 'caio')).toContain('Sinuca: sua dupla venceu')
         expect(poolView(done, 'bia')).toContain('Sinuca: Aria e Caio venceram')
@@ -213,11 +249,24 @@ describe('mesa de sinuca', () => {
         expect(alone).not.toContain('data-path="target"')
     })
 
+    it('uma mesa gravada com as regras antigas não quebra a tela e deixa o mestre abrir outra', () => {
+        const { groups: _groups, ...old } = pool.table
+        const legacy = old as unknown as PoolTable
+        const as = (isGM: boolean) => render(<PoolView table={legacy} userId="ana" isGM={isGM} busy={false} send={nothing} onNewMatch={nothing} />)
+        expect(as(true)).toContain('Abrir outra mesa')
+        expect(as(false)).toContain('Peça ao mestre')
+        expect(as(true)).not.toContain('Tacar')
+    })
+
     it('conta a última tacada e quem venceu', () => {
         const done = removePoolSeat(pool, 'ana').table
         expect(poolView(done, 'bia')).toContain('Sinuca: você venceu')
         const shot = applyPoolShot(pool, 'ana', { type: 'shoot', angle: Math.PI / 2, power: 0.05 }).table
-        expect(poolView(shot, 'bia')).toContain('Aria não encaçapou')
+        expect(poolView(shot, 'bia')).toContain('Falta de Aria: a branca não tocou em nenhuma bola')
+        const clean = { ...shot, last: { ...shot.last!, foul: false, reason: null, pocketed: [] } }
+        expect(poolView(clean, 'bia')).toContain('Aria não encaçapou')
+        const won = { ...pool.table, status: 'finished' as const, winnerId: 'ana', ending: 'eight' as const, last: { ...shot.last!, foul: false, reason: null } }
+        expect(poolView(won, 'bia')).toContain('Aria encaçapou a bola 8 e venceu')
     })
 })
 
