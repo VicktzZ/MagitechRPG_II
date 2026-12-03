@@ -2,10 +2,10 @@ import { randomInt, randomUUID } from 'crypto';
 import { forbidden, handleRouteError, readJsonBody, requireCampaignMember, requireUser } from '@utils/api';
 import { adminGetDoc } from '@utils/firestore/adminDocs';
 import { closeTable, openTable, playTable } from '@utils/firestore/minigames';
-import { assertSeatIds, parseMinigameAction, runAction } from '@utils/minigames/actions';
-import { startMatch } from '@utils/minigames/liarsDice';
+import { assertSeatIds, newMatch, parseMinigameAction, runAction } from '@utils/minigames/actions';
 
 const d6 = () => randomInt(1, 7);
+const pick = (n: number) => randomInt(n);
 
 /** O nome de quem senta: o do personagem na campanha */
 async function seatName(charsheetId: string | undefined): Promise<string> {
@@ -38,7 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 id,
                 name: id === user.id ? action.gmName : await seatName(campaign.players?.find(player => player.userId === id)?.charsheetId)
             })));
-            const table = await openTable(campaign.id, () => startMatch(randomUUID(), seats, d6));
+            const table = await openTable(campaign.id, () => newMatch(action.game, randomUUID(), seats, d6, pick));
             return Response.json({ success: true, table });
         }
 

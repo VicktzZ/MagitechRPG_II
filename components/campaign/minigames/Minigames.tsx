@@ -10,17 +10,21 @@ import {
     DialogContent,
     DialogTitle,
     IconButton,
+    ListItemIcon,
+    ListItemText,
+    MenuItem,
     useMediaQuery,
     type SxProps,
     type Theme
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import type { MinigameAction } from '@utils/minigames/actions'
+import { GAMES, type MinigameAction } from '@utils/minigames/actions'
 import { isSeated, tableHeadline } from '@utils/minigames/view'
 import { createContext, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { command } from '../search/commands'
 import { gmBarCommands } from '../search/gmBarCommands'
 import { SearchSource } from '../search/SearchProvider'
+import DominoView from './DominoView'
 import LiarsDiceView from './LiarsDiceView'
 import SetupForm from './SetupForm'
 
@@ -48,7 +52,7 @@ function firstTime(campaignId: string, matchId: string): boolean {
 /** A mesa de minijogo da campanha: um listener e um diálogo só, iguais para o mestre e o jogador */
 export function MinigamesProvider({ isGM, userId, children }: { isGM: boolean; userId: string; children: ReactNode }): ReactElement {
     const { campaign, charsheets } = useCampaignContext()
-    const { table, dice, busy, send } = useMinigame(campaign.id)
+    const { table, dice, tiles, busy, send } = useMinigame(campaign.id)
     const [isOpen, setIsOpen] = useState(false)
     // o mestre pediu uma partida nova por cima de uma encerrada
     const [choosing, setChoosing] = useState(false)
@@ -86,6 +90,15 @@ export function MinigamesProvider({ isGM, userId, children }: { isGM: boolean; u
     const open = (): void => {
         setIsOpen(true)
     }
+    const viewProps = {
+        userId,
+        isGM,
+        busy,
+        send: act,
+        onNewMatch: (): void => {
+            setChoosing(true)
+        }
+    }
 
     return (
         <MinigamesContext.Provider value={{ table, userId, open }}>
@@ -99,22 +112,11 @@ export function MinigamesProvider({ isGM, userId, children }: { isGM: boolean; u
                 </DialogTitle>
                 <DialogContent>
                     {setup ? (
-                        <SetupForm players={players} gmId={userId} busy={busy} onStart={act} />
+                        <SetupForm players={players} gmId={userId} busy={busy} onStart={act} initialGame={table?.game} />
+                    ) : table?.game === 'domino' ? (
+                        <DominoView key={table.id} table={table} tiles={tiles} {...viewProps} />
                     ) : (
-                        table && (
-                            <LiarsDiceView
-                                key={table.id}
-                                table={table}
-                                dice={dice}
-                                userId={userId}
-                                isGM={isGM}
-                                busy={busy}
-                                send={act}
-                                onNewMatch={() => {
-                                    setChoosing(true)
-                                }}
-                            />
-                        )
+                        table && <LiarsDiceView key={table.id} table={table} dice={dice} {...viewProps} />
                     )}
                 </DialogContent>
             </Dialog>
@@ -128,12 +130,13 @@ export function MinigameDockCard(): ReactElement | null {
     if (!minigames?.table || !isSeated(minigames.table, minigames.userId)) return null
     const { table, userId, open } = minigames
     const myTurn = table.status === 'playing' && table.turnId === userId
+    const title = `Mesa de ${GAMES[table.game].name.toLowerCase()}`
 
     return (
         <>
             <SearchSource
                 source="minigame:table"
-                build={() => [command('minigame:table', 'Ir para', 'Mesa de dados de blefe', open, { suggested: true })]}
+                build={() => [command('minigame:table', 'Ir para', title, open, { suggested: true })]}
             />
             <Button
                 variant={myTurn ? 'contained' : 'outlined'}
@@ -148,13 +151,55 @@ export function MinigameDockCard(): ReactElement | null {
     )
 }
 
-/** O botão "Minijogos" da barra do mestre, com o atalho no Ctrl+K */
-export function GmMinigamesButton({ sx }: { sx?: SxProps<Theme> }): ReactElement | null {
+/** O que o botão da barra e o item do "Mais ações" têm em comum */
+function useGmEntry(): { open: () => void; disabled: boolean; running: ReactElement | null } | null {
     const minigames = useContext(MinigamesContext)
     const { campaign } = useCampaignContext()
     if (!minigames) return null
     const { table, open } = minigames
-    const disabled = campaign.status === 'finished' && !table
+    return {
+        open,
+        disabled: campaign.status === 'finished' && !table,
+        running:
+            table?.status === 'playing' ? (
+                <Chip
+                    label="Em andamento"
+                    size="small"
+                    sx={{ ml: 1, height: 20, bgcolor: theme => alpha(theme.palette.success.main, 0.14), color: 'success.main' }}
+                />
+            ) : null
+    }
+}
+
+/** "Minijogos" dentro do "Mais ações" do mestre */
+export function GmMinigamesMenuItem({ onPick }: { onPick: () => void }): ReactElement | null {
+    const entry = useGmEntry()
+    if (!entry) return null
+
+    return (
+        <MenuItem
+            disabled={entry.disabled}
+            onClick={() => {
+                onPick()
+                entry.open()
+            }}
+        >
+            <ListItemIcon>
+                <Casino fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>
+                Minijogos
+                {entry.running}
+            </ListItemText>
+        </MenuItem>
+    )
+}
+
+/** O botão "Minijogos" da barra do mestre, com o atalho no Ctrl+K */
+export function GmMinigamesButton({ sx }: { sx?: SxProps<Theme> }): ReactElement | null {
+    const entry = useGmEntry()
+    if (!entry) return null
+    const { open, disabled, running } = entry
 
     return (
         <>
@@ -162,19 +207,13 @@ export function GmMinigamesButton({ sx }: { sx?: SxProps<Theme> }): ReactElement
                 source="gm:minigames"
                 build={() =>
                     gmBarCommands([
-                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe mesa taverna', hidden: disabled }
+                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe dominó domino mesa taverna', hidden: disabled }
                     ])
                 }
             />
             <Button variant="outlined" color="secondary" startIcon={<Casino />} onClick={open} disabled={disabled} sx={sx}>
                 Minijogos
-                {table?.status === 'playing' && (
-                    <Chip
-                        label="Em andamento"
-                        size="small"
-                        sx={{ ml: 1, height: 20, bgcolor: theme => alpha(theme.palette.success.main, 0.14), color: 'success.main' }}
-                    />
-                )}
+                {running}
             </Button>
         </>
     )

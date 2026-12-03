@@ -1,5 +1,5 @@
 /** O pedido que chega à rota dos minijogos: leitura do corpo, quem pode sentar e quem pode fazer o quê */
-import { assertSeatIds, parseMinigameAction, runAction } from '../actions'
+import { assertSeatIds, newMatch, parseMinigameAction, runAction } from '../actions'
 import { startMatch } from '../liarsDice'
 
 const roll = () => 3
@@ -18,7 +18,12 @@ const seen = { matchId: 'm1', version: 1 }
 
 describe('parseMinigameAction', () => {
     it('lê cada pedido e joga fora o que sobra', () => {
-        expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: '  Velho Tom  ', extra: 1 })).toEqual({ type: 'start', seats: ['ana', 'gm'], gmName: 'Velho Tom' })
+        expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: '  Velho Tom  ', extra: 1 })).toEqual({ type: 'start', game: 'liarsDice', seats: ['ana', 'gm'], gmName: 'Velho Tom' })
+        expect(parseMinigameAction({ type: 'start', game: 'domino', seats: ['ana', 'gm'] })).toMatchObject({ game: 'domino' })
+        const play = { type: 'play', tile: '2-3', side: 'left' }
+        expect(parseMinigameAction({ type: 'move', ...seen, move: { ...play, extra: 1 } })).toEqual({ type: 'move', ...seen, move: play })
+        expect(parseMinigameAction({ type: 'move', ...seen, move: { type: 'draw' } })).toMatchObject({ move: { type: 'draw' } })
+        expect(parseMinigameAction({ type: 'move', ...seen, move: { type: 'pass' } })).toMatchObject({ move: { type: 'pass' } })
         expect(parseMinigameAction({ type: 'move', ...seen, move: { ...bid, extra: 1 } })).toEqual({ type: 'move', ...seen, move: bid })
         expect(parseMinigameAction({ type: 'move', ...seen, move: { type: 'challenge' } })).toEqual({ type: 'move', ...seen, move: { type: 'challenge' } })
         expect(parseMinigameAction({ type: 'skip', ...seen })).toEqual({ type: 'skip', ...seen })
@@ -46,7 +51,10 @@ describe('parseMinigameAction', () => {
         { type: 'move', ...seen, move: { type: 'bid', quantity: '2', face: 3 } },
         { type: 'move', move: bid },
         { type: 'skip', matchId: 'm1', version: '1' },
-        { type: 'leave', seatId: 7 }
+        { type: 'leave', seatId: 7 },
+        { type: 'start', game: 'truco', seats: ['ana', 'bia'] },
+        { type: 'move', ...seen, move: { type: 'play', tile: '2-3', side: 'up' } },
+        { type: 'move', ...seen, move: { type: 'play', side: 'left' } }
     ])('recusa %j', body => {
         expect(() => parseMinigameAction(body)).toThrow()
     })
@@ -90,6 +98,16 @@ describe('runAction', () => {
     it('só o mestre passa a vez', () => {
         expect(() => run({ type: 'skip', ...seen }, 'bia')).toThrow('mestre')
         expect(run({ type: 'skip', ...seen }, 'gm', true).table.turnId).toBe('bia')
+    })
+
+    it('cada jogo só aceita as jogadas dele', () => {
+        expect(() => run({ type: 'move', ...seen, move: { type: 'draw' } }, 'ana')).toThrow('Jogada inválida')
+        const domino = newMatch('domino', 'm1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], roll, n => n - 1)
+        const turn = domino.table.turnId
+        expect(() => runAction(domino, { type: 'move', ...seen, move: bid }, { userId: turn, isGM: false }, roll)).toThrow('Jogada inválida')
+        const skipped = runAction(domino, { type: 'skip', ...seen }, { userId: 'gm', isGM: true }, roll)
+        expect(skipped.table.turnId).not.toBe(turn)
+        expect(runAction(domino, { type: 'leave' }, { userId: 'ana', isGM: false }, roll).table).toMatchObject({ status: 'finished', winnerId: 'bia' })
     })
 
     it('cada um sai por si; só o mestre tira os outros', () => {
