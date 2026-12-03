@@ -38,6 +38,24 @@ describe('parseMinigameAction', () => {
         for (const notes of ['01', [8], [-1], [1.5], ['1'], Array(21).fill(0)]) expect(() => parseMinigameAction(move(notes))).toThrow()
     })
 
+    it('a tacada da sinuca precisa de mira e força em número', () => {
+        const move = (angle: unknown, power: unknown) => ({ type: 'move', ...seen, move: { type: 'shoot', angle, power } })
+        expect(parseMinigameAction(move(1.5, 0.5))).toMatchObject({ move: { type: 'shoot', angle: 1.5, power: 0.5 } })
+        for (const [angle, power] of [['1', 0.5], [1, null], [Number.NaN, 0.5], [1, Infinity]]) {
+            expect(() => parseMinigameAction(move(angle, power))).toThrow('Jogada inválida')
+        }
+    })
+
+    it('a sinuca vai à mesa e responde a tacada, saída e vez pulada', () => {
+        const pool = newMatch('pool', 'm1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], roll, () => 0)
+        const ana = { userId: 'ana', isGM: false }
+        const shot = runAction(pool, { type: 'move', ...seen, move: { type: 'shoot', angle: Math.PI / 2, power: 0.05 } }, ana, roll)
+        expect(shot.table).toMatchObject({ game: 'pool', turnId: 'bia', version: 2 })
+        expect(() => runAction(pool, { type: 'move', ...seen, move: bid }, ana, roll)).toThrow('Jogada inválida')
+        expect(runAction(pool, { type: 'skip', ...seen }, { userId: 'gm', isGM: true }, roll).table.turnId).toBe('bia')
+        expect(runAction(pool, { type: 'leave' }, ana, roll).table).toMatchObject({ status: 'finished', winnerId: 'bia' })
+    })
+
     it('o nome do mestre à mesa tem padrão e tamanho máximo', () => {
         expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'] })).toMatchObject({ gmName: 'Taverneiro' })
         expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: 'x'.repeat(99) })).toMatchObject({ gmName: 'x'.repeat(40) })

@@ -3,6 +3,7 @@ import { applyBlackjackMove, dealBlackjack, type BlackjackTable } from '@utils/m
 import { startDomino, type DominoTable } from '@utils/minigames/domino'
 import { repeatMelody, startPiano, type PianoTable } from '@utils/minigames/piano'
 import { applyMove, startMatch } from '@utils/minigames/liarsDice'
+import { applyPoolShot, removePoolSeat, startPool, type PoolTable } from '@utils/minigames/pool'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import theme from '../../../themes/theme'
@@ -10,6 +11,7 @@ import BlackjackView from '../minigames/BlackjackView'
 import DominoView from '../minigames/DominoView'
 import LiarsDiceView from '../minigames/LiarsDiceView'
 import PianoView from '../minigames/PianoView'
+import PoolView from '../minigames/PoolView'
 import SetupForm from '../minigames/SetupForm'
 
 const render = (element: ReactElement): string =>
@@ -156,6 +158,29 @@ describe('mesa do piano', () => {
         expect(html).toContain('Piano: você venceu')
         expect(html).toContain('fora · ainda não repetiu')
         expect(html).not.toContain('Ouvir a melodia')
+    })
+})
+
+describe('mesa de sinuca', () => {
+    const pool = startPool('s1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], () => 0)
+    const poolView = (table: PoolTable, userId: string) =>
+        render(<PoolView table={table} userId={userId} isGM={false} busy={false} send={nothing} onNewMatch={nothing} />)
+
+    it('quem tem a vez mira e dá a tacada; o outro só vê a mesa', () => {
+        const html = poolView(pool.table, 'ana')
+        expect(html).toContain('Sinuca: sua vez')
+        expect(html).toContain('aria-label="Mesa de sinuca: a branca e 7 bolas"')
+        expect(html).toContain('Mira em graus')
+        expect(html).toContain('Tacar')
+        expect(html).toContain('0 bolas')
+        expect(poolView(pool.table, 'bia')).not.toContain('Tacar')
+    })
+
+    it('conta a última tacada e quem venceu', () => {
+        const done = removePoolSeat(pool, 'ana').table
+        expect(poolView(done, 'bia')).toContain('Sinuca: você venceu')
+        const shot = applyPoolShot(pool, 'ana', { type: 'shoot', angle: Math.PI / 2, power: 0.05 }).table
+        expect(poolView(shot, 'bia')).toContain('Aria não encaçapou')
     })
 })
 

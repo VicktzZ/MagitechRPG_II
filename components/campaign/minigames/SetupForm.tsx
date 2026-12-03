@@ -86,7 +86,7 @@ export default function SetupForm({ players, gmId, busy, onStart, initialGame = 
             )}
             <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1}>
                 <Typography role="status" color={valid ? 'text.secondary' : 'warning.light'}>
-                    {`${seats.length} na mesa (de ${min} a ${max})`}
+                    {`${seats.length} na mesa (${min === max ? `precisa de ${min}` : `de ${min} a ${max}`})`}
                 </Typography>
                 <Button
                     variant="contained"
