@@ -1,11 +1,12 @@
 'use client'
 
-import { Box, Button, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { diceFont } from '@themes/tokens'
 import type { MinigameAction } from '@utils/minigames/actions'
 import { totalDice, type LiarsDiceTable } from '@utils/minigames/liarsDice'
 import { canBid, isSeated, lowestBid, nameOf, revealSentence, tableHeadline } from '@utils/minigames/view'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useState, type ReactElement } from 'react'
+import { Headline, Panel, SeatList, TableFooter } from './TableParts'
 
 const FACES = [1, 2, 3, 4, 5, 6]
 
@@ -18,17 +19,6 @@ function Die({ value, highlight }: { value: number; highlight?: boolean }): Reac
             sx={{ fontFamily: diceFont(6), fontSize: 40, lineHeight: 1, color: highlight ? 'primary.main' : 'text.primary' }}
         >
             {value}
-        </Box>
-    )
-}
-
-function Panel({ title, children }: { title: string; children: ReactNode }): ReactElement {
-    return (
-        <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-                {title}
-            </Typography>
-            {children}
         </Box>
     )
 }
@@ -123,8 +113,6 @@ export interface LiarsDiceViewProps {
 }
 
 export default function LiarsDiceView({ table, dice, userId, isGM, busy, send, onNewMatch }: LiarsDiceViewProps): ReactElement {
-    // encerrar uma partida em andamento pede um segundo clique
-    const [closing, setClosing] = useState(false)
     const playing = table.status === 'playing'
     const mine = table.seats.find(seat => seat.id === userId)
     const sentence = revealSentence(table)
@@ -137,57 +125,21 @@ export default function LiarsDiceView({ table, dice, userId, isGM, busy, send, o
 
     return (
         <Stack spacing={1.5}>
-            <Box role="status" aria-live="polite">
-                <Typography variant="h5" component="p">
-                    {tableHeadline(table, userId)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    {`Rodada ${table.round} · ${totalDice(table.seats)} dados na mesa`}
-                </Typography>
-            </Box>
+            <Headline title={tableHeadline(table, userId)} subtitle={`Rodada ${table.round} · ${totalDice(table.seats)} dados na mesa`} />
 
-            <Stack component="ul" spacing={0.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                {table.seats.map(seat => {
-                    const turn = playing && seat.id === table.turnId
-                    return (
-                        <Box
-                            component="li"
-                            key={seat.id}
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                                gap: 1,
-                                px: 1.5,
-                                py: 0.75,
-                                borderLeft: '3px solid',
-                                borderColor: turn ? 'primary.main' : 'divider'
-                            }}
-                        >
-                            <Typography sx={{ flex: 1, minWidth: 120 }} color={seat.dice > 0 ? 'text.primary' : 'text.secondary'}>
-                                {seat.id === userId ? `${seat.name} · você` : seat.name}
-                            </Typography>
-                            {turn && <Chip size="small" color="primary" variant="outlined" label="Vez" />}
-                            <Typography variant="body2" color="text.secondary">
-                                {seat.dice === 0 ? 'fora' : seat.dice === 1 ? '1 dado' : `${seat.dice} dados`}
-                            </Typography>
-                            {isGM && playing && seat.dice > 0 && seat.id !== userId && (
-                                <Button
-                                    size="small"
-                                    color="secondary"
-                                    disabled={busy}
-                                    aria-label={`Tirar ${seat.name}`}
-                                    onClick={() => {
-                                        send({ type: 'leave', seatId: seat.id })
-                                    }}
-                                >
-                                    Tirar
-                                </Button>
-                            )}
-                        </Box>
-                    )
-                })}
-            </Stack>
+            <SeatList
+                table={table}
+                seats={table.seats.map(seat => ({
+                    id: seat.id,
+                    name: seat.name,
+                    detail: seat.dice === 0 ? 'fora' : seat.dice === 1 ? '1 dado' : `${seat.dice} dados`,
+                    out: seat.dice === 0
+                }))}
+                userId={userId}
+                isGM={isGM}
+                busy={busy}
+                send={send}
+            />
 
             {playing && (
                 <Panel title={bid ? `Lance de ${nameOf(table, bid.seatId)}` : 'Sem lance nesta rodada'}>
@@ -228,48 +180,14 @@ export default function LiarsDiceView({ table, dice, userId, isGM, busy, send, o
                 <BidForm key={table.version} table={table} userId={userId} busy={busy} send={send} />
             )}
 
-            <Stack direction="row" flexWrap="wrap" justifyContent="flex-end" gap={1}>
-                {playing && mine && mine.dice > 0 && (
-                    <Button
-                        color="secondary"
-                        disabled={busy}
-                        onClick={() => {
-                            send({ type: 'leave' })
-                        }}
-                    >
-                        Sair da mesa
-                    </Button>
-                )}
-                {isGM && playing && (
-                    <Button
-                        color="secondary"
-                        disabled={busy}
-                        onClick={() => {
-                            send({ type: 'skip', matchId: table.id, version: table.version })
-                        }}
-                    >
-                        Pular a vez
-                    </Button>
-                )}
-                {isGM && !playing && (
-                    <Button variant="contained" onClick={onNewMatch}>
-                        Nova partida
-                    </Button>
-                )}
-                {isGM && (
-                    <Button
-                        color="error"
-                        variant={closing ? 'contained' : 'text'}
-                        disabled={busy}
-                        onClick={() => {
-                            if (closing || !playing) send({ type: 'close' })
-                            else setClosing(true)
-                        }}
-                    >
-                        {closing && playing ? 'Encerrar mesmo' : 'Encerrar mesa'}
-                    </Button>
-                )}
-            </Stack>
+            <TableFooter
+                table={table}
+                canLeave={Boolean(mine && mine.dice > 0)}
+                isGM={isGM}
+                busy={busy}
+                send={send}
+                onNewMatch={onNewMatch}
+            />
         </Stack>
     )
 }

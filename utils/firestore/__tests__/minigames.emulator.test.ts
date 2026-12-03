@@ -7,6 +7,7 @@ import { generateKeyPairSync } from 'crypto'
 import admin from 'firebase-admin'
 import type * as Minigames from '../minigames'
 import { runAction } from '../../minigames/actions'
+import { startDomino, type DominoMatch } from '../../minigames/domino'
 import { startMatch, type LiarsDiceMatch } from '../../minigames/liarsDice'
 import { initFirebaseAdmin } from '../../initializeFireOrm'
 
@@ -95,6 +96,28 @@ describeEmulator('mesa de minijogo', () => {
 
         await minigames.openTable(campaignId, deal('m2', 'ana', 'bia'))
         expect(await handIds()).toEqual(['ana', 'bia'])
+    })
+
+    it('dominó: monte guardado à parte, jogada gravada e limpeza ao fechar', async () => {
+        const secret = async () => await tableDoc().collection('secret').doc('state').get()
+        await minigames.openTable(campaignId, () => startDomino('d1', seats('ana', 'bia'), size => size - 1))
+
+        expect((await tableDoc().get()).data()).toMatchObject({ game: 'domino', boneyard: 14 })
+        expect((await secret()).data()?.['boneyard']).toHaveLength(14)
+        expect((await hand('ana'))?.['tiles']).toHaveLength(7)
+
+        const { turnId } = (await tableDoc().get()).data() as { turnId: string }
+        const mine = (await hand(turnId))?.['tiles'] as string[]
+        const after = await minigames.playTable<DominoMatch>(campaignId, match =>
+            runAction(match, { type: 'move', matchId: 'd1', version: 1, move: { type: 'play', tile: mine[0]!, side: 'right' } }, { userId: turnId, isGM: false }, roll)
+        )
+        expect(after.board).toEqual([mine[0]])
+        expect((await hand(turnId))?.['tiles']).toHaveLength(6)
+        expect((await secret()).data()?.['boneyard']).toHaveLength(14)
+
+        await minigames.closeTable(campaignId)
+        expect((await secret()).exists).toBe(false)
+        expect(await handIds()).toEqual([])
     })
 
     it('jogar sem mesa é 404', async () => {

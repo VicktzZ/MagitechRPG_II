@@ -1,10 +1,16 @@
-/** O que a tela deduz da mesa pública dos dados de blefe. As regras são as de `liarsDice.ts` */
+/** O que a tela deduz da mesa pública. As regras são as de `liarsDice.ts` e `domino.ts` */
+import { GAMES, type MinigameTable } from './actions'
+import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
 
-export const nameOf = (table: LiarsDiceTable, seatId: string | null): string =>
+interface Seated {
+    seats: ReadonlyArray<{ id: string; name: string }>
+}
+
+export const nameOf = (table: Seated, seatId: string | null): string =>
     table.seats.find(seat => seat.id === seatId)?.name ?? 'Alguém'
 
-export const isSeated = (table: LiarsDiceTable, userId: string): boolean => table.seats.some(seat => seat.id === userId)
+export const isSeated = (table: Seated, userId: string): boolean => table.seats.some(seat => seat.id === userId)
 
 export function canBid(table: LiarsDiceTable, quantity: number, face: number): boolean {
     return quantity >= 1 && quantity <= totalDice(table.seats) && face >= 1 && face <= 6 && isHigherBid(table.bid, quantity, face)
@@ -18,11 +24,13 @@ export function lowestBid(table: LiarsDiceTable): { quantity: number; face: numb
     return canBid(table, next.quantity, next.face) ? next : null
 }
 
-export function tableHeadline(table: LiarsDiceTable, userId: string): string {
+export function tableHeadline(table: MinigameTable, userId: string): string {
+    const game = GAMES[table.game].name
     if (table.status === 'finished') {
-        return `Dados de blefe: ${table.winnerId === userId ? 'você venceu' : `${nameOf(table, table.winnerId)} venceu`}`
+        if (!table.winnerId) return `${game}: empate`
+        return `${game}: ${table.winnerId === userId ? 'você venceu' : `${nameOf(table, table.winnerId)} venceu`}`
     }
-    return `Dados de blefe: ${table.turnId === userId ? 'sua vez' : `vez de ${nameOf(table, table.turnId)}`}`
+    return `${game}: ${table.turnId === userId ? 'sua vez' : `vez de ${nameOf(table, table.turnId)}`}`
 }
 
 /** A última dúvida em uma frase */
@@ -31,4 +39,17 @@ export function revealSentence(table: LiarsDiceTable): string | null {
     if (!reveal) return null
     const { challengerId, bidderId, quantity, face, count, loserId } = reveal
     return `${nameOf(table, challengerId)} duvidou de ${nameOf(table, bidderId)} (${quantity} × face ${face}): havia ${count}. ${nameOf(table, loserId)} perde um dado.`
+}
+
+/** Uma peça de dominó por extenso */
+export const tileLabel = (tile: string): string => tile.replace('-', ' e ')
+
+/** A última jogada do dominó em uma frase; a peça comprada é segredo */
+export function lastDominoSentence(table: DominoTable): string | null {
+    const last = table.last
+    if (!last) return null
+    const name = nameOf(table, last.seatId)
+    if (last.kind === 'draw') return `${name} comprou do monte`
+    if (last.kind === 'pass') return `${name} passou a vez`
+    return `${name} jogou ${tileLabel(last.tile ?? '')}`
 }

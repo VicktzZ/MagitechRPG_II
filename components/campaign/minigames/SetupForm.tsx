@@ -1,8 +1,7 @@
 'use client'
 
-import { Button, Checkbox, FormControlLabel, FormGroup, Stack, TextField, Typography } from '@mui/material'
-import { DEFAULT_GM_SEAT_NAME, MAX_GM_SEAT_NAME, type MinigameAction } from '@utils/minigames/actions'
-import { MAX_SEATS, MIN_SEATS } from '@utils/minigames/liarsDice'
+import { Button, Checkbox, FormControlLabel, FormGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { DEFAULT_GM_SEAT_NAME, GAMES, MAX_GM_SEAT_NAME, type GameId, type MinigameAction } from '@utils/minigames/actions'
 import { useState, type ReactElement } from 'react'
 
 interface SetupFormProps {
@@ -10,10 +9,13 @@ interface SetupFormProps {
     gmId: string
     busy: boolean
     onStart: (action: MinigameAction) => void
+    /** O jogo que já vem escolhido: o da última mesa */
+    initialGame?: GameId
 }
 
-/** O mestre escolhe quem senta à mesa dos dados de blefe */
-export default function SetupForm({ players, gmId, busy, onStart }: SetupFormProps): ReactElement {
+/** O mestre escolhe o jogo e quem senta à mesa */
+export default function SetupForm({ players, gmId, busy, onStart, initialGame = 'liarsDice' }: SetupFormProps): ReactElement {
+    const [game, setGame] = useState<GameId>(initialGame)
     // guarda quem ficou de fora: quem entra na lista com o formulário aberto já vem marcado
     const [out, setOut] = useState<string[]>([])
     const [gmSits, setGmSits] = useState(false)
@@ -22,13 +24,27 @@ export default function SetupForm({ players, gmId, busy, onStart }: SetupFormPro
         ...players.filter(player => !out.includes(player.userId)).map(player => player.userId),
         ...(gmSits ? [gmId] : [])
     ]
-    const valid = seats.length >= MIN_SEATS && seats.length <= MAX_SEATS
+    const { min, max, about } = GAMES[game]
+    const valid = seats.length >= min && seats.length <= max
 
     return (
         <Stack spacing={1.5}>
-            <Typography color="text.secondary">
-                Dados de blefe: cada um rola os seus dados escondidos, dá um lance sobre a mesa inteira ou duvida do anterior.
-            </Typography>
+            <ToggleButtonGroup
+                exclusive
+                size="small"
+                aria-label="Jogo"
+                value={game}
+                onChange={(_, value: GameId | null) => {
+                    if (value) setGame(value)
+                }}
+            >
+                {(Object.keys(GAMES) as GameId[]).map(id => (
+                    <ToggleButton key={id} value={id} sx={{ minHeight: 44 }}>
+                        {GAMES[id].name}
+                    </ToggleButton>
+                ))}
+            </ToggleButtonGroup>
+            <Typography color="text.secondary">{about}</Typography>
             <FormGroup>
                 {players.map(player => (
                     <FormControlLabel
@@ -70,13 +86,13 @@ export default function SetupForm({ players, gmId, busy, onStart }: SetupFormPro
             )}
             <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1}>
                 <Typography role="status" color={valid ? 'text.secondary' : 'warning.light'}>
-                    {`${seats.length} na mesa (de ${MIN_SEATS} a ${MAX_SEATS})`}
+                    {`${seats.length} na mesa (de ${min} a ${max})`}
                 </Typography>
                 <Button
                     variant="contained"
                     disabled={busy || !valid}
                     onClick={() => {
-                        onStart({ type: 'start', seats, gmName })
+                        onStart({ type: 'start', game, seats, gmName })
                     }}
                 >
                     Começar

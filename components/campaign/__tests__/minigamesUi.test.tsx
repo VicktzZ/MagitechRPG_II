@@ -1,8 +1,10 @@
 import { ThemeProvider } from '@mui/material'
+import { startDomino, type DominoTable } from '@utils/minigames/domino'
 import { applyMove, startMatch } from '@utils/minigames/liarsDice'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import theme from '../../../themes/theme'
+import DominoView from '../minigames/DominoView'
 import LiarsDiceView from '../minigames/LiarsDiceView'
 import SetupForm from '../minigames/SetupForm'
 
@@ -82,6 +84,68 @@ describe('mesa dos dados de blefe', () => {
         expect(html).toContain('Aria')
         expect(html).toContain('Eu também jogo')
         expect(html).toContain('2 na mesa')
+        expect(html).toContain('Dominó')
         expect(html).toContain('Começar')
+    })
+
+    it('o dominó vem escolhido depois de uma mesa de dominó, com o limite dele', () => {
+        const players = ['a', 'b', 'c', 'd', 'e'].map(userId => ({ userId, name: userId }))
+        const html = render(<SetupForm players={players} gmId="gm" busy={false} onStart={nothing} initialGame="domino" />)
+        expect(html).toContain('5 na mesa (de 2 a 4)')
+        expect(html).toContain('Sete peças')
+    })
+})
+
+describe('mesa de dominó', () => {
+    // sem embaralhar: Aria fica com as peças de 0 e 1 (0-0 a 1-1) e Borin com as seguintes
+    const domino = startDomino('d1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], n => n - 1)
+    const turn = domino.table.turnId
+    const other = turn === 'ana' ? 'bia' : 'ana'
+    const dominoView = (table: DominoTable, userId: string, extra: { isGM?: boolean; tiles?: string[] } = {}) =>
+        render(
+            <DominoView
+                table={table}
+                tiles={extra.tiles ?? domino.hands[userId] ?? []}
+                userId={userId}
+                isGM={extra.isGM ?? false}
+                busy={false}
+                send={nothing}
+                onNewMatch={nothing}
+            />
+        )
+    const enabled = (html: string) => (html.match(/<button[^>]*aria-label="Jogar [^>]*>/g) ?? []).filter(tag => !tag.includes('disabled'))
+
+    it('quem começa pode abrir com qualquer peça; quem espera não pode jogar nenhuma', () => {
+        const html = dominoView(domino.table, turn)
+        expect(html).toContain('Dominó: sua vez')
+        expect(html).toContain('14 no monte')
+        expect(html).toContain('Mesa vazia')
+        expect(enabled(html)).toHaveLength(7)
+        expect(html).not.toContain('Comprar do monte')
+        expect(enabled(dominoView(domino.table, other))).toHaveLength(0)
+    })
+
+    it('sem peça que encaixe há compra; com o monte vazio, passa', () => {
+        const table = { ...domino.table, board: ['6-6'] }
+        expect(dominoView(table, turn, { tiles: ['0-1'] })).toContain('Comprar do monte')
+        expect(dominoView({ ...table, boneyard: 0 }, turn, { tiles: ['0-1'] })).toContain('Passar a vez')
+    })
+
+    it('o mestre que não senta não vê peça de ninguém e tem os controles', () => {
+        const html = dominoView(domino.table, 'gm', { isGM: true, tiles: [] })
+        expect(html).toContain('Você está assistindo')
+        expect(html).not.toContain('aria-label="peça')
+        expect(html).toContain('Pular a vez')
+        expect(html).toContain('Tirar Aria')
+    })
+
+    it('travado, mostra as mãos, os pontos e o empate', () => {
+        const table = { ...domino.table, status: 'finished' as const, blocked: true, winnerId: null, reveal: { ana: ['1-2'], bia: ['0-3'] } }
+        const html = dominoView(table, 'gm', { isGM: true, tiles: [] })
+        expect(html).toContain('Dominó: empate')
+        expect(html).toContain('Jogo travado')
+        expect(html).toContain('Aria · 3 pontos')
+        expect(html).toContain('peça 0 e 3')
+        expect(html).toContain('Nova partida')
     })
 })
