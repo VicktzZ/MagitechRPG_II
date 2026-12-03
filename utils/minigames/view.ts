@@ -4,6 +4,7 @@ import { handValue, type BlackjackResult, type BlackjackSeat, type BlackjackTabl
 import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
 import type { PianoSeat, PianoTable } from './piano'
+import type { PoolSeat, PoolTable } from './pool'
 
 interface Seated {
     seats: ReadonlyArray<{ id: string; name: string }>
@@ -89,6 +90,23 @@ export function lastPianoSentence(table: PianoTable): string | null {
     const last = table.last
     if (!last) return null
     return `${nameOf(table, last.seatId)} ${last.ok ? 'acertou' : 'errou e saiu'}`
+}
+
+/** O assento da sinuca: os pontos */
+export function poolDetail(seat: PoolSeat): string {
+    const balls = `${seat.score} ${seat.score === 1 ? 'bola' : 'bolas'}`
+    return seat.out ? `fora · ${balls}` : balls
+}
+
+/** A última tacada em uma frase; na falta, o que caiu junto conta para o adversário */
+export function lastPoolSentence(table: PoolTable): string | null {
+    const last = table.last
+    if (!last) return null
+    const name = nameOf(table, last.seatId)
+    const count = last.pocketed.length
+    const balls = count === 1 ? 'uma bola' : `${count} bolas`
+    if (last.foul) return `Falta de ${name}: a branca caiu${count ? ` e ${balls} contou para o adversário` : ''}`
+    return count ? `${name} encaçapou ${balls}` : `${name} não encaçapou`
 }
 
 /** Uma peça de dominó por extenso */

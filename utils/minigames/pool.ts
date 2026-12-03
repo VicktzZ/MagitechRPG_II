@@ -124,7 +124,7 @@ export function removePoolSeat(match: PoolMatch, seatId: string): PoolMatch {
     if (!table.seats.some(seat => seat.id === seatId)) throw badRequest('Esse jogador não está na mesa')
     const seats = table.seats.map(seat => (seat.id === seatId ? { ...seat, out: true } : seat))
     return {
-        table: { ...table, seats, status: 'finished', winnerId: rival(table, seatId), version: table.version + 1 },
+        table: { ...table, seats, status: 'finished', winnerId: rival(table, seatId), version: table.version + 1, last: null },
         hands: {}
     }
 }

@@ -28,6 +28,7 @@ import BlackjackView from './BlackjackView'
 import DominoView from './DominoView'
 import LiarsDiceView from './LiarsDiceView'
 import PianoView from './PianoView'
+import PoolView from './PoolView'
 import SetupForm from './SetupForm'
 
 interface MinigamesApi {
@@ -121,6 +122,8 @@ export function MinigamesProvider({ isGM, userId, children }: { isGM: boolean; u
                         <BlackjackView key={table.id} table={table} {...viewProps} />
                     ) : table?.game === 'piano' ? (
                         <PianoView key={table.id} table={table} {...viewProps} />
+                    ) : table?.game === 'pool' ? (
+                        <PoolView key={table.id} table={table} {...viewProps} />
                     ) : (
                         table && <LiarsDiceView key={table.id} table={table} dice={dice} {...viewProps} />
                     )}
@@ -213,7 +216,7 @@ export function GmMinigamesButton({ sx }: { sx?: SxProps<Theme> }): ReactElement
                 source="gm:minigames"
                 build={() =>
                     gmBarCommands([
-                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe dominó domino vinte e um 21 cartas piano melodia mesa taverna', hidden: disabled }
+                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe dominó domino vinte e um 21 cartas piano melodia sinuca bilhar mesa taverna', hidden: disabled }
                     ])
                 }
             />

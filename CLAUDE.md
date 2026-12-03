@@ -270,17 +270,17 @@ do efeito, e não pode ser conjurado. O MP extra por estágio ao conjurar (`calc
 
 ## Minijogos da campanha
 
-Multiplayer por turnos, só Firestore (sem Pusher). **Fases 1 a 5 entregues: dados de blefe, dominó, vinte e um e piano
-jogáveis (servidor e telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
-mestre sentado, vitória e encerrar). Decisões do dono (03/12/2026): uma mesa por campanha; o mestre pode sentar (nome padrão
+Multiplayer por turnos, só Firestore (sem Pusher). **Entregues: dados de blefe, dominó, vinte e um, piano e sinuca (servidor
+e telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
+mestre sentado, vitória e encerrar; na sinuca, abrir, mirar, tacar, animação e celular, sem partida até o fim na tela). Decisões do dono (03/12/2026): uma mesa por campanha; o mestre pode sentar (nome padrão
 "Taverneiro"); **o mestre não vê a mão dos outros**; sem apostas, bot ou perícias na primeira entrega; vale em qualquer modo;
-o botão fica na barra do mestre **e dentro de "Mais ações"**. Próximas fases: sinuca por turnos (servidor simula) e apostas
-opcionais.
+o botão fica na barra do mestre **e dentro de "Mais ações"**. Fora até o dono pedir: apostas com o dinheiro da ficha e
+testes de perícia para trapacear.
 
 - Telas (`components/campaign/minigames/`): `Minigames.tsx` tem o `MinigamesProvider` (um listener e um diálogo só, montado em
   `CampaignComponent`), o `MinigameDockCard` (quem tem assento), o `GmMinigamesButton` (barra do mestre e Ctrl+K) e o
   `GmMinigamesMenuItem` ("Mais ações"); `SetupForm` (escolhe jogo e assentos) e a tela de cada jogo (`LiarsDiceView`,
-  `DominoView`, `BlackjackView`, `PianoView` com o som sintetizado em `pianoSound.ts`, partes comuns em `TableParts.tsx`) são só
+  `DominoView`, `BlackjackView`, `PianoView` com o som sintetizado em `pianoSound.ts`, `PoolView`, partes comuns em `TableParts.tsx`) são só
   tela, e o que elas deduzem da mesa está em `utils/minigames/view.ts`.
   Dados desenhados com a fonte d6 (`diceFont(6)`), peças de dominó em CSS. A mesa abre sozinha para o convidado uma vez por
   partida (`localStorage` `minigame-opened:<campanha>`). Leitura em tempo real: `hooks/useMinigame.ts`.
@@ -310,6 +310,12 @@ opcionais.
   volta, até 20; quem erra sai; vence o último (sozinho, joga até errar); pular a vez não elimina; dá para ouvir de novo até
   tocar a primeira tecla. A melodia da volta é pública (o navegador toca e envia o que foi repetido): dá para trapacear lendo a
   rede, aceito porque não há prêmio.
+- Regras da sinuca (**premissas a confirmar**): 2 jogadores, a branca e sete bolas iguais; cada bola vale um ponto e dá outra
+  tacada; sem encaçapar, passa; branca na caçapa é falta (volta à saída, o que caiu junto conta para o adversário, a vez passa);
+  acabadas as bolas, vence quem tem mais; quem sai perde. A física é `utils/minigames/poolPhysics.ts` (pura, sem sorteio):
+  o servidor simula a tacada e grava o resultado, o navegador repete a conta com `last.from` para animar e termina nas
+  posições do servidor. A tela é SVG. **A animação não respeita `prefers-reduced-motion` de propósito**: as bolas rolando são o
+  jogo, e o Windows com animações desligadas as esconderia.
 
 ## Loja da campanha
 

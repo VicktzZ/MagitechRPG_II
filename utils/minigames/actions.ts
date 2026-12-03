@@ -37,6 +37,7 @@ import {
     type PianoMatch,
     type PianoMove
 } from './piano'
+import { applyPoolShot, POOL_SEATS, removePoolSeat, skipPoolTurn, startPool, type PoolMatch, type PoolMove } from './pool'
 import type { RandomInt } from './shuffle'
 
 export const DEFAULT_GM_SEAT_NAME = 'Taverneiro'
@@ -67,17 +68,25 @@ export const GAMES = {
         min: PIANO_MIN_SEATS,
         max: PIANO_MAX_SEATS,
         about: 'Na sua vez, ouça a melodia e repita no teclado. Ela cresce a cada volta; quem erra sai.'
+    },
+    pool: {
+        name: 'Sinuca',
+        min: POOL_SEATS,
+        max: POOL_SEATS,
+        about: 'Mire, escolha a força e dê a tacada. Cada bola encaçapada vale um ponto; branca na caçapa é falta.'
     }
 } as const
 
 export type GameId = keyof typeof GAMES
-export type MinigameMatch = LiarsDiceMatch | DominoMatch | BlackjackMatch | PianoMatch
+export type MinigameMatch = LiarsDiceMatch | DominoMatch | BlackjackMatch | PianoMatch | PoolMatch
 export type MinigameTable = MinigameMatch['table']
-export type MinigameMove = LiarsDiceMove | DominoMove | BlackjackMove | PianoMove
+export type MinigameMove = LiarsDiceMove | DominoMove | BlackjackMove | PianoMove | PoolMove
 
 export const isDomino = (match: MinigameMatch): match is DominoMatch => match.table.game === 'domino'
 const isBlackjack = (match: MinigameMatch): match is BlackjackMatch => match.table.game === 'blackjack'
 const isPiano = (match: MinigameMatch): match is PianoMatch => match.table.game === 'piano'
+const isPool = (match: MinigameMatch): match is PoolMatch => match.table.game === 'pool'
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isNote = (note: unknown): note is number => typeof note === 'number' && Number.isInteger(note) && note >= 0 && note < PIANO_KEYS
 const isGameId = (value: unknown): value is GameId => typeof value === 'string' && Object.keys(GAMES).includes(value)
 
@@ -92,6 +101,7 @@ export function newMatch(
     if (game === 'domino') return startDomino(id, players, pick)
     if (game === 'blackjack') return startBlackjack(id, players, pick)
     if (game === 'piano') return startPiano(id, players, pick)
+    if (game === 'pool') return startPool(id, players, pick)
     return startMatch(id, players, roll)
 }
 
@@ -118,8 +128,9 @@ function readSeen(body: Record<string, unknown>): Seen {
 }
 
 function readMove(value: unknown): MinigameMove {
-    const { type, quantity, face, tile, side, notes } = record(value)
+    const { type, quantity, face, tile, side, notes, angle, power } = record(value)
     if (type === 'repeat' && Array.isArray(notes) && notes.length <= PIANO_MAX_NOTES && notes.every(isNote)) return { type, notes }
+    if (type === 'shoot' && isNumber(angle) && isNumber(power)) return { type, angle, power }
     if (type === 'challenge' || type === 'draw' || type === 'pass' || type === 'hit' || type === 'stand') return { type }
     if (type === 'bid' && typeof quantity === 'number' && typeof face === 'number') return { type, quantity, face }
     if (type === 'play' && typeof tile === 'string' && (side === 'left' || side === 'right')) return { type, tile, side }
@@ -181,6 +192,10 @@ function playMove(match: MinigameMatch, userId: string, move: MinigameMove, roll
         if (move.type !== 'repeat') throw badRequest('Jogada inválida')
         return repeatMelody(match, userId, move.notes)
     }
+    if (isPool(match)) {
+        if (move.type !== 'shoot') throw badRequest('Jogada inválida')
+        return applyPoolShot(match, userId, move)
+    }
     if (move.type !== 'bid' && move.type !== 'challenge') throw badRequest('Jogada inválida')
     return applyMove(match, userId, move, roll)
 }
@@ -188,12 +203,14 @@ function playMove(match: MinigameMatch, userId: string, move: MinigameMove, roll
 function leaveMatch(match: MinigameMatch, seatId: string, roll: Roll): MinigameMatch {
     if (isDomino(match)) return removeDominoSeat(match, seatId)
     if (isPiano(match)) return removePianoSeat(match, seatId)
+    if (isPool(match)) return removePoolSeat(match, seatId)
     return isBlackjack(match) ? removeBlackjackSeat(match, seatId) : removeSeat(match, seatId, roll)
 }
 
 function skipMatch(match: MinigameMatch): MinigameMatch {
     if (isDomino(match)) return skipDominoTurn(match)
     if (isPiano(match)) return skipPianoTurn(match)
+    if (isPool(match)) return skipPoolTurn(match)
     return isBlackjack(match) ? skipBlackjackTurn(match) : skipTurn(match)
 }
 

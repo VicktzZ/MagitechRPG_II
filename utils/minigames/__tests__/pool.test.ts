@@ -102,7 +102,10 @@ describe('partida de sinuca', () => {
     })
 
     it('quem sai perde; pular passa a vez', () => {
-        expect(removePoolSeat(start(), 'ana').table).toMatchObject({ status: 'finished', winnerId: 'bia' })
+        // sem `last`: o navegador não repete a tacada anterior
+        expect(removePoolSeat(start(), 'ana').table).toMatchObject({ status: 'finished', winnerId: 'bia', last: null })
+        const shot = applyPoolShot(start(), 'ana', { type: 'shoot', angle: Math.PI / 2, power: 0.05 })
+        expect(removePoolSeat(shot, 'ana').table.last).toBeNull()
         expect(skipPoolTurn(start()).table.turnId).toBe('bia')
         expect(() => removePoolSeat(start(), 'zeca')).toThrow('não está na mesa')
     })
