@@ -4,6 +4,7 @@ import { deleteGmNotes } from '@utils/firestore/gmNotes';
 import { deleteCombatEvents } from '@utils/firestore/combatEvents';
 import { deleteGmData } from '@utils/firestore/gmData';
 import { deletePlayerData } from '@utils/firestore/playerData';
+import { deleteMinigames } from '@utils/firestore/minigames';
 import { releaseTrackers } from '@utils/firestore/trackers';
 import type { Campaign } from '@models/entities/Campaign';
 import {
@@ -73,6 +74,13 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
             await deletePlayerData(campaign.id);
         } catch (error) {
             console.error('[Campanha] Campanha excluída, mas os dados privados dos jogadores não foram apagados:', error);
+        }
+
+        // Idem para a mesa de minijogo (mesa e mãos)
+        try {
+            await deleteMinigames(campaign.id);
+        } catch (error) {
+            console.error('[Campanha] Campanha excluída, mas a mesa de minijogo não foi apagada:', error);
         }
 
         // Idem para o histórico do combate

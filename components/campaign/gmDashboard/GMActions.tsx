@@ -69,6 +69,7 @@ import { buildPlayerInfos } from './playerInfos'
 import { usePlayersWithPerks } from './dashboard/usePlayersWithPerks'
 import { gmBarCommands } from '../search/gmBarCommands'
 import { SearchSource } from '../search/SearchProvider'
+import { GmMinigamesButton } from '../minigames/Minigames'
 import CampaignStatsModal from '../CampaignStatsModal'
 import WidgetManagerDialog from '../widget/WidgetManagerDialog'
 import { errorMessage } from '@utils/errors'
@@ -403,6 +404,8 @@ export default function GMActions(): ReactElement {
                 >
                     Barras e status
                 </Button>
+
+                <GmMinigamesButton sx={barButtonSx} />
 
                 <Button
                     variant="outlined"

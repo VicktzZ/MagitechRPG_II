@@ -94,6 +94,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Minijogos (campaigns/{id}/minigames/current): a mesa é pública para quem está logado, o mesmo alcance da campanha.
+    // A mão de cada um (.../hands/{userId}) só o próprio usuário lê: nem o mestre nem o administrador do site, porque também
+    // jogam. O que não tem regra (.../secret/...) só o servidor acessa, e só o servidor escreve (Admin SDK).
+    match /campaigns/{campaignId}/minigames/{tableId} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /hands/{userId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
     // Notificações: só as do próprio usuário. Criar/marcar como lida: pela API.
     match /notifications/{notificationId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
