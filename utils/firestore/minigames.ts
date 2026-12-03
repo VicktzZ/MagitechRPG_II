@@ -26,7 +26,7 @@ const handField = (table: MinigameTable): 'tiles' | 'dice' => (table.game === 'd
 
 const seatIds = (table: MinigameTable | undefined): string[] => table?.seats.map(seat => seat.id) ?? [];
 
-/** Quem ainda tem mão: no dominó, quem não saiu; nos dados, quem ainda tem dado; no vinte e um, ninguém */
+/** Quem ainda tem mão: no dominó, quem não saiu; nos dados, quem ainda tem dado; nos outros jogos, ninguém */
 function handIds(table: MinigameTable): string[] {
     if (table.game === 'domino') return table.seats.filter(seat => !seat.out).map(seat => seat.id);
     if (table.game === 'liarsDice') return table.seats.filter(seat => seat.dice > 0).map(seat => seat.id);

@@ -270,17 +270,18 @@ do efeito, e não pode ser conjurado. O MP extra por estágio ao conjurar (`calc
 
 ## Minijogos da campanha
 
-Multiplayer por turnos, só Firestore (sem Pusher). **Fases 1 a 4 entregues: dados de blefe, dominó e vinte e um jogáveis
-(servidor e telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
+Multiplayer por turnos, só Firestore (sem Pusher). **Fases 1 a 5 entregues: dados de blefe, dominó, vinte e um e piano
+jogáveis (servidor e telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
 mestre sentado, vitória e encerrar). Decisões do dono (03/12/2026): uma mesa por campanha; o mestre pode sentar (nome padrão
 "Taverneiro"); **o mestre não vê a mão dos outros**; sem apostas, bot ou perícias na primeira entrega; vale em qualquer modo;
-o botão fica na barra do mestre **e dentro de "Mais ações"**. Próximas fases: piano (toca local e envia o resultado), sinuca
-por turnos (servidor simula), apostas opcionais.
+o botão fica na barra do mestre **e dentro de "Mais ações"**. Próximas fases: sinuca por turnos (servidor simula) e apostas
+opcionais.
 
 - Telas (`components/campaign/minigames/`): `Minigames.tsx` tem o `MinigamesProvider` (um listener e um diálogo só, montado em
   `CampaignComponent`), o `MinigameDockCard` (quem tem assento), o `GmMinigamesButton` (barra do mestre e Ctrl+K) e o
   `GmMinigamesMenuItem` ("Mais ações"); `SetupForm` (escolhe jogo e assentos) e a tela de cada jogo (`LiarsDiceView`,
-  `DominoView`, `BlackjackView`, partes comuns em `TableParts.tsx`) são só tela, e o que elas deduzem da mesa está em `utils/minigames/view.ts`.
+  `DominoView`, `BlackjackView`, `PianoView` com o som sintetizado em `pianoSound.ts`, partes comuns em `TableParts.tsx`) são só
+  tela, e o que elas deduzem da mesa está em `utils/minigames/view.ts`.
   Dados desenhados com a fonte d6 (`diceFont(6)`), peças de dominó em CSS. A mesa abre sozinha para o convidado uma vez por
   partida (`localStorage` `minigame-opened:<campanha>`). Leitura em tempo real: `hooks/useMinigame.ts`.
 
@@ -305,6 +306,10 @@ por turnos (servidor simula), apostas opcionais.
 - Regras do vinte e um (**premissas a confirmar**): 1 a 8, cada um contra a banca (automática), um baralho de 52, uma rodada;
   cartas dos jogadores abertas; chegar a 21 para sozinho; a banca para em qualquer 17; 21 de saída ganha de outro 21 e, se a
   banca o tem, a rodada acaba na distribuição; sem aposta, dobrar nem dividir; pular a vez é parar pelo jogador.
+- Regras do piano (**premissas a confirmar**): 1 a 8, por turnos; oito teclas (Dó a Dó); começa com 3 notas e ganha uma a cada
+  volta, até 20; quem erra sai; vence o último (sozinho, joga até errar); pular a vez não elimina; dá para ouvir de novo até
+  tocar a primeira tecla. A melodia da volta é pública (o navegador toca e envia o que foi repetido): dá para trapacear lendo a
+  rede, aceito porque não há prêmio.
 
 ## Loja da campanha
 

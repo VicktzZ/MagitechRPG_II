@@ -1,6 +1,7 @@
 import { ThemeProvider } from '@mui/material'
 import { applyBlackjackMove, dealBlackjack, type BlackjackTable } from '@utils/minigames/blackjack'
 import { startDomino, type DominoTable } from '@utils/minigames/domino'
+import { repeatMelody, startPiano, type PianoTable } from '@utils/minigames/piano'
 import { applyMove, startMatch } from '@utils/minigames/liarsDice'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -8,6 +9,7 @@ import theme from '../../../themes/theme'
 import BlackjackView from '../minigames/BlackjackView'
 import DominoView from '../minigames/DominoView'
 import LiarsDiceView from '../minigames/LiarsDiceView'
+import PianoView from '../minigames/PianoView'
 import SetupForm from '../minigames/SetupForm'
 
 const render = (element: ReactElement): string =>
@@ -130,6 +132,30 @@ describe('mesa do vinte e um', () => {
         expect(html).toContain('parou com 13 · perdeu')
         expect(html).not.toContain('carta virada')
         expect(html).toContain('Nova partida')
+    })
+})
+
+describe('mesa do piano', () => {
+    const melody = startPiano('p1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], () => 2)
+    const piano = (table: PianoTable, userId: string) =>
+        render(<PianoView table={table} userId={userId} isGM={false} busy={false} send={nothing} onNewMatch={nothing} />)
+    const keys = (html: string) => (html.match(/<button[^>]*aria-label="Tecla [^>]*>/g) ?? []).filter(tag => !tag.includes('disabled'))
+
+    it('só quem tem a vez toca; os outros podem ouvir', () => {
+        const html = piano(melody.table, 'ana')
+        expect(html).toContain('Piano: sua vez')
+        expect(html).toContain('0 de 3 notas')
+        expect(keys(html)).toHaveLength(8)
+        const waiting = piano(melody.table, 'bia')
+        expect(keys(waiting)).toHaveLength(0)
+        expect(waiting).toContain('Ouvir a melodia')
+    })
+
+    it('encerrada, diz quem venceu e quem saiu', () => {
+        const html = piano(repeatMelody(melody, 'ana', [0]).table, 'bia')
+        expect(html).toContain('Piano: você venceu')
+        expect(html).toContain('fora · ainda não repetiu')
+        expect(html).not.toContain('Ouvir a melodia')
     })
 })
 
