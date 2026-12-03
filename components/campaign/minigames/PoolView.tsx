@@ -59,15 +59,18 @@ function useShotReplay(table: PoolTable): readonly Ball[] | null {
     return replay.version === table.version ? replay.balls : (table.last?.from ?? null)
 }
 
-/** Um caminho previsto, com o contorno da bola onde ele termina */
-function Trail({ name, path, color }: { name: 'cue' | 'target'; path: readonly Point[]; color: string }): ReactElement | null {
-    const end = path[path.length - 1]
-    if (!end) return null
+/** Um trecho da mira: a ida da branca é tracejada; a saída dela e o caminho da bola atingida são lisos */
+function Trail({ name, path, color }: { name: 'cue' | 'after' | 'target'; path: readonly Point[]; color: string }): ReactElement | null {
+    if (!path.length) return null
     return (
-        <g data-path={name} fill="none" stroke={color}>
-            <polyline points={path.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')} strokeWidth={0.7} strokeDasharray="3 2" />
-            <circle cx={end.x} cy={end.y} r={BALL_RADIUS} strokeWidth={0.5} />
-        </g>
+        <polyline
+            data-path={name}
+            points={path.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')}
+            fill="none"
+            stroke={color}
+            strokeWidth={0.7}
+            strokeDasharray={name === 'cue' ? '3 2' : undefined}
+        />
     )
 }
 
@@ -119,6 +122,7 @@ function Felt({
             {aim && (
                 <>
                     <Trail name="cue" path={aim.cue} color={palette.text.primary} />
+                    <Trail name="after" path={aim.after} color={palette.text.primary} />
                     {aim.target && <Trail name="target" path={aim.target.path} color={palette.primary.main} />}
                 </>
             )}

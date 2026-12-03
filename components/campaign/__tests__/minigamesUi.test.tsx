@@ -202,10 +202,12 @@ describe('mesa de sinuca', () => {
     })
 
     it('quem mira vê o caminho da branca e o da primeira bola atingida', () => {
-        const html = poolView(pool.table, 'ana')
+        const close = { ...pool.table, balls: [pool.table.balls[0]!, { ...pool.table.balls[1]!, x: 80, y: 50 }] }
+        const html = poolView(close, 'ana')
         expect(html).toContain('data-path="cue"')
+        expect(html).toContain('data-path="after"')
         expect(html).toContain('data-path="target"')
-        expect(poolView(pool.table, 'bia')).not.toContain('data-path')
+        expect(poolView(close, 'bia')).not.toContain('data-path')
         const alone = poolView({ ...pool.table, balls: [pool.table.balls[0]!] }, 'ana')
         expect(alone).toContain('data-path="cue"')
         expect(alone).not.toContain('data-path="target"')

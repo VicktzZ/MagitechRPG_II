@@ -316,8 +316,12 @@ testes de perícia para trapacear.
   duplas a roda alterna as equipes (assentos pares contra ímpares; o `SetupForm` pergunta o parceiro do primeiro e ordena), quem
   sai deixa a vez para o parceiro e a equipe só perde quando os dois saem; um contra um, quem sai perde. **A branca vem
   rolando**: depois de bater em outra ela ainda leva 2/7 do que andava (`CUE_FOLLOW`); sem isso a batida de frente a matava no
-  lugar e a tacada parecia cortada. A mira (`predictShot`, mesma física) mostra o caminho da branca, com ricochetes, e o da
-  primeira bola atingida; cada um acaba na segunda batida dele (pedido do dono: nada de trajetórias adicionais). A física é
+  lugar e a tacada parecia cortada. A mira (`predictShot`, mesma física) segue a branca (tracejada)
+  **só até a primeira batida**, tabela ou bola, e dali mostra um traço liso bem curto com a direção de saída; se a primeira batida é
+  numa bola, o caminho dela (liso, **sem ricochete**: acaba na tabela) aparece; depois de uma tabela nenhuma bola atingida aparece.
+  Nada de trajetórias adicionais (pedido do dono). **A mira é curta de propósito** (pedido do dono: longa fica fácil demais):
+  `CUE_PREVIEW` 50, `CUE_AFTER_PREVIEW` 8 e `TARGET_PREVIEW` 30 unidades de uma mesa de 200, batida além do alcance da branca não
+  aparece, e não há bola desenhada no fim da linha. A física é
   `utils/minigames/poolPhysics.ts` (pura, sem sorteio): o servidor simula a tacada e grava o resultado, o navegador repete a
   conta com `last.from` para animar e termina nas posições do servidor. A tela é SVG. **A animação não respeita `prefers-reduced-motion` de propósito**: as bolas rolando são o
   jogo, e o Windows com animações desligadas as esconderia.
