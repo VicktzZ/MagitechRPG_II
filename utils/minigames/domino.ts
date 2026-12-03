@@ -8,13 +8,11 @@
  * para a direita. A mesa (`table`) é pública; as mãos e o monte são segredo. Nada aqui muda a partida recebida.
  */
 import { badRequest, conflict } from '@utils/api/errors'
+import { shuffle, type RandomInt } from './shuffle'
 
 export const DOMINO_MIN_SEATS = 2
 export const DOMINO_MAX_SEATS = 4
 const HAND_SIZE = 7
-
-/** Um inteiro de 0 a `n - 1`; o servidor usa `crypto`, os testes uma regra fixa */
-export type RandomInt = (n: number) => number
 
 export type Side = 'left' | 'right'
 
@@ -114,15 +112,10 @@ export function startDomino(id: string, players: ReadonlyArray<{ id: string; nam
     }
     if (new Set(players.map(player => player.id)).size !== players.length) throw badRequest('Há jogador repetido na mesa')
 
-    const deck: string[] = []
-    for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) deck.push(`${a}-${b}`)
+    const set: string[] = []
+    for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) set.push(`${a}-${b}`)
     // embaralha já aqui: o monte é comprado em ordem
-    for (let i = deck.length - 1; i > 0; i--) {
-        const j = pick(i + 1)
-        const swap = deck[i]!
-        deck[i] = deck[j]!
-        deck[j] = swap
-    }
+    const deck = shuffle(set, pick)
 
     const hands = Object.fromEntries(players.map((player, index) => [player.id, deck.slice(index * HAND_SIZE, (index + 1) * HAND_SIZE)]))
     const boneyard = deck.slice(players.length * HAND_SIZE)

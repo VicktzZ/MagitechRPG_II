@@ -36,6 +36,8 @@ export interface SeatRow {
     /** "5 dados", "3 peças", "fora" */
     detail: string
     out: boolean
+    /** O que o jogo mostra à vista debaixo do nome (as cartas, no vinte e um) */
+    shown?: ReactNode
 }
 
 interface ControlsProps {
@@ -93,6 +95,7 @@ export function SeatList({
                                 Tirar
                             </Button>
                         )}
+                        {seat.shown && <Box sx={{ flexBasis: '100%' }}>{seat.shown}</Box>}
                     </Box>
                 )
             })}

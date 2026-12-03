@@ -1,5 +1,6 @@
-/** O que a tela deduz da mesa pública. As regras são as de `liarsDice.ts` e `domino.ts` */
+/** O que a tela deduz da mesa pública. As regras são as de `liarsDice.ts`, `domino.ts` e `blackjack.ts` */
 import { GAMES, type MinigameTable } from './actions'
+import { handValue, type BlackjackResult, type BlackjackSeat, type BlackjackTable } from './blackjack'
 import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
 
@@ -24,9 +25,17 @@ export function lowestBid(table: LiarsDiceTable): { quantity: number; face: numb
     return canBid(table, next.quantity, next.face) ? next : null
 }
 
+const MY_RESULT: Record<BlackjackResult, string> = { win: 'você venceu a banca', lose: 'a banca venceu', push: 'você empatou com a banca' }
+const RESULT: Record<BlackjackResult, string> = { win: 'venceu', lose: 'perdeu', push: 'empatou' }
+
 export function tableHeadline(table: MinigameTable, userId: string): string {
     const game = GAMES[table.game].name
     if (table.status === 'finished') {
+        // no vinte e um não há um vencedor só: cada um disputa com a banca
+        if (table.game === 'blackjack') {
+            const result = table.seats.find(seat => seat.id === userId)?.result
+            return `${game}: ${result ? MY_RESULT[result] : 'rodada encerrada'}`
+        }
         if (!table.winnerId) return `${game}: empate`
         return `${game}: ${table.winnerId === userId ? 'você venceu' : `${nameOf(table, table.winnerId)} venceu`}`
     }
@@ -39,6 +48,30 @@ export function revealSentence(table: LiarsDiceTable): string | null {
     if (!reveal) return null
     const { challengerId, bidderId, quantity, face, count, loserId } = reveal
     return `${nameOf(table, challengerId)} duvidou de ${nameOf(table, bidderId)} (${quantity} × face ${face}): havia ${count}. ${nameOf(table, loserId)} perde um dado.`
+}
+
+const SUITS: Record<string, string> = { S: 'espadas', H: 'copas', D: 'ouros', C: 'paus' }
+
+/** Uma carta por extenso: "A de copas" */
+export const cardLabel = (card: string): string => `${card.slice(0, -1)} de ${SUITS[card.slice(-1)] ?? ''}`
+
+/** O assento do vinte e um em poucas palavras: os pontos e, no fim, o resultado */
+export function blackjackDetail(seat: BlackjackSeat): string {
+    if (seat.state === 'out') return 'fora'
+    const value = handValue(seat.cards)
+    const state = {
+        playing: `${value} pontos`,
+        stood: `parou com ${value}`,
+        bust: `estourou com ${value}`,
+        blackjack: '21 de saída'
+    }[seat.state]
+    return seat.result ? `${state} · ${RESULT[seat.result]}` : state
+}
+
+export function dealerSentence(table: BlackjackTable): string {
+    const value = handValue(table.dealer)
+    if (table.status === 'playing') return `A banca mostra ${value}`
+    return value > 21 ? `A banca estourou com ${value}` : `A banca fez ${value}`
 }
 
 /** Uma peça de dominó por extenso */

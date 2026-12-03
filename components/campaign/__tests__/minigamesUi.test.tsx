@@ -1,9 +1,11 @@
 import { ThemeProvider } from '@mui/material'
+import { applyBlackjackMove, dealBlackjack, type BlackjackTable } from '@utils/minigames/blackjack'
 import { startDomino, type DominoTable } from '@utils/minigames/domino'
 import { applyMove, startMatch } from '@utils/minigames/liarsDice'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import theme from '../../../themes/theme'
+import BlackjackView from '../minigames/BlackjackView'
 import DominoView from '../minigames/DominoView'
 import LiarsDiceView from '../minigames/LiarsDiceView'
 import SetupForm from '../minigames/SetupForm'
@@ -93,6 +95,41 @@ describe('mesa dos dados de blefe', () => {
         const html = render(<SetupForm players={players} gmId="gm" busy={false} onStart={nothing} initialGame="domino" />)
         expect(html).toContain('5 na mesa (de 2 a 4)')
         expect(html).toContain('Sete peças')
+    })
+})
+
+describe('mesa do vinte e um', () => {
+    // Aria 5 + 6, Borin 7 + 8, a banca mostra o 9 e esconde o rei
+    const cards = '5H 6H 7S 8S 9D KC 2C 3C'.split(' ')
+    const dealt = dealBlackjack('v1', [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }], cards)
+    const table21 = (table: BlackjackTable, userId: string, isGM = false) =>
+        render(<BlackjackView table={table} userId={userId} isGM={isGM} busy={false} send={nothing} onNewMatch={nothing} />)
+
+    it('quem tem a vez pede ou para; a carta fechada da banca não aparece', () => {
+        const html = table21(dealt.table, 'ana')
+        expect(html).toContain('Vinte e um: sua vez')
+        expect(html).toContain('Pedir carta')
+        expect(html).toContain('A banca mostra 9')
+        expect(html).toContain('carta virada')
+        expect(html).toContain('carta 7 de espadas')
+        expect(html).not.toContain('K de paus')
+        expect(table21(dealt.table, 'bia')).not.toContain('Pedir carta')
+    })
+
+    it('encerrada, cada um vê o próprio resultado e a banca aberta', () => {
+        // Aria pede o 2 (13) e para; Borin para com 15; a banca tem 19
+        const done = applyBlackjackMove(
+            applyBlackjackMove(applyBlackjackMove(dealt, 'ana', { type: 'hit' }), 'ana', { type: 'stand' }),
+            'bia',
+            { type: 'stand' }
+        )
+        const html = table21(done.table, 'bia', true)
+        expect(html).toContain('Vinte e um: a banca venceu')
+        expect(html).toContain('A banca fez 19')
+        expect(html).toContain('carta K de paus')
+        expect(html).toContain('parou com 13 · perdeu')
+        expect(html).not.toContain('carta virada')
+        expect(html).toContain('Nova partida')
     })
 })
 
