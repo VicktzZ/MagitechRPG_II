@@ -32,6 +32,12 @@ describe('parseMinigameAction', () => {
         expect(parseMinigameAction({ type: 'close' })).toEqual({ type: 'close' })
     })
 
+    it('a melodia do piano é uma lista curta de teclas', () => {
+        const move = (notes: unknown) => ({ type: 'move', ...seen, move: { type: 'repeat', notes } })
+        expect(parseMinigameAction(move([0, 7]))).toMatchObject({ move: { type: 'repeat', notes: [0, 7] } })
+        for (const notes of ['01', [8], [-1], [1.5], ['1'], Array(21).fill(0)]) expect(() => parseMinigameAction(move(notes))).toThrow()
+    })
+
     it('o nome do mestre à mesa tem padrão e tamanho máximo', () => {
         expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'] })).toMatchObject({ gmName: 'Taverneiro' })
         expect(parseMinigameAction({ type: 'start', seats: ['ana', 'gm'], gmName: 'x'.repeat(99) })).toMatchObject({ gmName: 'x'.repeat(40) })

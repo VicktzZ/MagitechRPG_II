@@ -1,8 +1,9 @@
-/** O que a tela deduz da mesa pública. As regras são as de `liarsDice.ts`, `domino.ts` e `blackjack.ts` */
+/** O que a tela deduz da mesa pública. As regras são as do arquivo de cada jogo nesta pasta */
 import { GAMES, type MinigameTable } from './actions'
 import { handValue, type BlackjackResult, type BlackjackSeat, type BlackjackTable } from './blackjack'
 import type { DominoTable } from './domino'
 import { isHigherBid, totalDice, type LiarsDiceTable } from './liarsDice'
+import type { PianoSeat, PianoTable } from './piano'
 
 interface Seated {
     seats: ReadonlyArray<{ id: string; name: string }>
@@ -35,6 +36,10 @@ export function tableHeadline(table: MinigameTable, userId: string): string {
         if (table.game === 'blackjack') {
             const result = table.seats.find(seat => seat.id === userId)?.result
             return `${game}: ${result ? MY_RESULT[result] : 'rodada encerrada'}`
+        }
+        // sozinho no piano não há empate: conta até onde foi
+        if (!table.winnerId && table.game === 'piano' && table.seats.length === 1) {
+            return `${game}: ${table.seats[0]!.name} repetiu ${table.seats[0]!.best} notas`
         }
         if (!table.winnerId) return `${game}: empate`
         return `${game}: ${table.winnerId === userId ? 'você venceu' : `${nameOf(table, table.winnerId)} venceu`}`
@@ -72,6 +77,18 @@ export function dealerSentence(table: BlackjackTable): string {
     const value = handValue(table.dealer)
     if (table.status === 'playing') return `A banca mostra ${value}`
     return value > 21 ? `A banca estourou com ${value}` : `A banca fez ${value}`
+}
+
+/** O assento do piano: até onde foi e se saiu */
+export function pianoDetail(seat: PianoSeat): string {
+    const best = seat.best ? `repetiu ${seat.best}` : 'ainda não repetiu'
+    return seat.out ? `fora · ${best}` : best
+}
+
+export function lastPianoSentence(table: PianoTable): string | null {
+    const last = table.last
+    if (!last) return null
+    return `${nameOf(table, last.seatId)} ${last.ok ? 'acertou' : 'errou e saiu'}`
 }
 
 /** Uma peça de dominó por extenso */
