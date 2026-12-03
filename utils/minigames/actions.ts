@@ -37,7 +37,16 @@ import {
     type PianoMatch,
     type PianoMove
 } from './piano'
-import { applyPoolShot, POOL_SEATS, removePoolSeat, skipPoolTurn, startPool, type PoolMatch, type PoolMove } from './pool'
+import {
+    applyPoolShot,
+    POOL_MAX_SEATS,
+    POOL_MIN_SEATS,
+    removePoolSeat,
+    skipPoolTurn,
+    startPool,
+    type PoolMatch,
+    type PoolMove
+} from './pool'
 import type { RandomInt } from './shuffle'
 
 export const DEFAULT_GM_SEAT_NAME = 'Taverneiro'
@@ -71,9 +80,9 @@ export const GAMES = {
     },
     pool: {
         name: 'Sinuca',
-        min: POOL_SEATS,
-        max: POOL_SEATS,
-        about: 'Mire, escolha a força e dê a tacada. Cada bola encaçapada vale um ponto; branca na caçapa é falta.'
+        min: POOL_MIN_SEATS,
+        max: POOL_MAX_SEATS,
+        about: 'Um contra um, ou em duplas. Mire e dê a tacada: cada bola encaçapada vale um ponto; branca na caçapa é falta.'
     }
 } as const
 

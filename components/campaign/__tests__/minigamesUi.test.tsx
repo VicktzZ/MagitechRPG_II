@@ -176,6 +176,41 @@ describe('mesa de sinuca', () => {
         expect(poolView(pool.table, 'bia')).not.toContain('Tacar')
     })
 
+    it('em duplas mostra o placar das duplas e quem venceu junto', () => {
+        const four = startPool(
+            's4',
+            [{ id: 'ana', name: 'Aria' }, { id: 'bia', name: 'Borin' }, { id: 'caio', name: 'Caio' }, { id: 'dana', name: 'Dana' }],
+            () => 0
+        )
+        const html = poolView(four.table, 'ana')
+        expect(html).toContain('Aria e Caio 0 × 0 Borin e Dana')
+        expect(html).toContain('dupla 2 · 0 bolas')
+        const done = removePoolSeat(removePoolSeat(four, 'bia'), 'dana').table
+        expect(poolView(done, 'caio')).toContain('Sinuca: sua dupla venceu')
+        expect(poolView(done, 'bia')).toContain('Sinuca: Aria e Caio venceram')
+        expect(poolView(done, 'gm')).toContain('Sinuca: Aria e Caio venceram')
+    })
+
+    it('na criação, quatro à mesa escolhem as duplas e três não começam', () => {
+        const form = (ids: string[]) =>
+            render(<SetupForm players={ids.map(id => ({ userId: id, name: id.toUpperCase() }))} gmId="gm" busy={false} onStart={nothing} initialGame="pool" />)
+        expect(form(['ana', 'bia', 'caio', 'dana'])).toContain('Parceiro de ANA')
+        expect(form(['ana', 'bia'])).not.toContain('Parceiro de')
+        const three = form(['ana', 'bia', 'caio'])
+        expect(three).toContain('3 na mesa (2, ou 4 em duplas)')
+        expect(three).toMatch(/<button[^>]*disabled[^>]*>Começar/)
+    })
+
+    it('quem mira vê o caminho da branca e o da primeira bola atingida', () => {
+        const html = poolView(pool.table, 'ana')
+        expect(html).toContain('data-path="cue"')
+        expect(html).toContain('data-path="target"')
+        expect(poolView(pool.table, 'bia')).not.toContain('data-path')
+        const alone = poolView({ ...pool.table, balls: [pool.table.balls[0]!] }, 'ana')
+        expect(alone).toContain('data-path="cue"')
+        expect(alone).not.toContain('data-path="target"')
+    })
+
     it('conta a última tacada e quem venceu', () => {
         const done = removePoolSeat(pool, 'ana').table
         expect(poolView(done, 'bia')).toContain('Sinuca: você venceu')

@@ -4,9 +4,20 @@ import { Box, Button, Slider, Stack, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { MinigameAction } from '@utils/minigames/actions'
 import { POOL_MIN_POWER, type PoolTable } from '@utils/minigames/pool'
-import { BALL_RADIUS, POCKET_RADIUS, POCKETS, simulateShot, TABLE_HEIGHT, TABLE_WIDTH, type Ball } from '@utils/minigames/poolPhysics'
-import { lastPoolSentence, poolDetail, tableHeadline } from '@utils/minigames/view'
-import { useEffect, useState, type PointerEvent, type ReactElement } from 'react'
+import {
+    BALL_RADIUS,
+    POCKET_RADIUS,
+    POCKETS,
+    predictShot,
+    simulateShot,
+    TABLE_HEIGHT,
+    TABLE_WIDTH,
+    type Ball,
+    type Point,
+    type Prediction
+} from '@utils/minigames/poolPhysics'
+import { lastPoolSentence, poolDetail, poolScoreboard, tableHeadline } from '@utils/minigames/view'
+import { useEffect, useMemo, useState, type PointerEvent, type ReactElement } from 'react'
 import { Headline, Panel, SeatList, TableFooter } from './TableParts'
 
 /** A borda em volta do pano */
@@ -48,14 +59,26 @@ function useShotReplay(table: PoolTable): readonly Ball[] | null {
     return replay.version === table.version ? replay.balls : (table.last?.from ?? null)
 }
 
+/** Um caminho previsto, com o contorno da bola onde ele termina */
+function Trail({ name, path, color }: { name: 'cue' | 'target'; path: readonly Point[]; color: string }): ReactElement | null {
+    const end = path[path.length - 1]
+    if (!end) return null
+    return (
+        <g data-path={name} fill="none" stroke={color}>
+            <polyline points={path.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')} strokeWidth={0.7} strokeDasharray="3 2" />
+            <circle cx={end.x} cy={end.y} r={BALL_RADIUS} strokeWidth={0.5} />
+        </g>
+    )
+}
+
 function Felt({
     balls,
     aim,
     onAim
 }: {
     balls: readonly Ball[]
-    /** A linha da mira, quando é a vez de quem olha */
-    aim: { degrees: number; power: number } | null
+    /** Os caminhos previstos, quando é a vez de quem olha */
+    aim: Prediction | null
     onAim: (degrees: number) => void
 }): ReactElement {
     const { palette } = useTheme()
@@ -63,8 +86,6 @@ function Felt({
     const cue = onTable.find(ball => ball.id === 0)
     const width = TABLE_WIDTH + RAIL * 2
     const height = TABLE_HEIGHT + RAIL * 2
-    const radians = ((aim?.degrees ?? 0) * Math.PI) / 180
-    const reach = 15 + (aim?.power ?? 0) * 0.5
 
     const point = (event: PointerEvent<SVGSVGElement>): void => {
         if (!aim || !cue) return
@@ -95,16 +116,11 @@ function Felt({
             {POCKETS.map(([x, y]) => (
                 <circle key={`${x}-${y}`} cx={x} cy={y} r={POCKET_RADIUS} fill={palette.background.default} stroke={palette.text.disabled} strokeWidth={0.6} />
             ))}
-            {aim && cue && (
-                <line
-                    x1={cue.x}
-                    y1={cue.y}
-                    x2={cue.x + Math.cos(radians) * reach}
-                    y2={cue.y + Math.sin(radians) * reach}
-                    stroke={palette.primary.main}
-                    strokeWidth={0.8}
-                    strokeDasharray="3 2"
-                />
+            {aim && (
+                <>
+                    <Trail name="cue" path={aim.cue} color={palette.text.primary} />
+                    {aim.target && <Trail name="target" path={aim.target.path} color={palette.primary.main} />}
+                </>
             )}
             {onTable.map(ball => (
                 <circle
@@ -175,21 +191,23 @@ export default function PoolView({ table, userId, isGM, busy, send, onNewMatch }
     const playing = table.status === 'playing'
     const aiming = playing && table.turnId === userId && !rolling
     const mine = table.seats.find(seat => seat.id === userId)
+    const angle = (degrees * Math.PI) / 180
+    // a mesma conta que o servidor fará com este ângulo e esta força
+    const guess = useMemo(() => (aiming ? predictShot(table.balls, angle, power / 100) : null), [aiming, table.balls, angle, power])
     const shoot = (): void => {
-        const move = { type: 'shoot' as const, angle: (degrees * Math.PI) / 180, power: power / 100 }
-        send({ type: 'move', matchId: table.id, version: table.version, move })
+        send({ type: 'move', matchId: table.id, version: table.version, move: { type: 'shoot', angle, power: power / 100 } })
     }
 
     return (
         <Stack spacing={1.5}>
             <Headline
                 title={tableHeadline(table, userId)}
-                subtitle={playing ? 'Cada bola vale um ponto e dá outra tacada' : 'Partida encerrada'}
+                subtitle={poolScoreboard(table) ?? (playing ? 'Cada bola vale um ponto e dá outra tacada' : 'Partida encerrada')}
             />
 
             <Panel title={rolling ? 'As bolas estão rolando' : (lastPoolSentence(table) ?? (aiming ? 'Toque na mesa para mirar' : 'Aguardando a tacada'))}>
                 <Stack spacing={1}>
-                    <Felt balls={rolling ?? table.balls} aim={aiming ? { degrees, power } : null} onAim={setDegrees} />
+                    <Felt balls={rolling ?? table.balls} aim={guess} onAim={setDegrees} />
                     {aiming && (
                         <>
                             <AimSlider name="Mira" label="Mira em graus" shown={`${degrees}°`} value={degrees} min={0} max={359.5} step={0.5} onChange={setDegrees} />
@@ -204,7 +222,7 @@ export default function PoolView({ table, userId, isGM, busy, send, onNewMatch }
 
             <SeatList
                 table={table}
-                seats={table.seats.map(seat => ({ id: seat.id, name: seat.name, detail: poolDetail(seat), out: seat.out }))}
+                seats={table.seats.map(seat => ({ id: seat.id, name: seat.name, detail: poolDetail(table, seat), out: seat.out }))}
                 userId={userId}
                 isGM={isGM}
                 busy={busy}
