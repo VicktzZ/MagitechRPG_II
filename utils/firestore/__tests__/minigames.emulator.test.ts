@@ -7,6 +7,7 @@ import { generateKeyPairSync } from 'crypto'
 import admin from 'firebase-admin'
 import type * as Minigames from '../minigames'
 import { runAction } from '../../minigames/actions'
+import { dealBlackjack, type BlackjackMatch } from '../../minigames/blackjack'
 import { startDomino, type DominoMatch } from '../../minigames/domino'
 import { startMatch, type LiarsDiceMatch } from '../../minigames/liarsDice'
 import { initFirebaseAdmin } from '../../initializeFireOrm'
@@ -66,7 +67,7 @@ describeEmulator('mesa de minijogo', () => {
         const afterBid = await minigames.playTable(campaignId, bidBy('ana', 1))
         expect(afterBid).toMatchObject({ version: 2, turnId: 'bia' })
 
-        const afterChallenge = await minigames.playTable(campaignId, match =>
+        const afterChallenge = await minigames.playTable<LiarsDiceMatch>(campaignId, match =>
             runAction(match, { type: 'move', matchId: 'm1', version: 2, move: { type: 'challenge' } }, { userId: 'bia', isGM: false }, roll)
         )
         expect(afterChallenge.reveal).toMatchObject({ loserId: 'bia', count: 10 })
@@ -118,6 +119,20 @@ describeEmulator('mesa de minijogo', () => {
         await minigames.closeTable(campaignId)
         expect((await secret()).exists).toBe(false)
         expect(await handIds()).toEqual([])
+    })
+
+    it('vinte e um: baralho e carta fechada só no segredo, que some no fim', async () => {
+        const secret = async () => await tableDoc().collection('secret').doc('state').get()
+        await minigames.openTable(campaignId, () => dealBlackjack('v1', seats('ana'), ['5H', '6H', '9D', 'KC', '2C', '3C']))
+        expect((await tableDoc().get()).data()).toMatchObject({ game: 'blackjack', dealer: ['9D'] })
+        expect((await secret()).data()).toEqual({ matchId: 'v1', hole: 'KC', deck: ['2C', '3C'] })
+        expect(await handIds()).toEqual([])
+
+        const after = await minigames.playTable<BlackjackMatch>(campaignId, match =>
+            runAction(match, { type: 'move', matchId: 'v1', version: 1, move: { type: 'stand' } }, { userId: 'ana', isGM: false }, roll)
+        )
+        expect(after).toMatchObject({ status: 'finished', dealer: ['9D', 'KC'] })
+        expect((await secret()).exists).toBe(false)
     })
 
     it('jogar sem mesa é 404', async () => {

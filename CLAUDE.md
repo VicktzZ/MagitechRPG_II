@@ -270,24 +270,24 @@ do efeito, e não pode ser conjurado. O MP extra por estágio ao conjurar (`calc
 
 ## Minijogos da campanha
 
-Multiplayer por turnos, só Firestore (sem Pusher). **Fases 1 a 3 entregues: dados de blefe e dominó jogáveis (servidor e
-telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
+Multiplayer por turnos, só Firestore (sem Pusher). **Fases 1 a 4 entregues: dados de blefe, dominó e vinte e um jogáveis
+(servidor e telas)**, conferidos num navegador contra os emuladores (mestre e dois jogadores: abrir, jogadas, reabrir pelo dock, celular,
 mestre sentado, vitória e encerrar). Decisões do dono (03/12/2026): uma mesa por campanha; o mestre pode sentar (nome padrão
 "Taverneiro"); **o mestre não vê a mão dos outros**; sem apostas, bot ou perícias na primeira entrega; vale em qualquer modo;
-o botão fica na barra do mestre **e dentro de "Mais ações"**. Próximas fases: vinte e um, piano (toca local e envia o
-resultado), sinuca por turnos (servidor simula), apostas opcionais.
+o botão fica na barra do mestre **e dentro de "Mais ações"**. Próximas fases: piano (toca local e envia o resultado), sinuca
+por turnos (servidor simula), apostas opcionais.
 
 - Telas (`components/campaign/minigames/`): `Minigames.tsx` tem o `MinigamesProvider` (um listener e um diálogo só, montado em
   `CampaignComponent`), o `MinigameDockCard` (quem tem assento), o `GmMinigamesButton` (barra do mestre e Ctrl+K) e o
   `GmMinigamesMenuItem` ("Mais ações"); `SetupForm` (escolhe jogo e assentos) e a tela de cada jogo (`LiarsDiceView`,
-  `DominoView`, partes comuns em `TableParts.tsx`) são só tela, e o que elas deduzem da mesa está em `utils/minigames/view.ts`.
+  `DominoView`, `BlackjackView`, partes comuns em `TableParts.tsx`) são só tela, e o que elas deduzem da mesa está em `utils/minigames/view.ts`.
   Dados desenhados com a fonte d6 (`diceFont(6)`), peças de dominó em CSS. A mesa abre sozinha para o convidado uma vez por
   partida (`localStorage` `minigame-opened:<campanha>`). Leitura em tempo real: `hooks/useMinigame.ts`.
 
 - Documentos: `campaigns/{id}/minigames/current` (mesa pública, legível por qualquer logado), `.../current/hands/{userId}`
   (`{ matchId, dice }` nos dados, `{ matchId, tiles }` no dominó, **só o próprio usuário lê**, nem mestre nem administrador) e
-  `.../current/secret/state` (o monte do dominó, `{ matchId, boneyard }`; **sem regra: ninguém lê**). Segredo novo de partida vai
-  em `.../current/secret/...`. **Não use `playerData`** para mãos: `syncHiddenNotices` apaga de lá o que não é aviso de percepção.
+  `.../current/secret/state` (o monte do dominó, o baralho e a carta fechada do vinte e um; **sem regra: ninguém lê**). Numa
+  partida (`MinigameMatch`) **tudo o que não é `table` nem `hands` vai para o segredo**. **Não use `playerData`** para mãos: `syncHiddenNotices` apaga de lá o que não é aviso de percepção.
   O Firestore não aceita lista dentro de lista: peça de dominó é texto `"a-b"`. **Regra nova: publique `firestore.rules` antes
   do código.**
 - Rota `POST /api/campaign/[id]/minigame`: `start` `{ game?, seats: userIds, gmName? }` (sem `game`, dados de blefe) e `close`
@@ -302,6 +302,9 @@ resultado), sinuca por turnos (servidor simula), apostas opcionais.
 - Regras do dominó (**premissas a confirmar**): duplo seis, individual, 2 a 4, sete peças, resto no monte; começa a maior dupla
   (sem dupla, a peça de mais pontos) e abre com qualquer peça; sem peça compra até conseguir, monte vazio passa; vence quem
   acabar; travado vence quem tem menos pontos (empate sem vencedor); uma rodada só; as peças de quem sai voltam ao monte.
+- Regras do vinte e um (**premissas a confirmar**): 1 a 8, cada um contra a banca (automática), um baralho de 52, uma rodada;
+  cartas dos jogadores abertas; chegar a 21 para sozinho; a banca para em qualquer 17; 21 de saída ganha de outro 21 e, se a
+  banca o tem, a rodada acaba na distribuição; sem aposta, dobrar nem dividir; pular a vez é parar pelo jogador.
 
 ## Loja da campanha
 

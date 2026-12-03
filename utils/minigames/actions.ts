@@ -5,6 +5,16 @@
 import { badRequest, conflict, forbidden } from '@utils/api/errors'
 import { isValidId } from '@utils/api/input'
 import {
+    applyBlackjackMove,
+    BLACKJACK_MAX_SEATS,
+    BLACKJACK_MIN_SEATS,
+    removeBlackjackSeat,
+    skipBlackjackTurn,
+    startBlackjack,
+    type BlackjackMatch,
+    type BlackjackMove
+} from './blackjack'
+import {
     applyDominoMove,
     DOMINO_MAX_SEATS,
     DOMINO_MIN_SEATS,
@@ -12,10 +22,10 @@ import {
     skipDominoTurn,
     startDomino,
     type DominoMatch,
-    type DominoMove,
-    type RandomInt
+    type DominoMove
 } from './domino'
 import { applyMove, MAX_SEATS, MIN_SEATS, removeSeat, skipTurn, startMatch, type LiarsDiceMatch, type LiarsDiceMove, type Roll } from './liarsDice'
+import type { RandomInt } from './shuffle'
 
 export const DEFAULT_GM_SEAT_NAME = 'Taverneiro'
 export const MAX_GM_SEAT_NAME = 40
@@ -33,15 +43,23 @@ export const GAMES = {
         min: DOMINO_MIN_SEATS,
         max: DOMINO_MAX_SEATS,
         about: 'Sete peças para cada um. Encaixe numa ponta e compre quando não puder; vence quem acabar com as peças.'
+    },
+    blackjack: {
+        name: 'Vinte e um',
+        min: BLACKJACK_MIN_SEATS,
+        max: BLACKJACK_MAX_SEATS,
+        about: 'Cada um contra a banca: peça cartas ou pare, e chegue mais perto de 21 sem passar. Sem aposta.'
     }
 } as const
 
 export type GameId = keyof typeof GAMES
-export type MinigameMatch = LiarsDiceMatch | DominoMatch
+export type MinigameMatch = LiarsDiceMatch | DominoMatch | BlackjackMatch
 export type MinigameTable = MinigameMatch['table']
-export type MinigameMove = LiarsDiceMove | DominoMove
+export type MinigameMove = LiarsDiceMove | DominoMove | BlackjackMove
 
 export const isDomino = (match: MinigameMatch): match is DominoMatch => match.table.game === 'domino'
+const isBlackjack = (match: MinigameMatch): match is BlackjackMatch => match.table.game === 'blackjack'
+const isGameId = (value: unknown): value is GameId => typeof value === 'string' && Object.keys(GAMES).includes(value)
 
 /** Distribui uma partida nova do jogo escolhido */
 export function newMatch(
@@ -51,7 +69,9 @@ export function newMatch(
     roll: Roll,
     pick: RandomInt
 ): MinigameMatch {
-    return game === 'domino' ? startDomino(id, players, pick) : startMatch(id, players, roll)
+    if (game === 'domino') return startDomino(id, players, pick)
+    if (game === 'blackjack') return startBlackjack(id, players, pick)
+    return startMatch(id, players, roll)
 }
 
 /** A versão da mesa que o jogador via ao pedir: se a mesa andou, o pedido não vale */
@@ -78,7 +98,7 @@ function readSeen(body: Record<string, unknown>): Seen {
 
 function readMove(value: unknown): MinigameMove {
     const { type, quantity, face, tile, side } = record(value)
-    if (type === 'challenge' || type === 'draw' || type === 'pass') return { type }
+    if (type === 'challenge' || type === 'draw' || type === 'pass' || type === 'hit' || type === 'stand') return { type }
     if (type === 'bid' && typeof quantity === 'number' && typeof face === 'number') return { type, quantity, face }
     if (type === 'play' && typeof tile === 'string' && (side === 'left' || side === 'right')) return { type, tile, side }
     throw badRequest('Jogada inválida')
@@ -94,7 +114,7 @@ export function parseMinigameAction(value: unknown): MinigameAction {
             }
             // navegador que ainda não manda o jogo é o de antes do dominó
             const game = body['game'] ?? 'liarsDice'
-            if (game !== 'liarsDice' && game !== 'domino') throw badRequest('Jogo desconhecido')
+            if (!isGameId(game)) throw badRequest('Jogo desconhecido')
             const name = typeof body['gmName'] === 'string' ? body['gmName'].trim().slice(0, MAX_GM_SEAT_NAME) : ''
             return { type: 'start', game, seats, gmName: name || DEFAULT_GM_SEAT_NAME }
         }
@@ -128,25 +148,39 @@ export function assertSeatIds(seats: readonly string[], campaign: { players?: Re
 
 function playMove(match: MinigameMatch, userId: string, move: MinigameMove, roll: Roll): MinigameMatch {
     if (isDomino(match)) {
-        if (move.type === 'bid' || move.type === 'challenge') throw badRequest('Jogada inválida')
+        if (move.type !== 'play' && move.type !== 'draw' && move.type !== 'pass') throw badRequest('Jogada inválida')
         return applyDominoMove(match, userId, move)
+    }
+    if (isBlackjack(match)) {
+        if (move.type !== 'hit' && move.type !== 'stand') throw badRequest('Jogada inválida')
+        return applyBlackjackMove(match, userId, move)
     }
     if (move.type !== 'bid' && move.type !== 'challenge') throw badRequest('Jogada inválida')
     return applyMove(match, userId, move, roll)
+}
+
+function leaveMatch(match: MinigameMatch, seatId: string, roll: Roll): MinigameMatch {
+    if (isDomino(match)) return removeDominoSeat(match, seatId)
+    return isBlackjack(match) ? removeBlackjackSeat(match, seatId) : removeSeat(match, seatId, roll)
+}
+
+function skipMatch(match: MinigameMatch): MinigameMatch {
+    if (isDomino(match)) return skipDominoTurn(match)
+    return isBlackjack(match) ? skipBlackjackTurn(match) : skipTurn(match)
 }
 
 function nextMatch(match: MinigameMatch, action: TableAction, actor: { userId: string; isGM: boolean }, roll: Roll): MinigameMatch {
     if (action.type === 'leave') {
         const target = action.seatId ?? actor.userId
         if (target !== actor.userId && !actor.isGM) throw forbidden('Só o mestre tira outro jogador da mesa')
-        return isDomino(match) ? removeDominoSeat(match, target) : removeSeat(match, target, roll)
+        return leaveMatch(match, target, roll)
     }
 
     if (action.type === 'skip' && !actor.isGM) throw forbidden('Só o mestre passa a vez de alguém')
     if (action.matchId !== match.table.id || action.version !== match.table.version) {
         throw conflict('A mesa mudou antes da sua jogada. Confira e jogue de novo')
     }
-    if (action.type === 'skip') return isDomino(match) ? skipDominoTurn(match) : skipTurn(match)
+    if (action.type === 'skip') return skipMatch(match)
     return playMove(match, actor.userId, action.move, roll)
 }
 

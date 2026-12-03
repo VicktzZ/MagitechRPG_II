@@ -59,6 +59,13 @@ describe('POST /api/campaign/[id]/minigame', () => {
         expect(JSON.stringify(response.body)).not.toMatch(/hands|\d-\d"/)
     })
 
+    it('abre um vinte e um com um jogador só, sem baralho na resposta', async () => {
+        const response = await send({ type: 'start', game: 'blackjack', seats: ['ana'] })
+        expect(response.status).toBe(200)
+        expect(response.body.table).toMatchObject({ game: 'blackjack' })
+        expect(JSON.stringify(response.body)).not.toMatch(/deck|hole/)
+    })
+
     it.each([{ type: 'start', seats: ['ana', 'bia'] }, { type: 'close' }])('jogador não faz %j', async body => {
         expect((await send(body, { isGM: false })).status).toBe(403)
         expect(mockOpen).not.toHaveBeenCalled()

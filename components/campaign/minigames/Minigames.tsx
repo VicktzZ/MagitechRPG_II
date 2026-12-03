@@ -24,6 +24,7 @@ import { createContext, useContext, useEffect, useState, type ReactElement, type
 import { command } from '../search/commands'
 import { gmBarCommands } from '../search/gmBarCommands'
 import { SearchSource } from '../search/SearchProvider'
+import BlackjackView from './BlackjackView'
 import DominoView from './DominoView'
 import LiarsDiceView from './LiarsDiceView'
 import SetupForm from './SetupForm'
@@ -115,6 +116,8 @@ export function MinigamesProvider({ isGM, userId, children }: { isGM: boolean; u
                         <SetupForm players={players} gmId={userId} busy={busy} onStart={act} initialGame={table?.game} />
                     ) : table?.game === 'domino' ? (
                         <DominoView key={table.id} table={table} tiles={tiles} {...viewProps} />
+                    ) : table?.game === 'blackjack' ? (
+                        <BlackjackView key={table.id} table={table} {...viewProps} />
                     ) : (
                         table && <LiarsDiceView key={table.id} table={table} dice={dice} {...viewProps} />
                     )}
@@ -207,7 +210,7 @@ export function GmMinigamesButton({ sx }: { sx?: SxProps<Theme> }): ReactElement
                 source="gm:minigames"
                 build={() =>
                     gmBarCommands([
-                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe dominó domino mesa taverna', hidden: disabled }
+                        { id: 'minigames', title: 'Minijogos', run: open, keywords: 'dados blefe dominó domino vinte e um 21 cartas mesa taverna', hidden: disabled }
                     ])
                 }
             />
