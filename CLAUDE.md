@@ -306,6 +306,10 @@ testes de perícia para trapacear.
 - Regras do vinte e um (**premissas a confirmar**): 1 a 8, cada um contra a banca (automática), um baralho de 52, uma rodada;
   cartas dos jogadores abertas; chegar a 21 para sozinho; a banca para em qualquer 17; 21 de saída ganha de outro 21 e, se a
   banca o tem, a rodada acaba na distribuição; sem aposta, dobrar nem dividir; pular a vez é parar pelo jogador.
+  **Vez da banca animada** (pedido do dono, 04/12/2026; **conferida num navegador com uma página de teste que alternava as mesas, não contra os emuladores**): o servidor continua resolvendo tudo de uma vez (a mesa chega `finished` com todas as cartas da banca); só a tela
+  reencena. `BlackjackView` (`useDealerReveal`) vê a mesa passar de `playing` para `finished` **na tela aberta** (`dealerReveal`, `utils/minigames/dealerReveal.ts`, pura) e mostra, uma por uma, a carta fechada que se abre e cada carta comprada (fade de 0,3 s, 800 ms antes de
+  cada uma); o título diz "vez da banca", a banca mostra o total corrente, os assentos não mostram o resultado e o rodapé (Nova partida) some até a **pausa de 700 ms depois da última carta**. Quem abre a mesa já encerrada, ou estava com a janela fechada, vê tudo de uma vez. O botão do dock
+  (`MinigameDockCard`) usa o resultado real e pode adiantá-lo a quem tem a janela fechada. Cada cliente reencena sozinho: não há estado novo no banco, nem rota, nem regra do Firestore.
 - Regras do piano (**premissas a confirmar**): 1 a 8, por turnos; oito teclas (Dó a Dó); começa com 3 notas e ganha uma a cada
   volta, até 20; quem erra sai; vence o último (sozinho, joga até errar); pular a vez não elimina; dá para ouvir de novo até
   tocar a primeira tecla. A melodia da volta é pública (o navegador toca e envia o que foi repetido): dá para trapacear lendo a

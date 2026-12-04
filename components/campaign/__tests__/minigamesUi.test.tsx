@@ -135,6 +135,14 @@ describe('mesa do vinte e um', () => {
         expect(html).not.toContain('carta virada')
         expect(html).toContain('Nova partida')
     })
+
+    it('quem abre a mesa já encerrada vê tudo de uma vez, sem reencenação', () => {
+        const done = applyBlackjackMove(applyBlackjackMove(dealt, 'ana', { type: 'stand' }), 'bia', { type: 'stand' })
+        const html = table21(done.table, 'ana')
+        expect(html).toContain('A banca fez 19')
+        expect(html).not.toContain('vez da banca')
+        expect(html).not.toContain('animation')
+    })
 })
 
 describe('mesa do piano', () => {

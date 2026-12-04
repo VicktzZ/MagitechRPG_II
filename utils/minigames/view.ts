@@ -83,6 +83,9 @@ export function blackjackDetail(seat: BlackjackSeat): string {
     return seat.result ? `${state} · ${RESULT[seat.result]}` : state
 }
 
+/** O título enquanto a banca joga: o resultado só aparece depois da última carta */
+export const dealerTurnHeadline = (): string => `${GAMES.blackjack.name}: vez da banca`
+
 export function dealerSentence(table: BlackjackTable): string {
     const value = handValue(table.dealer)
     if (table.status === 'playing') return `A banca mostra ${value}`
