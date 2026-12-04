@@ -2,6 +2,7 @@ export * from './abilities';
 export * from './casting';
 export * from './catalog';
 export * from './effects';
+export * from './orm';
 export * from './owned';
 export * from './rolls';
 export * from './turn';

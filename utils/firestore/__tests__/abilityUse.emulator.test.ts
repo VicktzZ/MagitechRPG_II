@@ -10,6 +10,10 @@ import { generateKeyPairSync } from 'crypto'
 import admin from 'firebase-admin'
 import type * as AbilityUse from '../../combat/abilityUse'
 import type * as TurnPassives from '../../combat/turnPassives'
+import type * as ResolveTriggers from '../../combat/resolveTriggers'
+import type * as SummonByAbility from '../../combat/summonByAbility'
+import type * as SummonCreature from '../summonCreature'
+import { findSummonTemplate } from '../../combat/summonTemplates'
 import type * as AbilityUses from '../abilityUses'
 import { Combat, Combatant } from '../../../models/Combat'
 import { PASSIVE_CATALOG } from '../../combat/passives/catalog'
@@ -40,6 +44,7 @@ describeEmulator('habilidades ativadas e passivas de turno', () => {
     let abilityUse: typeof AbilityUse
     let turn: typeof TurnPassives
     let uses: typeof AbilityUses
+    let triggers: typeof ResolveTriggers
     let db: admin.firestore.Firestore
     let n = 0
     let sheetId: string
@@ -71,6 +76,7 @@ describeEmulator('habilidades ativadas e passivas de turno', () => {
         abilityUse = jest.requireActual('../../combat/abilityUse')
         turn = jest.requireActual('../../combat/turnPassives')
         uses = jest.requireActual('../abilityUses')
+        triggers = jest.requireActual('../../combat/resolveTriggers')
         db = admin.firestore()
     })
 
@@ -463,6 +469,102 @@ describeEmulator('habilidades ativadas e passivas de turno', () => {
             expect(await turn.applyTurnStartPassives(state, state.combatants[1])).toBe('')
             await seed({ skills: skills([ 'Treinado' ]) })
             expect(await turn.applyTurnStartPassives(state, state.combatants[0])).toBe('')
+        })
+    })
+
+    describe('segunda leva: dano, efeito contra um inimigo, uma vez por alvo, recuperação e gatilhos da resolução', () => {
+        const field = (): Combat => {
+            const state = combat()
+            state.combatants.push(
+                new Combatant({ id: 'borin', name: 'Borin', type: 'player', odacId: 'user-borin', currentLp: 0, maxLp: 50, effects: [] as never }),
+                new Combatant({ id: 'orc', name: 'Orc', type: 'creature', currentLp: 30, maxLp: 30, effects: [] as never }),
+                new Combatant({ id: 'goblin', name: 'Goblin', type: 'creature', currentLp: 10, maxLp: 10, effects: [] as never })
+            )
+            return state
+        }
+        const use = async (state: Combat, abilityKey: string, targetIds?: string[]) =>
+            await abilityUse.runAbilityUse({ combat: state, combatant: state.combatants[0]!, abilityKey, isGM: false, force: false, targetIds })
+
+        it('dano vira um ataque sem teste por alvo, com um dado só', async () => {
+            await seed({ skills: skills([], [ 'Canhão de Ki Devastador' ]) })
+            const state = field()
+            const outcome = await use(state, 'subclass:canhao de ki devastador', [ 'orc', 'goblin' ])
+            expect(outcome.ok).toBe(true)
+            expect(state.pendingAttacks).toHaveLength(2)
+            expect(state.pendingAttacks![0]).toMatchObject({ targetId: 'orc', noDefense: true, autoHit: true, kind: 'magico', groupSize: 2 })
+            expect(state.pendingAttacks![0]!.damageRolled).toBe(state.pendingAttacks![1]!.damageRolled)
+        })
+
+        it('invocação: cria a criatura do modelo uma vez, põe os invocados sob o controle de quem usou e respeita o máximo de espíritos', async () => {
+            const byAbility: typeof SummonByAbility = jest.requireActual('../../combat/summonByAbility')
+            const creatures: typeof SummonCreature = jest.requireActual('../summonCreature')
+            const campaignId = `campanha-${sheetId}`
+            await db.collection('campaigns').doc(campaignId).set({ custom: { creatures: [] } })
+            await seed({ skills: skills([], [ 'Aliança Espectral', 'Chamado dos Ancestrais' ]), stats: { lp: 20, maxLp: 100, mp: 30, maxMp: 30 } })
+            const state = field()
+            const invoke = async (abilityKey: string, choiceId: string, targetIds?: string[]) => await abilityUse.runAbilityUse({
+                combat: state, combatant: state.combatants[0]!, abilityKey, choiceId, isGM: false, force: false, targetIds,
+                summon: async request => {
+                    const base = await creatures.ensureSummonCreature(campaignId, findSummonTemplate(request.spec.template)!, 'gm')
+                    const newcomers = byAbility.summonNewcomers(state, state.combatants[0]!, base, request, { userId: 'user-aria', charsheetId: sheetId })
+                    state.combatants.push(...newcomers.map(entry => entry.combatant))
+                    return newcomers.map(entry => `${entry.combatant.name} entrou`)
+                }
+            })
+
+            expect((await invoke('subclass:alianca espectral', 'cura')).ok).toBe(true)
+            expect((await invoke('subclass:chamado dos ancestrais', 'guerreiro')).ok).toBe(true)
+            expect(await invoke('subclass:chamado dos ancestrais', 'morte')).toMatchObject({ ok: false, status: 409 })
+
+            expect(state.combatants.at(-1)).toMatchObject({ name: 'Espírito Guerreiro', controllerId: 'user-aria', summonerId: sheetId, side: 'ally', summonGroup: 'espirito', currentLp: 20 })
+            expect(state.logs.at(-1)?.message).toContain('Espírito Guerreiro entrou')
+            const stored = (await db.collection('campaigns').doc(campaignId).get()).data() as { custom: { creatures: Array<{ id: string; damageModifiers?: unknown }> } }
+            expect(stored.custom.creatures.map(creature => creature.id)).toEqual([ 'invocado-espirito-de-cura', 'invocado-espirito-guerreiro' ])
+            expect(stored.custom.creatures[0]!.damageModifiers).toBeUndefined()
+        })
+
+        it('contra um inimigo: acumula até o limite em quem usa; nos aliados, só contra ele', async () => {
+            await seed({ skills: skills([], [ 'Força Implacável', 'Liderar' ]), stats: { lp: 20, maxLp: 100, mp: 30, maxMp: 30 } })
+            const state = field()
+            for (let i = 0; i < 3; i++) expect((await use(state, 'subclass:forca implacavel', [ 'orc' ])).ok).toBe(true)
+            expect(await use(state, 'subclass:forca implacavel', [ 'orc' ])).toMatchObject({ ok: false, status: 409 })
+            expect((await sheet())['stats']['mp']).toBe(9)
+            expect(state.combatants[0]!.effects).toHaveLength(3)
+            expect(typeof state.combatants[0]!.effects![0]!.snapshot.levels[0]!.modifiers![0]!.value).toBe('number')
+
+            expect((await use(state, 'subclass:liderar', [ 'orc' ])).ok).toBe(true)
+            expect(state.combatants[1]!.effects![0]!.ability).toMatchObject({ vs: 'orc' })
+            expect(state.combatants[0]!.effects).toHaveLength(3)
+        })
+
+        it('uma vez para cada aliado por combate, e a recuperação de MP para no máximo', async () => {
+            await seed({ skills: skills([], [ 'Ciclo Vital', 'Sustento Espiritual' ]), stats: { lp: 20, maxLp: 100, mp: 30, maxMp: 30 } })
+            const state = field()
+            expect((await use(state, 'subclass:ciclo vital', [ 'borin' ])).ok).toBe(true)
+            expect(state.combatants[1]!.currentLp).toBeGreaterThanOrEqual(3)
+            expect(await use(state, 'subclass:ciclo vital', [ 'borin' ])).toMatchObject({ ok: false, status: 409 })
+            expect((await use(state, 'subclass:sustento espiritual')).ok).toBe(true)
+            expect((await sheet())['stats']['mp']).toBe(22)
+            expect(state.combatants[0]!.currentMp).toBe(22)
+        })
+
+        it('resolução: gasta o efeito de um ataque só, dá a Padrão do Ataque Duplo uma vez por rodada e o MP da Absorção', async () => {
+            await seed({ skills: skills([ 'Ataque Duplo' ], [ 'Absorção Entrópica', 'Assassino Etéreo' ]) })
+            const state = field()
+            const aria = state.combatants[0]!
+            expect((await use(state, 'subclass:assassino etereo')).ok).toBe(true)
+            const attack = { id: 'a', attackerId: sheetId, targetId: 'orc', source: 'weapon', kind: 'fisico' } as never
+            aria.actions = { padrao: 0, bonus: 1, movimento: 1, reacao: 1 }
+            expect(await triggers.applyResolveTriggers(state, attack, { hit: false, dealt: 0 })).toContain('Ataque Duplo')
+            expect(aria.effects).toHaveLength(0)
+            expect(aria.actions!.padrao).toBe(1)
+            expect(await triggers.applyResolveTriggers(state, attack, { hit: false, dealt: 0 })).toBe('')
+
+            const magic = { id: 'b', attackerId: 'orc', targetId: sheetId, source: 'manual', kind: 'magico' } as never
+            const before = (await sheet())['stats']['mp'] as number
+            expect(await triggers.applyResolveTriggers(state, magic, { hit: false, dealt: 0 })).toContain('Absorção Entrópica')
+            expect((await sheet())['stats']['mp']).toBeGreaterThan(before)
+            expect(aria.effects![0]!.ability).toMatchObject({ consume: 'spell' })
         })
     })
 })

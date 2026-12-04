@@ -67,6 +67,7 @@ import {
 } from '@utils/combat/initiativeRoll'
 import { resetRoundWindows } from '@utils/combat/roundWindow'
 import { actionBlocks, blockReason, isBlocked } from '@utils/combat/actionFlags'
+import { isSecondCastSlot, markSecondCast } from '@utils/combat/secondCast'
 import {
     applyBudgetDelta,
     applyBudgetPatch,
@@ -136,6 +137,10 @@ import { initiativeAdvantages, ownedPassives, type AbilityUseResult } from '@uti
 import { runAbilityUse } from '@utils/combat/abilityUse'
 import { applyCounterOnHit, runAttackReaction, settleAttackReactions } from '@utils/combat/attackReactionUse'
 import { applyGuidedHits } from '@utils/combat/guidedHits'
+import { applyResolveTriggers } from '@utils/combat/resolveTriggers'
+import { summonNewcomers } from '@utils/combat/summonByAbility'
+import { findSummonTemplate } from '@utils/combat/summonTemplates'
+import { ensureSummonCreature } from '@utils/firestore/summonCreature'
 import { controlsSummon, isSummon, resolveController, summonFields } from '@utils/combat/summons'
 import { applySide, isCombatSide, sanitizeAreaIds, SIDE_LABEL } from '@utils/combat/sides'
 import { applyStealthEntryPassives, applyTurnStartPassives } from '@utils/combat/turnPassives'
@@ -319,6 +324,8 @@ interface CombatRequest {
     execution?: string
     /** Para spend_action: a ação Bônus é a da Conjuração Rápida (marca a rodada: uma vez por turno) */
     quickCast?: boolean
+    /** Para spend_action: segunda magia da ação Bônus ou de Movimento (AVORM), com a ação já gasta */
+    secondCast?: boolean
     /** Para set_actions: as ações que restam, por espaço ({ padrao: 0, bonus: 1, movimento: 1, reacao: 1 }); só os espaços informados mudam */
     actions?: Record<string, number>
     /** Para adjust_actions: a variação das ações de agora por espaço ({ padrao: 1, movimento: -1 }), somada ao que o combatente tem (de 0 a 9) */
@@ -368,6 +375,8 @@ interface CombatRequest {
     hit?: boolean
     damage?: number
     reactionSpent?: boolean
+    /** O alvo passou no teste de defesa (habilidades que disparam ao escapar de uma magia) */
+    resisted?: boolean
     lines?: unknown
 
     /** Para set_controller: o ID do usuário (jogador da campanha) que passa a controlar a criatura; vazio devolve a criatura ao mestre */
@@ -970,6 +979,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                     })
                 )
 
+                // O turno de quem abre a rodada começa aqui: os efeitos por rodada dele contam
+                const firstTicks = processEffectTicks(combat, { type: 'turn_start', combatantId: combat.combatants[0].id })
+                if (firstTicks.charsheetsToSync.size > 0) {
+                    await syncPlayerCharsheets(combat, firstTicks.charsheetsToSync)
+                }
+
                 break
             }
 
@@ -1021,17 +1036,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                         })
                     )
 
-                    // Efeitos timing='turn' também decrementam quando o round reinicia
-                    const nextCombatantId = combat.combatants[0]?.id
-                    if (nextCombatantId) {
-                        const tickRes = processEffectTicks(combat, {
-                            type: 'turn_advance',
-                            newCombatantId: nextCombatantId,
-                            previousCombatantId: currentCombatant?.id
-                        })
-                        if (tickRes.charsheetsToSync.size > 0) {
-                            await syncPlayerCharsheets(combat, tickRes.charsheetsToSync)
-                        }
+                    // Efeitos timing='turn' também decrementam quando o round reinicia. Os 'round' não: o turno de ninguém começou (quem abre a rodada é
+                    // contado em `set_initiative`, depois da nova ordem)
+                    const tickRes = processEffectTicks(combat, {
+                        type: 'turn_advance',
+                        newCombatantId: '',
+                        previousCombatantId: currentCombatant?.id
+                    })
+                    if (tickRes.charsheetsToSync.size > 0) {
+                        await syncPlayerCharsheets(combat, tickRes.charsheetsToSync)
                     }
                 } else {
                     // Próximo combatente que ainda não agiu
@@ -1698,6 +1711,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                     )
                 }
 
+                // Sem o Movimento deste turno (preço da segunda magia de Movimento do AVORM)
+                if ((slot === 'movimento' || slot === 'completa') && isBlocked(actionBlocked, 'no_movement')) {
+                    return NextResponse.json(
+                        {
+                            error: blockReason(actionBlocked, 'no_movement', combatant.name),
+                            code: 'ACTION_UNAVAILABLE',
+                            blockedBy: actionBlocked.no_movement,
+                            missing: ['movimento']
+                        },
+                        { status: 409 }
+                    )
+                }
+
+                // AVORM: a segunda magia da ação já gasta não consome nada; o servidor só marca a rodada (o cliente confere o item)
+                if (body.secondCast === true && isSecondCastSlot(slot) && markSecondCast(combatant, slot, combat.round)) break
+
                 const spent = spendAction(combatantBudget(combatant), execution)
                 if (!spent.ok) {
                     return NextResponse.json(
@@ -1745,7 +1774,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                     choiceId: typeof body.choiceId === 'string' ? body.choiceId.slice(0, 60) : null,
                     isGM,
                     force: body.force === true,
-                    targetIds: body.targetIds
+                    targetIds: body.targetIds,
+                    summon: async request => {
+                        const template = findSummonTemplate(request.spec.template)
+                        const controller = resolveController(combatant.odacId, campaign.players)
+                        if (!template || !controller) {
+                            warnings.push('Não deu para criar o invocado: o mestre o adiciona pelo modelo.')
+                            return []
+                        }
+                        const base = await ensureSummonCreature(campaign.id, template, user.id)
+                        const newcomers = summonNewcomers(combat, combatant, base, request, controller)
+                        const before = combat.logs.length
+                        joinCombat(combat, newcomers)
+                        statsEntries.push({ gm: true, inc: { creaturesAdded: newcomers.length } })
+                        return combat.logs.splice(before).map(log => log.message ?? '')
+                    }
                 })
                 if (!outcome.ok) {
                     return NextResponse.json(outcome.body, { status: outcome.status })
@@ -2581,6 +2624,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
                 // Magia Guiada: a sequência de acertos da mesma magia no mesmo alvo anda (ou zera)
                 await applyGuidedHits(combat, pending, { hit: body.hit, dealt })
+
+                // Habilidades: os efeitos "no próximo ataque" gastam-se e as que disparam pelo resultado pagam. A frase vai no último log (o chat só mostra o último)
+                const triggered = await applyResolveTriggers(combat, pending, {
+                    hit: body.hit,
+                    dealt,
+                    resisted: body.resisted === true
+                })
+                if (triggered) combat.logs[combat.logs.length - 1]!.message += triggered
 
                 combat.pendingAttacks = removePendingAttack(combat.pendingAttacks, pending.id)
 

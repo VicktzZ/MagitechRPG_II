@@ -199,17 +199,16 @@ export default function ExpertiseSection(): ReactElement {
 
     const handleExpertiseClick = async (entry: ExpertiseEntry) => {
         // O Sobrepeso entra no modificador da rolagem (a perícia na ficha continua com o valor dela)
-        const expertiseValue = entry.value + entry.penalty
+        // Efeitos do combate: vantagens e desvantagens (Percepção, Furtividade) e o valor que habilidades somam ao teste (Aura Serena, Esforço)
+        const effects = effectDice(combatantEffects(campaign?.session?.combat, charsheet.id), expertiseScope(entry.label), entry.label)
+        const expertiseValue = entry.value + entry.penalty + (effects.flat ?? 0)
 
         // Regra única de d20: o modificador do atributo padrão da perícia + 1; negativo rola 2 e vale o menor
         const attrKey = (entry.defaultAttribute ?? '') as keyof typeof charsheet.mods.attributes
         const pool = d20Pool(charsheet.mods?.attributes?.[attrKey])
 
-        // Percepção e Furtividade levam as vantagens e desvantagens dos efeitos aplicados no combate (Cegueira, Visão Verdadeira...): o saldo decide
-        // quantos d20 rolar e se vale o maior ou o menor
-        const scope = expertiseScope(entry.label)
-        const effects = scope ? effectDice(combatantEffects(campaign?.session?.combat, charsheet.id), scope) : undefined
-        const { dice, keep } = effects ? adjustDice(pool, effects) : pool
+        // O saldo das vantagens e desvantagens decide quantos d20 rolar e se vale o maior ou o menor
+        const { dice, keep } = adjustDice(pool, effects)
 
         // Rola os dados
         const rolls: number[] = []
@@ -227,7 +226,7 @@ export default function ExpertiseSection(): ReactElement {
             `${rolls.join(', ')}: ${roll}` :
             `${roll}`
 
-        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...(effects?.notes ?? []) ]
+        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...effects.notes ]
         const name = `${entry.label.toUpperCase()}${remarks.length > 0 ? ` (${remarks.join('; ')})` : ''}`
         const text = `🎲 ${name} - ${dice}d20${expertiseValue >= 0 ? '+' : ''}${expertiseValue}: [${rollPart}] = ${total}`
         

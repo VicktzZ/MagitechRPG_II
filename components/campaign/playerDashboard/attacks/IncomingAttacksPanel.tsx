@@ -19,6 +19,8 @@ interface IncomingAttacksPanelProps {
     hasReaction: boolean;
     /** O personagem não via quem atacou (matriz de percepção do mestre): ataque de surpresa não se esquiva */
     isSurprised?: (attack: PendingAttackData) => boolean;
+    /** Um efeito impede a esquiva (flag `no_dodge`) */
+    dodgeBlocked?: boolean;
     busyId: string | null;
     onDefend: (attack: PendingAttackData, choice: DefenseChoice) => void;
     /** As habilidades de reação da ficha para esse ataque ("Reagir", antes de o mestre resolver); sem isto o painel não oferece reação */
@@ -34,7 +36,7 @@ const attackLabel = (attack: PendingAttackData): string => `${attack.name}${atta
  * (quem atacou, o ataque e o total): fraqueza e resistências são do mestre, então não há DT aqui. Quem decide o resultado é o mestre.
  */
 export default function IncomingAttacksPanel({
-    awaiting, answered, hasReaction, isSurprised, busyId, onDefend, reactionsFor, reactBusyKey = null, onReact
+    awaiting, answered, hasReaction, isSurprised, dodgeBlocked, busyId, onDefend, reactionsFor, reactBusyKey = null, onReact
 }: IncomingAttacksPanelProps): ReactElement | null {
     if (awaiting.length === 0 && answered.length === 0) return null;
 
@@ -46,9 +48,10 @@ export default function IncomingAttacksPanel({
         <Stack spacing={1} sx={{ mb: 1.5 }} data-testid="incoming-attacks">
             {awaiting.map(attack => {
                 const kind = effectiveDamageKind(attack.kind, attack.attackType);
-                const dodge = dodgeEligibility({ kind, areaMeters: attack.areaMeters, hasReaction, surprised: isSurprised?.(attack) ?? false, autoHit: attack.autoHit });
+                const dodge = dodgeEligibility({ kind, areaMeters: attack.areaMeters, hasReaction, surprised: isSurprised?.(attack) ?? false, autoHit: attack.autoHit, blocked: dodgeBlocked });
                 const resistSkill = defenseSkillFor(attack, 'resist');
-                const busy = busyId === attack.id;
+                // Dano de habilidade não tem total de acerto: não há DT para a resistência (o mestre pede o teste à mão se a habilidade tiver um)
+                const busy = busyId === attack.id || attack.noDefense === true;
 
                 return (
                     <Alert key={attack.id} severity="warning" icon={false} sx={{ py: 0.5 }} data-testid={`incoming-attack-${attack.id}`}>

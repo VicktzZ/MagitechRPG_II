@@ -2,6 +2,7 @@
 
 import type { Combat } from '@models';
 import { combatantBudget } from '@utils/combat/actionBudgets';
+import { actionBlocks, isBlocked } from '@utils/combat/actionFlags';
 import { incomingAttacks } from '@utils/combat/pendingAttacks';
 import type { ReactElement } from 'react';
 import IncomingAttacksPanel from './IncomingAttacksPanel';
@@ -22,6 +23,7 @@ export default function IncomingAttacks({ combat, combatantId }: { combat: Comba
             hasReaction={combatant ? combatantBudget(combatant).reacao > 0 : true}
             // A matriz de percepção é do mestre e o jogador não a lê: o servidor marca o ataque (`surprised`) quando o alvo, jogador, não via o atacante
             isSurprised={(attack) => attack.surprised === true}
+            dodgeBlocked={isBlocked(actionBlocks(combatant?.effects), 'no_dodge')}
             busyId={busyId}
             onDefend={(attack, choice) => { void defend(attack, choice); }}
             reactionsFor={reactions.optionsFor}

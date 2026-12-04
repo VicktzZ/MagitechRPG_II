@@ -4,6 +4,7 @@ import { collectModifiers, modifiedStat, statShift } from '../../engine/modifier
 import { computeDamage } from '../../engine/damage';
 import {
     PASSIVE_CATALOG,
+    TEXT_ONLY_REASONS,
     abilityCost,
     abilityEffects,
     abilityStorageKey,
@@ -79,7 +80,8 @@ describe('catálogo de passivas', () => {
             subclass: new Set(Object.values(allSkills.subclass).flat().map(skill => passiveKey('subclass', skill.name)))
         };
         for (const def of PASSIVE_CATALOG.values()) {
-            expect(names[def.source].has(def.key)).toBe(true);
+            // O catálogo só tem habilidades; as passivas de item (ORM) vêm do inventário
+            expect(names[def.source as 'class' | 'subclass'].has(def.key)).toBe(true);
         }
     });
 
@@ -104,13 +106,21 @@ describe('catálogo de passivas', () => {
         expect(new Set(subclassKeys).size).toBe(72);
     });
 
+    it('cada uma é estruturada ou tem o motivo de continuar só em texto', () => {
+        const keys = [
+            ...Object.values(allSkills.class).flat().map(skill => passiveKey('class', skill.name)),
+            ...Object.values(allSkills.subclass).flat().map(skill => passiveKey('subclass', skill.name))
+        ];
+        expect(keys.filter(key => PASSIVE_CATALOG.has(key) === TEXT_ONLY_REASONS.has(key))).toEqual([]);
+    });
+
     it('a chave ignora acento e caixa', () => {
         expect(passiveKey('class', 'Regeneração Furiosa')).toBe('class:regeneracao furiosa');
         expect(findPassive('class', 'REGENERACAO furiosa')?.name).toBe('Regeneração Furiosa');
     });
 
     it('habilidade fora do catálogo é só texto', () => {
-        expect(passiveModeOf('class', 'Treinado')).toBe('texto');
+        expect(passiveModeOf('class', 'Afluência')).toBe('texto');
         expect(passiveModeOf('class', 'Armado')).toBe('automatica');
         expect(passiveModeOf('class', 'Cura Interior')).toBe('ativada');
     });
@@ -118,7 +128,7 @@ describe('catálogo de passivas', () => {
 
 describe('ownedPassives', () => {
     it('acha as passivas pelas habilidades liberadas na ficha, de classe e de subclasse', () => {
-        const { passives } = owned([ 'Armado', 'Treinado' ], [ 'Trilheiro' ]);
+        const { passives } = owned([ 'Armado', 'Afluência' ], [ 'Trilheiro' ]);
         expect(passives.map(passive => passive.name).sort()).toEqual([ 'Armado', 'Trilheiro' ]);
     });
 
@@ -134,8 +144,8 @@ describe('ownedPassives', () => {
     });
 
     it('não confunde habilidade de classe com a de subclasse de mesmo nome', () => {
-        // "Fraternidade" existe no Druida (classe) e no Animante (subclasse); nenhuma está no catálogo
-        expect(ownedPassives(sheetWith([ 'Fraternidade' ], [ 'Fraternidade' ]))).toEqual([]);
+        // "Fraternidade" existe no Druida (classe) e no Animante (subclasse): cada lista dá a sua
+        expect(ownedPassives(sheetWith([ 'Fraternidade' ], [ 'Fraternidade' ])).map(passive => passive.key)).toEqual([ 'class:fraternidade', 'subclass:fraternidade' ]);
         // O nome de uma passiva de subclasse na lista da classe não vale
         expect(ownedPassives(sheetWith([ 'Trilheiro' ]))).toEqual([]);
     });
@@ -527,7 +537,8 @@ describe('habilidades ativadas', () => {
         const postura = findPassive('subclass', 'Postura Defensiva')!;
         const built = buildAbilityEffect(postura, postura.activation!.effect!, null, 3, 'Aria', 'sheet-1');
         expect(built.snapshot.name).toBe('Postura Defensiva');
-        expect(built.snapshot.timing).toBe('turn');
+        // 'round' conta no turno de quem carrega; 'turn' contaria o de qualquer combatente
+        expect(built.snapshot.timing).toBe('round');
         expect(built.remaining).toBe(2);
         expect(built.indefinite).toBeUndefined();
         expect(built.ability).toEqual({ key: 'subclass:postura defensiva' });
@@ -542,7 +553,7 @@ describe('habilidades ativadas', () => {
 
         const bestial = findPassive('subclass', 'Postura Bestial')!;
         const lobo = bestial.activation!.choices![1]!;
-        const wolf = buildAbilityEffect(bestial, lobo.effect, lobo, 1, 'Aria', 'sheet-1');
+        const wolf = buildAbilityEffect(bestial, lobo.effect!, lobo, 1, 'Aria', 'sheet-1');
         expect(wolf.snapshot.name).toBe('Postura do Lobo');
         expect(wolf.ability).toEqual({ key: 'subclass:postura bestial', choiceId: 'lobo' });
         expect(abilityEffects([ wolf, { ...wolf, ability: undefined } as AppliedEffect ])).toHaveLength(1);

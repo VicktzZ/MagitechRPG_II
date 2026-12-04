@@ -10,7 +10,8 @@ import type { AreaSpec } from '../sides';
  * Só a primeira leva (36 habilidades) é estruturada; o resto é `texto` por padrão e basta acrescentar uma entrada ao catálogo para ligar uma nova.
  */
 
-export type PassiveSource = 'class' | 'subclass';
+/** `item` são os itens ORM do inventário (`orm.ts`) */
+export type PassiveSource = 'class' | 'subclass' | 'item';
 
 export type PassiveMode = 'automatica' | 'ativada' | 'texto';
 
@@ -26,6 +27,8 @@ export interface PassiveCondition {
     stealthy?: boolean;
     /** O alvo ainda não agiu no combate (primeira rodada, depois dele na ordem) */
     targetNotActed?: boolean;
+    /** O alvo está em estado negativo (qualquer efeito de debuff ou de dano) */
+    targetDebuffed?: boolean;
 }
 
 /** O que a regra soma ao dano ou à cura de uma rolagem */
@@ -50,8 +53,10 @@ export interface WeaponFilter {
 export interface SpellFilter {
     /** Só magia da categoria Ataque */
     attack?: boolean;
-    /** `nonElemental` (Não-Elemental), `mastery` (o elemento da maestria da ficha) ou o nome de um elemento */
-    element?: 'nonElemental' | 'mastery' | string;
+    /** `nonElemental` (Não-Elemental), `mastery` (o elemento da maestria da ficha), `notMastery` (qualquer outro) ou o nome de um elemento */
+    element?: 'nonElemental' | 'mastery' | 'notMastery' | string;
+    /** Nível da magia */
+    level?: number;
     /** Subtipo do `type` da magia ("conjurado", "sustentado"...) */
     subtype?: string;
 }
@@ -64,7 +69,11 @@ export type PassiveRule =
     /** Soma ao teste de magia ao conjurar: d20 de vantagem e/ou valor fixo */
     | { kind: 'spellHit'; spell?: SpellFilter; advantages?: number; flat?: number }
     /** Soma ao custo de MP da magia (negativo reduz); `freeMasteryExtra` tira o MP extra da Maestria do nível 4 */
-    | { kind: 'spellCost'; delta: number; freeMasteryExtra?: boolean }
+    | { kind: 'spellCost'; delta: number; freeMasteryExtra?: boolean; spell?: SpellFilter }
+    /** Magia de execução Completa gasta a ação Padrão (ORMC) */
+    | { kind: 'fullAsStandard' }
+    /** Segunda magia de ação Bônus ou de Movimento na mesma rodada; a de Movimento cobra no turno seguinte (AVORM) */
+    | { kind: 'secondCast' }
     /** Vantagem na rolagem de iniciativa */
     | { kind: 'initiative'; advantages: number }
     /** Bônus de estatística de combate (AP, deslocamento) */
@@ -83,13 +92,24 @@ export type PassiveRule =
     | { kind: 'critMargin'; delta: number; scope?: 'weapon' | 'spell'; spell?: SpellFilter; when?: PassiveCondition }
     /** Sobe o multiplicador do crítico (×3 do Furtivo do ladino); só vale onde o crítico é multiplicador: magia e arma sem fórmula própria de crítico (`effect.critValue`) */
     | { kind: 'critMultiplier'; value: number; scope?: 'weapon' | 'spell'; spell?: SpellFilter; when?: PassiveCondition }
+    /** Ataque em área de magia não pega os aliados (Prevenção Mágica) */
+    | { kind: 'areaSparesAllies' }
+    /** Muda a duração do efeito de outra habilidade (Peripécia no Plano de Recuperação); `ability` é a chave dela */
+    | { kind: 'abilityDuration'; ability: string; amount: number }
+    /** Soma ao efeito da conjuração que ligou a opção `option` (Magia Furtiva sobre a Magia Simbólica) */
+    | { kind: 'castBoost'; option: string; effect: PassiveExtra }
+    /**
+     * Gatilho na resolução de um ataque pelo mestre (`resolveTriggers.ts`), no máximo uma vez por rodada: `miss` = o ataque dele errou; `bigDamage` = sofreu num ataque `pct`% ou mais
+     * do LP máximo; `evadedSpell` = uma magia inimiga não lhe causou dano. O que dá: ações Padrão, MP rolado e/ou um efeito sobre ele
+     */
+    | { kind: 'onResolve'; on: 'miss' | 'bigDamage' | 'evadedSpell'; pct?: number; addPadrao?: number; restoreMp?: string; effect?: AbilityEffect; note?: string }
     /** Lembrete que o mestre vê na resolução do ataque (a regra depende de dado ou de escolha dele) */
     | { kind: 'reminder'; side: 'defender' | 'attacker'; text: string }
     /**
      * Metamagia: opção que o jogador **liga na hora de conjurar** (Intensificação Mágica, Estágio Quatro). Paga `mp` a mais (`mpLevel4` no nível 4), soma `effect` ao dano ou à cura do
      * efeito (ao "Efetuar") e baixa a margem de crítico da conjuração em `critMarginDelta` (negativo). `lastStageOnly` só vale no último estágio da magia; `maxSpellLevel` limita o nível.
      */
-    | { kind: 'castOption'; id: string; label: string; hint: string; mp: number; mpLevel4?: number; lastStageOnly?: boolean; maxSpellLevel?: number; effect?: PassiveExtra; critMarginDelta?: number; note?: string }
+    | { kind: 'castOption'; id: string; label: string; hint: string; mp: number; mpLevel4?: number; lastStageOnly?: boolean; maxSpellLevel?: number; effect?: PassiveExtra; critMarginDelta?: number; note?: string; table?: string[] }
     /** Conjuração Rápida: a magia de nível até `maxLevel` (Padrão ou Completa) gasta a ação Bônus, uma vez por turno */
     | { kind: 'quickCast'; maxLevel: number }
     /** Teia da Realidade: duas magias de nível até `maxLevel` com uma ação só; cada uma custa `extraMp` a mais e gasta o limite de MP por turno */
@@ -109,8 +129,8 @@ export interface AbilityLimit {
 
 /** O efeito que a habilidade ativada põe sobre o personagem */
 export interface AbilityEffect {
-    /** Duração: `turnos` conta nos turnos dele, `rodadas` nas rodadas, `combate` vai até o fim do combate */
-    duration: { unit: 'turnos' | 'rodadas' | 'combate'; amount?: number };
+    /** Duração: `turnos` conta nos turnos dele, `rodadas` nas rodadas, `combate` vai até o fim do combate. `dice` ("1d4") é rolado pelo servidor ao usar */
+    duration: { unit: 'turnos' | 'rodadas' | 'combate'; amount?: number; dice?: string };
     description: string;
     /** Modificadores no formato do catálogo de efeitos (`damage_dealt_bonus`, `stat_bonus`, `advantage`, `flag`...) */
     modifiers: CombatEffectModifier[];
@@ -118,12 +138,41 @@ export interface AbilityEffect {
     tick?: { kind: 'heal' | 'damage'; dice: string };
     /** Só um alvo de cada vez: usar a habilidade de novo tira o efeito dos alvos anteriores (Maldição Debilitante: "apenas uma criatura por vez") */
     exclusive?: boolean;
+    /** Sai depois do próximo ataque de quem o carrega que o mestre resolver: qualquer um (`attack`), só de arma ou só de magia */
+    consume?: 'attack' | 'weapon' | 'spell';
+}
+
+/** Invocado que a habilidade põe no combate, sob o controle de quem usa (ver `utils/combat/summonByAbility.ts`) */
+export interface AbilitySummon {
+    /** ID do modelo em `SUMMON_TEMPLATES` */
+    template: string;
+    /** Quantos entram (sem o campo, um) */
+    count?: number;
+    /** Efeito que cada invocado leva: é a contagem da duração (quando expira, o mestre tira o invocado) */
+    effect?: AbilityEffect;
+    /** Quantos invocados desse grupo o personagem controla ao mesmo tempo */
+    group?: { name: string; max: number };
+    /** O nome do invocado leva a variação escolhida ("Magia-Viva: Curadora") */
+    labelled?: boolean;
 }
 
 export interface AbilityChoice {
     id: string;
     label: string;
-    effect: AbilityEffect;
+    summon?: AbilitySummon;
+    effect?: AbilityEffect;
+    /** Área, dano e efeito nos inimigos próprios da variação (sem eles valem os da habilidade) */
+    area?: AreaSpec;
+    damage?: AbilityDamage;
+    enemyEffect?: AbilityEffect;
+}
+
+/** Dano que a habilidade causa nos alvos marcados: o servidor rola uma vez e cria um ataque para o mestre confirmar em cada alvo (sem teste de acerto) */
+export interface AbilityDamage {
+    dice: string;
+    /** Elemento ou tipo do dano ("Não-elemental") */
+    type: string;
+    kind: 'magico' | 'fisico' | 'mental';
 }
 
 /**
@@ -167,7 +216,22 @@ export interface ReactionSpec {
 }
 
 export interface AbilityActivation {
-    execution: AbilityExecution;
+    /** A ação que gasta; sem o campo (o texto da habilidade não diz) não gasta nenhuma */
+    execution?: AbilityExecution;
+    summon?: AbilitySummon;
+    damage?: AbilityDamage;
+    /** Efeito nos alvos do outro lado, em área que pega qualquer um (os do mesmo lado recebem `effect`) */
+    enemyEffect?: AbilityEffect;
+    /** Recupera LP e/ou MP de quem usa (dados) */
+    restore?: { lp?: string; mp?: string };
+    /** Cada alvo só uma vez por combate */
+    oncePerTarget?: boolean;
+    /**
+     * A área marca **um inimigo** e o efeito fica em quem usa (`self`) ou nos aliados dele (`allies`), valendo **só contra esse inimigo**
+     */
+    versus?: 'self' | 'allies';
+    /** Quantas vezes o efeito acumula no mesmo alvo (sem isto, usar de novo troca o anterior) */
+    stacks?: number;
     /**
      * A habilidade é uma **reação a um ataque** ("reagir" no cartão do jogador atacado, `react_attack`): não se ativa pelo quadrado da seção Ações, só enquanto um ataque contra
      * o personagem espera o mestre. O custo, a ação e os limites são os de sempre.
@@ -209,8 +273,11 @@ export interface AbilityUseResult {
     name: string;
     choice: string | null;
     cost: number;
+    /** Vazio quando a habilidade não gasta ação */
     execution: string;
     heal: { notation: string; display: string; total: number; applied: number } | null;
+    /** O dano rolado da habilidade (o mestre confirma em cada alvo) */
+    damage?: { notation: string; display: string; total: number } | null;
     effect: { name: string; description: string } | null;
     /** Em habilidade de área: quem foi atingido e quanto cada um recuperou (a cura é rolada por alvo) */
     targets?: Array<{ id: string; name: string; healed?: number }>;

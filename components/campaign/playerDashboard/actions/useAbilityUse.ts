@@ -5,7 +5,7 @@ import { useChatContext } from '@contexts/chatContext';
 import { MessageType } from '@enums';
 import { Message } from '@models';
 import { campaignService } from '@services';
-import { buildAbilityHealText, type PassiveDef } from '@utils/combat/passives';
+import { buildAbilityHealText, joinNames, type PassiveDef } from '@utils/combat/passives';
 import { asRequestError } from '@utils/errors';
 import { useSession } from 'next-auth/react';
 import { useSnackbar } from 'notistack';
@@ -14,7 +14,7 @@ import { useState } from 'react';
 export interface AbilityUse {
     /** Chave da habilidade em uso (os quadrados ficam sem clique enquanto a rota responde) */
     busyKey: string | null;
-    /** Usa a habilidade: o servidor confere os usos e o MP, gasta o MP e a ação e cura ou põe o efeito; a cura vai ao chat como cartão de dados */
+    /** Usa a habilidade: o servidor confere os usos e o MP, gasta o MP e a ação e cura, fere ou põe o efeito; a cura e o dano vão ao chat como cartão de dados */
     activateAbility: (ability: PassiveDef, choiceId?: string, targetIds?: string[]) => Promise<void>;
 }
 
@@ -47,10 +47,13 @@ export function useAbilityUse(): AbilityUse {
             const rolls = data.ability?.heals && data.ability.heals.length > 0
                 ? data.ability.heals.map(roll => ({ roll, target: roll.name }))
                 : data.ability?.heal ? [ { roll: data.ability.heal, target: undefined } ] : [];
-            if (rolls.length > 0 && session?.user) {
-                for (const { roll, target } of rolls) {
+            const cards: Array<{ roll: { notation: string; display: string; total: number }; target?: string; what?: 'Dano' }> = [ ...rolls ];
+            // O dano é uma rolagem só para todos os alvos (o mestre confirma quanto entra em cada um)
+            if (data.ability?.damage) cards.push({ roll: data.ability.damage, target: joinNames((data.ability.targets ?? []).map(entry => entry.name)) || undefined, what: 'Dano' });
+            if (cards.length > 0 && session?.user) {
+                for (const { roll, target, what } of cards) {
                     await handleSendMessage(new Message({
-                        text: buildAbilityHealText(charsheet.name || session.user.name || 'Jogador', ability.name, roll, target),
+                        text: buildAbilityHealText(charsheet.name || session.user.name || 'Jogador', ability.name, roll, target, what),
                         type: MessageType.DICE,
                         by: { id: session.user.id ?? '', name: session.user.name ?? '', image: session.user.image ?? '' },
                         timestamp: new Date().toISOString(),

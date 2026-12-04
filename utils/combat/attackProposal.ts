@@ -2,6 +2,8 @@ import type { AppliedEffect } from '@models';
 import { describeCounter, reactionAdjustments } from './attackReactions';
 import { HIDDEN_CAUSE_LABEL, surpriseDiceOwed, type AttackSurprise } from './awareness';
 import { creatureTakenModifiers, creatureWeaknessProfile } from './creatureDefense';
+import { actionBlocks, isBlocked } from './actionFlags';
+import { effectsAgainst } from './passives/effects';
 import { dodgeEligibility, effectiveDamageKind, hits, resistanceExpertise, type DefenseChoice, type DodgeEligibility } from './engine/defense';
 import { collectModifiers, hasFlag, modifiedStat, statShift } from './engine/modifiers';
 import { resolveAttack, type AttackResolution } from './engine/attack';
@@ -100,10 +102,12 @@ const expertiseValue = (target: ProposalTarget, name: string): number =>
 
 export function buildAttackProposal(
     attack: PendingAttackData,
-    attackerEffects: readonly AppliedEffect[] | null | undefined,
+    allAttackerEffects: readonly AppliedEffect[] | null | undefined,
     target: ProposalTarget,
     choice: ProposalChoice
 ): AttackProposal {
+    // Efeito marcado contra um inimigo só (Força Implacável, Liderar) não conta contra os outros
+    const attackerEffects = effectsAgainst(allAttackerEffects, attack.targetId);
     // Magia de elemento Psíquico vale como mental: a RES, a esquiva e o dano da proposta partem da mesma natureza que o motor usa
     const kind = effectiveDamageKind(choice.kind ?? attack.kind, attack.attackType);
     const profile: WeaknessProfile = target.creature
@@ -143,7 +147,7 @@ export function buildAttackProposal(
     const resistanceSkill = resistanceExpertise(kind);
     const resistanceMod = expertiseValue(target, resistanceSkill);
     const areaMeters = choice.areaMeters ?? attack.areaMeters ?? null;
-    const dodge = dodgeEligibility({ kind, areaMeters, surprised: choice.surprised, hasReaction: choice.hasReaction ?? true, autoHit: attack.autoHit });
+    const dodge = dodgeEligibility({ kind, areaMeters, surprised: choice.surprised, hasReaction: choice.hasReaction ?? true, autoHit: attack.autoHit, blocked: isBlocked(actionBlocks(target.effects), 'no_dodge') });
     // Fixação Mágica do alvo: a magia fixada dele não o atinge
     const invulnerable = attack.source === 'spell' && Boolean(target.invulnerableTo) && target.invulnerableTo === attack.name;
     // Munição teleguiada acerta sozinha; reação e invulnerabilidade continuam valendo

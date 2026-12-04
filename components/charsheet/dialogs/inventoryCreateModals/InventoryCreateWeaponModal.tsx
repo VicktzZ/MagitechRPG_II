@@ -9,7 +9,7 @@ import { equipWeapon, unequipWeapon } from '@utils/weaponEdit';
 import { AccessoryElementField, accessoryOptions } from './accessoryFields';
 import { useSnackbar } from 'notistack';
 import { FormProvider, useForm } from 'react-hook-form';
-import { FormMultiSelect, FormSelect, FormTextField } from './fields';
+import { BaseItemSelect, FormMultiSelect, FormSelect, FormTextField } from './fields';
 import InventoryCreateModalWrapper, { mapArrayToOptions, type ItemFormData } from './InventoryCreateModalWrapper';
 import { defaultWeapons, defaultWeapon } from '@constants/defaultWeapons';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -109,11 +109,12 @@ export const InventoryCreateWeaponModal = memo(({
         { header: 'Especial', options: mapArrayToOptions(defaultWeapons.special.map(item => item.name).sort() as string[]) }
     ], [ campaign.custom.items.weapon ]);
 
-    const setDefaultWeapon = (weaponName: string) => {
+    const setDefaultWeapon = (weaponName: string, id?: string) => {
         const allWeapons = Object.values(defaultWeapons).flat();
-        const weapon = allWeapons.find(item => item.name === weaponName);
-        const campaignWeapon = campaign.custom.items.weapon?.find(item => item.name === weaponName);
-        const w = weapon ?? campaignWeapon;
+        // com `id` é o item personalizado, mesmo que exista um padrão de mesmo nome
+        const w = campaign.custom.items.weapon?.find(item => !!id && item.id === id)
+            ?? allWeapons.find(item => item.name === weaponName)
+            ?? campaign.custom.items.weapon?.find(item => item.name === weaponName);
 
         if (w) {
             // modelo que já veio com acessórios volta aos valores originais, para não somar duas vezes
@@ -158,15 +159,10 @@ export const InventoryCreateWeaponModal = memo(({
                 }}
                 submitLabel='Adicionar Arma'
                 headerComponent={
-                    <FormSelect
-                        label="Arma base"
-                        options={baseWeaponOptions}
-                        defaultValue='Nenhum'   
-                        onChange={(e) => setDefaultWeapon(e.target.value as string)}
-                        sx={{ minWidth: matches ? '100%' : '20%' }}
-                        fullWidth
-                        hasGroups
-                        menuStyle={{ maxHeight: 8 }}
+                    <BaseItemSelect
+                        label='Arma base'
+                        groups={baseWeaponOptions}
+                        onChange={setDefaultWeapon}
                         onDelete={async (id) => {
                             await campaignService.deleteCustomItem(campaign.id, 'weapon', id);
                             enqueueSnackbar('Arma removida com sucesso!', toastDefault('itemDeleted', 'success'));

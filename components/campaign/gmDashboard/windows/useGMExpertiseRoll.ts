@@ -27,11 +27,8 @@ export function useGMExpertiseRoll(charsheet: Sheet, effects?: readonly AppliedE
     const { handleSendMessage, isChatOpen, setIsChatOpen } = useChatContext();
     const { data: session } = useSession();
 
-    // Percepção e Furtividade levam as vantagens e desvantagens dos efeitos aplicados ao personagem no combate (`effectDice`)
-    const dicePlan = useCallback((expertise: string) => {
-        const scope = expertiseScope(expertise);
-        return scope ? effectDice(effects, scope) : undefined;
-    }, [ effects ]);
+    // Os efeitos aplicados ao personagem no combate: vantagens e desvantagens (Percepção, Furtividade) e o valor somado ao teste da perícia (`effectDice`)
+    const dicePlan = useCallback((expertise: string) => effectDice(effects, expertiseScope(expertise), expertise), [ effects ]);
 
     const planFor = useCallback(
         (expertise: string) => planSheetRoll(charsheet, expertise, system, dicePlan(expertise)),

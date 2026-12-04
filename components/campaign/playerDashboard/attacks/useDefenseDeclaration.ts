@@ -41,7 +41,7 @@ export function useDefenseDeclaration(): DefenseDeclaration {
 
         const skill = choice === 'none' ? '' : defenseSkillFor(attack, choice);
         // Esquivar leva as vantagens e desvantagens de esquiva dos efeitos (Atordoamento, Evasão...) e resistir as de resistência (Chamado à Glória, Maldição Debilitante...)
-        const effects = choice === 'none' ? undefined : effectDice(combatantEffects(campaign.session?.combat, charsheet?.id), choice === 'dodge' ? 'dodge' : 'resistance');
+        const effects = choice === 'none' ? undefined : effectDice(combatantEffects(campaign.session?.combat, charsheet?.id), choice === 'dodge' ? 'dodge' : 'resistance', skill);
         const plan = choice === 'none' ? null : planSheetRoll(charsheet, skill, rpgSystem, effects);
         if (choice !== 'none' && !plan) {
             enqueueSnackbar(`Não deu para rolar ${skill} pela ficha. Peça ao mestre para rolar por você.`, { variant: 'warning' });

@@ -100,6 +100,19 @@ export const SUMMON_TEMPLATES: readonly SummonTemplate[] = [
         magicOnly: true
     },
     {
+        id: 'magia-viva',
+        name: 'Magia-Viva',
+        source: 'Animação (Animante)',
+        description: 'Magia que ganhou vida: dura 2 rodadas. O tipo escolhido diz o que ela faz: Inteligente (+5 em testes), Protetora (+3 AP em raio de 3m), Combatente (4d4 de dano, duas vezes por turno), Curadora (1d4 de cura por turno), Guardiã (reanima aliados caídos) ou Espiritual.',
+        level: 15,
+        attributes: { vig: 0, des: 5, log: 0, car: 0, sab: 0, foc: 5 },
+        stats: { lp: 25, mp: 0, ap: 15 },
+        dices: [
+            die('golpe-vivo', 'Golpe (Combatente)', 'Dano da Combatente, duas vezes por turno', 4, 4),
+            die('cura-viva', 'Cura (Curadora)', 'LP curados pela Curadora no turno', 1, 4)
+        ]
+    },
+    {
         id: 'imagem-espelhada',
         name: 'Imagem Espelhada',
         source: 'Imagem Espelhada (Embusteiro)',

@@ -62,6 +62,8 @@ export interface PendingAttackData extends AttackDeclaration {
     damageRolled?: number;
     /** A defesa que o jogador alvo rolou; o mestre parte dela ao resolver, mas pode trocar tudo */
     defense?: PendingDefense;
+    /** Dano de habilidade: não houve teste de acerto, então o alvo não rola defesa pela tela (o mestre decide no cartão) */
+    noDefense?: boolean;
     /** Ataque de oportunidade: declarado em cima de uma saída de alcance, com a Reação (ver utils/combat/opportunities.ts) */
     opportunity?: boolean;
     /**

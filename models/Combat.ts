@@ -107,6 +107,10 @@ export class Combatant {
     @IsOptional()
         quickCastRound?: number;
 
+    /** AVORM: a rodada em que a segunda magia de cada ação (Bônus, Movimento) foi usada; ver `utils/combat/secondCast.ts` */
+    @IsOptional()
+        secondCast?: { bonus?: number; movimento?: number };
+
     /** A sequência de acertos de magia da **Magia Guiada**: quem foi acertado, com qual magia (o nome) e quantas vezes seguidas. Só o servidor grava (`resolve_attack`); zera ao errar, atacar com outra coisa ou sofrer dano */
     @IsOptional()
         guided?: { targetId: string; spellKey: string; hits: number };
@@ -135,6 +139,11 @@ export class Combatant {
     @IsOptional()
     @IsString()
         summonerId?: string;
+
+    /** Grupo do invocado criado por uma habilidade ("espirito"), para o limite de quantos o personagem controla ao mesmo tempo */
+    @IsOptional()
+    @IsString()
+        summonGroup?: string;
 
     @ValidateNested({ each: true })
     @Type(() => AppliedEffect)

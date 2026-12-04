@@ -96,7 +96,7 @@ export function useSummons(): SummonsApi {
         let done = false;
         await run(`${summon.id}:attack`, async () => {
             // Acerto: a perícia do invocado pela regra única de d20, com as vantagens e desvantagens dos efeitos dele
-            const roll = rollCreatureExpertise(creature, choice.skill, Math.random, effectDice(summon.effects ?? [], 'attack'));
+            const roll = rollCreatureExpertise(creature, choice.skill, Math.random, effectDice(summon.effects ?? [], 'attack', choice.skill));
             if (!roll) throw new Error(`O invocado não tem a perícia ${choice.skill}`);
 
             const dice = choice.diceId ? creature.dices?.find(candidate => candidate.id === choice.diceId) : undefined;

@@ -4,7 +4,7 @@ import { Stack, useMediaQuery, useTheme } from '@mui/material';
 import { type ReactElement, memo, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
 import { FormProvider, useForm } from 'react-hook-form';
-import { FormSelect, FormTextField } from './fields';
+import { BaseItemSelect, FormSelect, FormTextField } from './fields';
 import InventoryCreateModalWrapper, { mapArrayToOptions } from './InventoryCreateModalWrapper';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { itemSchema, type ItemFormFields } from '@schemas/itemsSchemas';
@@ -54,11 +54,12 @@ export const InventoryCreateItemModal = memo(({
         { header: 'Mágico', options: mapArrayToOptions(defaultItems.magical.map((item: Item) => item.name).sort()) }
     ], [ campaign.custom.items.item ]);
 
-    function setDefaultItem(itemName: string) {
+    function setDefaultItem(itemName: string, id?: string) {
         const allItems = Object.values(defaultItems).flat();
-        const item = allItems.find((i: Item) => i.name === itemName);
-        const campaignItem = campaign.custom.items.item?.find(item => item.name === itemName);
-        const i = item ?? campaignItem;
+        // com `id` é o item personalizado, mesmo que exista um padrão de mesmo nome
+        const i = campaign.custom.items.item?.find(item => !!id && item.id === id)
+            ?? allItems.find((item: Item) => item.name === itemName)
+            ?? campaign.custom.items.item?.find(item => item.name === itemName);
 
         if (i) {
             form.reset(i);
@@ -97,15 +98,10 @@ export const InventoryCreateItemModal = memo(({
                 action={!disableDefaultCreate ? create : onConfirm}
                 submitLabel='Adicionar Item'
                 headerComponent={
-                    <FormSelect
-                        label="Item base"
-                        options={baseItemOptions}
-                        defaultValue='Nenhum'
-                        onChange={(e) => setDefaultItem(e.target.value as string)}
-                        sx={{ minWidth: matches ? '100%' : '20%' }}
-                        fullWidth
-                        hasGroups
-                        menuStyle={{ maxHeight: 8 }}
+                    <BaseItemSelect
+                        label='Item base'
+                        groups={baseItemOptions}
+                        onChange={setDefaultItem}
                         onDelete={async (id) => {
                             await campaignService.deleteCustomItem(campaign.id, 'item', id);
                             enqueueSnackbar('Item removido com sucesso!', toastDefault('itemDeleted', 'success'));

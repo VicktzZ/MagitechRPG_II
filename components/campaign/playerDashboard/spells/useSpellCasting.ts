@@ -14,6 +14,8 @@ import { critMargin, critMultiplier } from '@utils/combat/critical'
 import { rollSpellTest } from '@utils/combat/hitTest'
 import { blockReason, combatantActionBlocks, isBlocked } from '@utils/combat/actionFlags'
 import { combatantAttackDice } from '@utils/combat/environment'
+import { secondCastReady } from '@utils/combat/secondCast'
+import { getSpellSubtypes } from '@utils/spellCategory'
 import { combatantEffects, effectDice } from '@utils/combat/effectDice'
 import {
     critMarginReduction,
@@ -25,6 +27,7 @@ import {
     isFixedSpell,
     planCast,
     quickCastUsed,
+    rulesOf,
     spellEffectSpecs,
     spellHitExtras,
     twinCastAllows,
@@ -111,7 +114,8 @@ export function useSpellCastingState(): SpellCasting {
     // Ataque assistido: em combate, na fase de ação, a magia de ataque conjurada com sucesso vai ao mestre para o alvo escolhido
     const spellAttack = useSpellAttack()
     // Passivas de classe e subclasse: custo de MP, teste de magia e dano ou cura do efeito
-    const { passives, myEffects, contextFor, spellCost } = usePassives()
+    const { passives, effectsFor, contextFor, spellCost } = usePassives()
+    const myEffects = effectsFor(spellAttack.targeting.targetId)
 
     const [castingSpellId, setCastingSpellId] = useState<string | null>(null)
     const [effectingSpellId, setEffectingSpellId] = useState<string | null>(null)
@@ -197,6 +201,12 @@ export function useSpellCastingState(): SpellCasting {
             baseCost: spellCost(spell, stage),
             twin,
             quickCastReady,
+            // AVORM: só no próprio turno
+            secondCastOpen: slot =>
+                myCombatant !== undefined &&
+                combat?.phase === 'ACTION' &&
+                combat.combatants[combat.currentTurnIndex]?.id === myCombatant.id &&
+                secondCastReady(myCombatant, slot, combat.round),
             fixed,
             // Sem estágio para pular (a magia já está no máximo que dá para conjurar): a Fixação soma o dano
             fixedAtMaxStage: fixed && fixationStage(spell) === null,
@@ -305,6 +315,9 @@ export function useSpellCastingState(): SpellCasting {
                 : undefined
             // Exaustão de Mana: desvantagem no teste de qualquer magia, não só nas de ataque
             const spellDice = effectDice(combatantEffects(combat, charsheet.id), 'spell')
+            // Magia Instável: o dado do caos sorteia o elemento do dano
+            const rolledTables = plan.tables.map(table => ({ source: table.source, result: table.results[Math.floor(Math.random() * table.results.length)]! }))
+            const chaos = rolledTables.find(entry => !entry.result.includes(' ou '))?.result.toUpperCase()
             const test = rollSpellTest(charsheet, {
                 extraDice: (effects?.advantages ?? 0) + spellDice.advantages + fromPassives.advantages,
                 lessDice: (effects?.disadvantages ?? 0) + spellDice.disadvantages,
@@ -315,7 +328,8 @@ export function useSpellCastingState(): SpellCasting {
                     ...fromAbilities.notes,
                     ...(marginCut?.fromPassives.notes ?? []),
                     ...(marginCut?.fromEffects.notes ?? []),
-                    ...plan.notes
+                    ...plan.notes,
+                    ...rolledTables.map(entry => `${entry.source}: ${entry.result}`)
                 ],
                 flatBonus: fromPassives.flat + fromAbilities.flat,
                 bonusDice: plan.testDice,
@@ -336,7 +350,11 @@ export function useSpellCastingState(): SpellCasting {
                 MessageType.DICE
             )
             // Conjuração com sucesso de magia de ataque: o teste de magia é o acerto e o mestre confirma o resultado contra o alvo
-            if (succeeded) await spellAttack.declareSpell(spell, test, { opportunity, critical })
+            if (succeeded) {
+                // Prevenção Mágica: magia em área (subtipo Área ou vários alvos) só atinge inimigos
+                const spareAllies = rulesOf(passives, 'areaSparesAllies').length > 0 && (getSpellSubtypes(spell.type).includes('Área') || spellAttack.targeting.extraTargetIds.length > 0)
+                await spellAttack.declareSpell(spell, test, { opportunity, critical, ...(spareAllies ? { spareAllies } : {}), ...(chaos ? { element: chaos } : {}) })
+            }
 
             // Gasta a ação da rodada que a magia pede (Padrão, Bônus, Movimento, Reação, Completa). É aviso, nunca trava: o mestre decide
             // o que vale quando a ação já tinha acabado.
@@ -346,7 +364,8 @@ export function useSpellCastingState(): SpellCasting {
                     await campaignService.spendCombatAction(campaign.id, {
                         combatantId: charsheet.id,
                         execution: plan.execution,
-                        ...(plan.quickCast ? { quickCast: true } : {})
+                        ...(plan.quickCast ? { quickCast: true } : {}),
+                        ...(plan.secondCast ? { secondCast: true } : {})
                     })
                 } catch (actionError) {
                     const { response: actionResponse } = asRequestError(actionError)

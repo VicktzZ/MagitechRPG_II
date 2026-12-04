@@ -141,10 +141,10 @@ export const withPassiveEffects = (effects: readonly AppliedEffect[] | null | un
 // ─── Habilidade ativada: o efeito que fica sobre o personagem ─────────────────────────────────────────────────────────────────
 
 /**
- * O efeito gravado no combatente quando o jogador ativa a habilidade. Dura em turnos dele (`timing: 'turn'`) ou em rodadas (`'round'`), ou vai até o fim do combate; o mestre
- * pode tirá-lo como qualquer outro efeito.
+ * O efeito gravado no combatente quando o jogador ativa a habilidade. Dura em turnos ou rodadas **de quem o carrega** (`timing: 'round'`: conta quando o turno dele começa; o
+ * `'turn'` do catálogo contaria o turno de qualquer um) ou vai até o fim do combate; o mestre pode tirá-lo como qualquer outro efeito.
  */
-export function buildAbilityEffect(def: PassiveDef, effect: AbilityEffect, choice: AbilityChoice | null, round: number, appliedByName: string, appliedById: string): AppliedEffect {
+export function buildAbilityEffect(def: PassiveDef, effect: AbilityEffect, choice: AbilityChoice | null, round: number, appliedByName: string, appliedById: string, versusId?: string): AppliedEffect {
     const untilEnd = effect.duration.unit === 'combate';
     const amount = Math.max(1, Math.floor(effect.duration.amount ?? 1));
     const name = choice ? choice.label : def.name;
@@ -152,7 +152,7 @@ export function buildAbilityEffect(def: PassiveDef, effect: AbilityEffect, choic
     // O tick do efeito (cura ou dano a cada turno ou rodada) é o do catálogo: a categoria do efeito decide e a fórmula do nível é o dado
     const level = levelOf(untilEnd ? 0 : amount, untilEnd, effect.modifiers, effect.tick?.dice ?? '0');
     const snapshot = snapshotOf(`ability:${def.key}${choice ? `:${choice.id}` : ''}`, name, effect.description, color.amber, level, effect.tick?.kind ?? 'buff');
-    snapshot.timing = effect.duration.unit === 'turnos' ? 'turn' : 'round';
+    snapshot.timing = 'round';
 
     return {
         id: uuidv4(),
@@ -164,9 +164,21 @@ export function buildAbilityEffect(def: PassiveDef, effect: AbilityEffect, choic
         appliedAtRound: round,
         appliedByName,
         appliedById,
-        ability: { key: def.key, ...(choice ? { choiceId: choice.id } : {}) }
+        ability: { key: def.key, ...(choice ? { choiceId: choice.id } : {}), ...(effect.consume ? { consume: effect.consume } : {}), ...(versusId ? { vs: versusId } : {}) }
     };
 }
+
+/** Os efeitos que valem num ataque contra `targetId`: os sem alvo marcado e os marcados para ele */
+export const effectsAgainst = (effects: readonly AppliedEffect[] | null | undefined, targetId?: string | null): AppliedEffect[] =>
+    (effects ?? []).filter(applied => !applied.ability?.vs || applied.ability.vs === targetId);
+
+/** O que sobra nos efeitos de quem atacou depois de o mestre resolver o ataque: saem os que valiam só para o próximo ataque deste tipo */
+export const consumeAbilityEffects = (effects: readonly AppliedEffect[] | null | undefined, source: 'weapon' | 'spell' | 'manual', targetId: string): AppliedEffect[] =>
+    (effects ?? []).filter(applied => {
+        const consume = applied.ability?.consume;
+        if (!consume || (applied.ability?.vs && applied.ability.vs !== targetId)) return true;
+        return !(consume === 'attack' || consume === source);
+    });
 
 /** Os efeitos de habilidade ativa que o combatente tem agora */
 export const abilityEffects = (effects: readonly AppliedEffect[] | null | undefined): AppliedEffect[] => (effects ?? []).filter(effect => Boolean(effect.ability));

@@ -39,7 +39,8 @@ export function useWeaponRolls() {
     // Ataque assistido: em combate, na fase de ação, o acerto e o dano da arma vão ao mestre (alvo escolhido no inventário)
     const { targeting, declare, attachDamage } = useAttackTargeting();
     // Passivas de classe e subclasse: somam ao acerto e ao dano (Armado, Bom de Briga, Sempre Distante...) e as habilidades ativadas também (Ritmo da Batalha, Postura do Lobo...)
-    const { passives, myEffects, contextFor } = usePassives();
+    const { passives, effectsFor, contextFor } = usePassives();
+    const myEffects = effectsFor(targeting.targetId);
     // Acerto crítico (o d20 natural passou da margem): marcado sozinho; o botão de dano rola o crítico enquanto o acerto espera o dano
     const hitMarks = useHitCriticals();
     const markKey = (weapon: Weapon): string => hitMarkKey(charsheet?.id, 'weapon', weapon.name);

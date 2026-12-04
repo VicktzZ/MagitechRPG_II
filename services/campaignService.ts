@@ -153,7 +153,7 @@ class CampaignService extends Service<Campaign, 'code' | 'userId'> {
     }
 
     /** Gasta uma ação da rodada do combatente (`execution`: Padrão, Bônus/Livre, Movimento, Reação ou Completa); 409 `ACTION_UNAVAILABLE` se não tem. `quickCast` marca a Conjuração Rápida na rodada */
-    async spendCombatAction(campaignId: string, payload: { combatantId: string; execution: string; quickCast?: boolean }) {
+    async spendCombatAction(campaignId: string, payload: { combatantId: string; execution: string; quickCast?: boolean; secondCast?: boolean }) {
         return (await this.post({
             param: `${campaignId}/combat`,
             body: { action: 'spend_action', ...payload }
@@ -282,7 +282,7 @@ class CampaignService extends Service<Campaign, 'code' | 'userId'> {
     }
 
     /** Mestre confirma o ataque: aplica o dano final, gasta a Reação de quem esquivou e registra no log (só as linhas públicas do cálculo vão ao chat) */
-    async resolveAttack(campaignId: string, payload: { attackId: string; hit: boolean; damage: number; reactionSpent?: boolean; defense?: 'dodge' | 'resist' | 'none'; lines?: Array<{ label: string; detail?: string; visibility: 'all' | 'gm' }> }) {
+    async resolveAttack(campaignId: string, payload: { attackId: string; hit: boolean; damage: number; reactionSpent?: boolean; defense?: 'dodge' | 'resist' | 'none'; resisted?: boolean; lines?: Array<{ label: string; detail?: string; visibility: 'all' | 'gm' }> }) {
         return (await this.post({ param: `${campaignId}/combat`, body: { action: 'resolve_attack', ...payload } })).data as unknown as { warnings?: string[] }
     }
 

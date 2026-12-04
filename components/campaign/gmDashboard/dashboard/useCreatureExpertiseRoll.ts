@@ -27,16 +27,15 @@ export function useCreatureExpertiseRoll(currentCreatureInTurn: CreatureInTurn |
         } else {
             return;
         }
-        const expertiseValue = Number(expertise?.value ?? 0) || 0;
+        // Efeitos aplicados à criatura: vantagens e desvantagens (Percepção, Furtividade) e o valor somado ao teste da perícia
+        const effects = effectDice(combatant?.effects, expertiseScope(expertiseName), expertiseName);
+        const expertiseValue = (Number(expertise?.value ?? 0) || 0) + (effects.flat ?? 0);
 
         const defaultAttrKey = expertise?.defaultAttribute;
         // Regra única de d20: o modificador do atributo da criatura (0 vale -1, 5 vale 1, 10 vale 2... até 5) + 1; negativo rola 2 e vale o menor
         const pool = defaultAttrKey ? creatureD20Pool(Number(creature.attributes?.[defaultAttrKey] ?? 0) || 0) : SINGLE_D20;
 
-        // Percepção e Furtividade levam as vantagens e desvantagens dos efeitos aplicados à criatura (saldo de d20, como no jogador)
-        const scope = expertiseScope(expertiseName);
-        const effects = scope ? effectDice(combatant?.effects, scope) : undefined;
-        const { dice, keep } = effects ? adjustDice(pool, effects) : pool;
+        const { dice, keep } = adjustDice(pool, effects);
 
         const rolls: number[] = [];
         for (let i = 0; i < dice; i++) {
@@ -50,7 +49,7 @@ export function useCreatureExpertiseRoll(currentCreatureInTurn: CreatureInTurn |
             : `${bestRoll}`;
 
         const creatureName = combatant?.name || creature.name || 'Criatura';
-        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...(effects?.notes ?? []) ];
+        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...effects.notes ];
         const label = `${expertiseName.toUpperCase()}${remarks.length > 0 ? ` (${remarks.join('; ')})` : ''}`;
 
         const text = `🎲 [${creatureName}] ${label} - ${dice}d20${expertiseValue >= 0 ? '+' : ''}${expertiseValue}: [${rollPart}] = ${total}`;

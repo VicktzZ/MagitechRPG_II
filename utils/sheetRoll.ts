@@ -36,8 +36,8 @@ const clampDice = (n: number): number => Math.min(Math.max(1, Math.floor(n)), MA
 
 /** Soma as vantagens e desvantagens dos efeitos aplicados (`effectDice.ts`) ao plano: o saldo líquido decide quantos d20 e qual vale */
 function withEffects(plan: SheetRollPlan, effects: EffectDice | undefined): SheetRollPlan {
-    if (!effects || (effects.advantages <= 0 && effects.disadvantages <= 0)) return plan;
-    return { ...plan, ...adjustDice({ dice: plan.dice, keep: plan.keep }, effects, MAX_TEST_DICE), notes: effects.notes };
+    if (!effects || (effects.advantages <= 0 && effects.disadvantages <= 0 && !effects.flat)) return plan;
+    return { ...plan, ...adjustDice({ dice: plan.dice, keep: plan.keep }, effects, MAX_TEST_DICE), bonus: plan.bonus + (effects.flat ?? 0), notes: effects.notes };
 }
 
 /**

@@ -11,7 +11,7 @@ export const isAttackSpell = (spell: Pick<SpellDTO, 'type'>): boolean => getSpel
 export interface SpellAttackApi {
     targeting: AttackTargetingApi['targeting'];
     /** Conjuração com sucesso de uma magia de ataque: declara o ataque ao alvo escolhido (o teste de magia é o acerto, que também passa pelo AP) */
-    declareSpell: (spell: SpellDTO, test: HitTestResult, options?: { opportunity?: boolean; critical?: boolean }) => Promise<void>;
+    declareSpell: (spell: SpellDTO, test: HitTestResult, options?: { opportunity?: boolean; critical?: boolean; spareAllies?: boolean; element?: string }) => Promise<void>;
     /** "Efetuar": o dano rolado da magia se junta ao ataque que ela declarou (`critical`: foi conjurada em crítico) */
     attachSpellDamage: (spell: SpellDTO, damage: number, critical?: boolean) => Promise<void>;
 }
@@ -28,7 +28,8 @@ export function useSpellAttack(): SpellAttackApi {
                 source: 'spell',
                 name: spell.name,
                 kind: 'magico',
-                attackType: spell.element ? String(spell.element) : undefined,
+                // Magia Instável troca o elemento do dano
+                attackType: options?.element ?? (spell.element ? String(spell.element) : undefined),
                 attackTotal: test.total,
                 rolls: test.rolls,
                 bonus: test.bonus,
