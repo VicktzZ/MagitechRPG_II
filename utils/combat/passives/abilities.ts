@@ -111,6 +111,7 @@ export function planAbility({ key, choiceId, currentMp, uses, owned, ignoreLimit
 /** "por 2 turnos", "por 3 rodadas" ou "até o fim do combate" */
 export function describeDuration(duration: AbilityEffect['duration']): string {
     if (duration.unit === 'combate') return 'até o fim do combate';
+    if (duration.dice && !duration.amount) return `por ${duration.dice} ${duration.unit}`;
     const amount = Math.max(1, Math.floor(duration.amount ?? 1));
     return `por ${amount} ${duration.unit === 'turnos' ? (amount === 1 ? 'turno' : 'turnos') : (amount === 1 ? 'rodada' : 'rodadas')}`;
 }
@@ -127,28 +128,31 @@ export interface AbilityUseSummary {
     targets?: readonly string[];
     /** Habilidade de área com cura: quanto cada um recuperou */
     healed?: ReadonlyArray<{ name: string; applied: number }>;
+    /** Dano rolado, ainda a confirmar pelo mestre */
+    damage?: number;
 }
 
 /** "Borin, Caio e Dara" */
 export const joinNames = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`);
 
 /** A linha do log e do chat quando o jogador usa a habilidade (sem o valor da vida de ninguém, salvo o que a própria cura rendeu) */
-export function describeAbilityUse({ actor, ability, choice, cost, heal, effect, targets, healed }: AbilityUseSummary): string {
+export function describeAbilityUse({ actor, ability, choice, cost, heal, effect, targets, healed, damage }: AbilityUseSummary): string {
     const onTargets = targets && targets.length > 0 ? ` em ${joinNames(targets)}` : '';
     const cure = healed && healed.length > 0
         ? ` e curou ${joinNames(healed.map(entry => `${entry.name} (**${entry.applied}**)`))}`
         : heal ? ` e curou **${heal.applied} de LP**` : '';
-    const head = `**${actor}** usou **${ability}**${choice ? ` (${choice})` : ''}${cost > 0 ? ` gastando ${cost} MP` : ''}${onTargets}${cure}`;
+    const harm = damage !== undefined ? `, rolando **${damage} de dano** (o mestre confirma)` : '';
+    const head = `**${actor}** usou **${ability}**${choice ? ` (${choice})` : ''}${cost > 0 ? ` gastando ${cost} MP` : ''}${onTargets}${cure}${harm}`;
     return effect ? `${head}. ${effect.description} (${describeDuration(effect.duration)}).` : `${head}.`;
 }
 
 /** O cartão de dados da cura da habilidade (o mesmo cartão do efeito da magia: total à vista e os dados no dropdown) */
-export function buildAbilityHealText(player: string, ability: string, heal: { notation: string; display: string; total: number }, targetName?: string): string {
+export function buildAbilityHealText(player: string, ability: string, heal: { notation: string; display: string; total: number }, targetName?: string, what: 'Cura' | 'Dano' = 'Cura'): string {
     return buildActionRollText({
         kind: 'efeito',
         player,
         title: ability,
-        detail: targetName ? `Habilidade · Cura em ${targetName}` : 'Habilidade · Cura',
+        detail: targetName ? `Habilidade · ${what} em ${targetName}` : `Habilidade · ${what}`,
         critical: false,
         total: heal.total,
         cost: null,

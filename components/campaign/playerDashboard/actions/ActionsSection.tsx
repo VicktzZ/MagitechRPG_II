@@ -26,7 +26,7 @@ import {
 } from '@utils/combat/actionTiles';
 import { findAwaitingDamage } from '@utils/combat/pendingAttacks';
 import { normalizeToArray } from '@utils/normalizeToArray';
-import { abilityCost, describeLimits, exhaustedLimit, limitStatuses, readAbilityDayUses, type PassiveDef } from '@utils/combat/passives';
+import { abilityCost, castExecution, describeLimits, exhaustedLimit, limitStatuses, readAbilityDayUses, type PassiveDef } from '@utils/combat/passives';
 import { areaCandidates, combatantSide, defaultAreaSelection } from '@utils/combat/sides';
 import { getSpellProgress, spellStageLabel } from '@utils/spellStages';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
@@ -103,6 +103,7 @@ export default function ActionsSection(): ReactElement | null {
                 if (activation.cost?.allMp) return 'todo o MP';
                 return activation.cost?.mp ? `${activation.cost.mp} MP` : '';
             },
+            spellExecution: (spell) => castExecution(passives, spell.execution),
             spellDetail: (spell) => {
                 const unlocked = getSpellProgress(spell, charsheet, { enabled: casting.stageRule }).unlocked;
                 const lowest = casting.spellCost(spell, 1);
@@ -110,7 +111,7 @@ export default function ActionsSection(): ReactElement | null {
                 return lowest === highest ? `${highest} MP` : `${lowest} a ${highest} MP`;
             }
         });
-    }, [ charsheet, casting.stageRule, opportunityActive, counterAnyWeapon, abilities ]);
+    }, [ charsheet, casting.stageRule, opportunityActive, counterAnyWeapon, abilities, passives ]);
 
     if (!charsheet || !combat || !me) return null;
 
@@ -131,7 +132,7 @@ export default function ActionsSection(): ReactElement | null {
         const active = tile.kind === 'spell' && Boolean(casting.sustainedActive[spellKey(tile.spell)]);
         const cost = tile.execution
             ? `Gasta a ação ${tile.execution}.`
-            : tile.kind === 'weapon' ? 'Contra-ataque: não gasta ação (a reação já gastou a sua Reação).' : 'A execução desta magia não é reconhecida: nenhuma ação é gasta.';
+            : tile.kind === 'weapon' ? 'Contra-ataque: não gasta ação (a reação já gastou a sua Reação).' : tile.kind === 'ability' ? 'Não gasta ação.' : 'A execução desta magia não é reconhecida: nenhuma ação é gasta.';
         const doing = tile.kind === 'weapon' ? 'Teste de acerto.' : tile.kind === 'spell' ? 'Conjurar.' : tile.kind === 'ability' ? 'Usar a habilidade.' : 'Usar o item.';
 
         if (!acting) return { state: 'blocked', hint: 'As ações abrem quando a iniciativa estiver definida.', active };
@@ -148,17 +149,22 @@ export default function ActionsSection(): ReactElement | null {
                 return { state: 'blocked', hint: `${tile.ability.name}: precisa de ${activation?.cost?.allMp ? 'algum' : mpCost} MP e você tem ${currentMp}.`, active };
             }
             if (!noActions && !isTileSpent(tile, budget)) {
-                return { state: 'ready', hint: `${doing} ${mpCost > 0 ? `Gasta ${mpCost} MP e a ação ${tile.execution}.` : `Gasta a ação ${tile.execution}.`}${left ? ` Usos: ${left}.` : ''}`, active };
+                const spends = [ mpCost > 0 ? `${mpCost} MP` : '', tile.execution ? `a ação ${tile.execution}` : '' ].filter(Boolean).join(' e ');
+                const parts = [ doing, spends ? `Gasta ${spends}.` : '', tile.execution ? '' : 'Não gasta ação.', left ? `Usos: ${left}.` : '' ];
+                return { state: 'ready', hint: parts.filter(Boolean).join(' '), active };
             }
         }
         if (noActions) return { state: 'spent', hint: `${blockReason(blocks, 'no_actions', 'Você')}.`, active };
-        if (isTileSpent(tile, budget)) return { state: 'spent', hint: `Sem a ação ${tile.execution} nesta rodada.`, active };
+        // AVORM: a ação já foi gasta, mas ainda cabe a segunda magia dela
+        const secondCast = tile.kind === 'spell' && casting.planFor(tile.spell, 1).secondCast;
+        if (!secondCast && isTileSpent(tile, budget)) return { state: 'spent', hint: `Sem a ação ${tile.execution} nesta rodada.`, active };
         if (tile.category === 'attack' && !targeting.targetId) {
             return { state: 'blocked', hint: targeting.targets.length > 0 ? 'Defina o alvo do ataque no campo acima.' : 'Não há alvos no combate.', active };
         }
         if (tile.kind === 'spell' && casting.castingSpellId) return { state: 'blocked', hint: 'Conjurando outra magia...', active };
         if (tile.kind === 'ability' && abilityBusy) return { state: 'blocked', hint: 'Usando outra habilidade...', active };
-        return { state: 'ready', hint: `${doing} ${cost}`, active };
+        const second = `Conjurar. Segunda magia da ação ${tile.execution} no turno (AVORM)${tile.execution === 'Movimento' ? ': perde o Movimento do próximo turno e a esquiva até lá' : ''}.`;
+        return { state: 'ready', hint: secondCast ? second : `${doing} ${cost}`, active };
     };
 
     const castFromTile = (spell: SpellDTO, anchor: HTMLElement): void => {
@@ -174,9 +180,12 @@ export default function ActionsSection(): ReactElement | null {
         void casting.castSpell(spell, 1);
     };
 
+    /** A área da variação escolhida ou a da habilidade */
+    const areaOf = (ability: PassiveDef, choiceId?: string) => ability.activation?.choices?.find(choice => choice.id === choiceId)?.area ?? ability.activation?.area;
+
     /** Habilidade de área: abre "quem foi atingido?" antes de usar; as outras vão direto */
     const startAbility = (ability: PassiveDef, choiceId?: string): void => {
-        if (ability.activation?.area) setAreaPick({ ability, ...(choiceId ? { choiceId } : {}) });
+        if (areaOf(ability, choiceId)) setAreaPick({ ability, ...(choiceId ? { choiceId } : {}) });
         else void activateAbility(ability, choiceId);
     };
 
@@ -382,8 +391,9 @@ export default function ActionsSection(): ReactElement | null {
                 ))}
             </Menu>
 
-            {areaPick?.ability.activation?.area && me && (() => {
-                const spec = areaPick.ability.activation.area;
+            {areaPick && me && (() => {
+                const spec = areaOf(areaPick.ability, areaPick.choiceId);
+                if (!spec) return null;
                 const candidates = areaCandidates(combat.combatants, me.id, spec).map(candidate => ({ id: candidate.id, name: candidate.name, side: combatantSide(candidate), self: candidate.id === me.id }));
                 return (
                     <AreaTargetDialog

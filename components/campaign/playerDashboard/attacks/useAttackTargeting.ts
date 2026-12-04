@@ -4,6 +4,7 @@ import { useCampaignContext, useCampaignCurrentCharsheetContext } from '@context
 import type { Combatant } from '@models';
 import { campaignService } from '@services';
 import { opportunitiesForReactor, type OpportunityData } from '@utils/combat/opportunities';
+import { combatantSide } from '@utils/combat/sides';
 import { findAwaitingDamage, type AttackSource, type PendingAttackData } from '@utils/combat/pendingAttacks';
 import { errorMessage } from '@utils/errors';
 import { useSnackbar } from 'notistack';
@@ -40,7 +41,7 @@ export interface AttackTargetingApi {
      * Declara o ataque ao alvo escolhido. Devolve `true` se declarou; `false` se não há alvo ou combate (nada a fazer) ou se o servidor recusou
      * (o aviso já foi dado). `isNew` diz se não havia um ataque da mesma arma ou magia esperando o dano (refazer o acerto troca o anterior).
      */
-    declare: (attack: Record<string, unknown>, options?: { opportunity?: boolean }) => Promise<{ declared: boolean; isNew: boolean }>;
+    declare: (attack: Record<string, unknown>, options?: { opportunity?: boolean; spareAllies?: boolean }) => Promise<{ declared: boolean; isNew: boolean }>;
     /** O dano rolado se junta ao ataque dessa arma ou magia que esperava por ele; não faz nada se não houver */
     attachDamage: (name: string, source: AttackSource, damage: number, critical?: boolean) => Promise<void>;
 }
@@ -71,13 +72,28 @@ export function useAttackTargeting(): AttackTargetingApi {
     const declare: AttackTargetingApi['declare'] = async (attack, options) => {
         if (!enabled || !targetId || !campaign?.id || !charsheet?.id) return { declared: false, isNew: false };
 
+        // Prevenção Mágica: a magia em área não atinge aliados, mesmo marcados
+        let marked = [ targetId, ...extraTargetIds ];
+        if (options?.spareAllies) {
+            const me = combat?.combatants.find(c => c.id === charsheet.id);
+            marked = marked.filter(id => {
+                const other = targets.find(c => c.id === id);
+                return Boolean(me && other && combatantSide(other) !== combatantSide(me));
+            });
+        }
+        const [ main, ...extras ] = marked;
+        if (!main) {
+            enqueueSnackbar('Prevenção Mágica: a magia em área não atinge aliados.', { variant: 'info' });
+            return { declared: false, isNew: false };
+        }
+
         const isNew = !findAwaitingDamage(combat?.pendingAttacks, charsheet.id, String(attack['name']), attack['source'] as AttackSource);
         try {
             await campaignService.declareAttack(campaign.id, {
                 combatantId: charsheet.id,
-                targetId,
+                targetId: main,
                 attack,
-                ...(extraTargetIds.length > 0 ? { targetIds: extraTargetIds } : {}),
+                ...(extras.length > 0 ? { targetIds: extras } : {}),
                 ...(options?.opportunity && currentOpportunity ? { opportunityId: currentOpportunity.id } : {})
             });
             enqueueSnackbar('Ataque declarado. O mestre confirma o resultado.', { variant: 'info' });

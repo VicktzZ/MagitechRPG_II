@@ -76,7 +76,7 @@ describe('PlayerCombatantView (janela "Em combate" do jogador)', () => {
     it('habilidades de classe: automáticas com o estado de agora e ativadas com os usos que sobram, e o botão de descanso', () => {
         const withSkills = {
             ...sheet,
-            skills: { class: [ { name: 'Cura Interior' }, { name: 'Muralha' }, { name: 'Perspectiva' } ], subclass: [] },
+            skills: { class: [ { name: 'Cura Interior' }, { name: 'Muralha' }, { name: 'Afluência' } ], subclass: [] },
             stats: { ...sheet.stats, lp: 80, maxLp: 100 },
             abilityUses: { 'class-cura-interior': 2 }
         } as unknown as SummarySheet;
@@ -87,10 +87,10 @@ describe('PlayerCombatantView (janela "Em combate" do jogador)', () => {
         expect(html).toContain('1 de 3 por dia');
         expect(html).toContain('0 de 1 por combate');
         expect(html).toContain('Renovar usos do dia');
-        // Muralha só vale com o LP em 10% ou menos: com 80% a condição não vale; a habilidade que é só texto (Perspectiva) não aparece
+        // Muralha só vale com o LP em 10% ou menos: com 80% a condição não vale; a habilidade que é só texto (Afluência) não aparece
         expect(html).toContain('Muralha');
         expect(html).toContain('condição não atendida agora');
-        expect(html).not.toContain('Perspectiva');
+        expect(html).not.toContain('Afluência');
     });
 
     it('sem habilidades estruturadas a seção não aparece', () => {

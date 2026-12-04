@@ -49,6 +49,6 @@ export function rollCreatureExpertise(
     const { dice, keep } = effects ? adjustDice(pool, effects) : pool;
     const rolls = Array.from({ length: dice }, () => Math.floor(random() * 20) + 1);
     const used = keptDie(rolls, keep);
-    const bonus = asNumber(expertise.value);
+    const bonus = asNumber(expertise.value) + (effects?.flat ?? 0);
     return { dice, rolls, used, bonus, total: used + bonus, keep, notes: effects?.notes ?? [] };
 }

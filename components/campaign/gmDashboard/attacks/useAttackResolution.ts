@@ -164,7 +164,7 @@ export function useAttackResolution(attack: PendingAttackData): AttackResolution
         if (defense === 'none') return;
 
         // A esquiva do alvo leva as vantagens e desvantagens de esquiva dos efeitos aplicados a ele, e a resistência as de resistência
-        const effects = effectDice(targetCombatant?.effects, defense === 'dodge' ? 'dodge' : 'resistance');
+        const effects = effectDice(targetCombatant?.effects, defense === 'dodge' ? 'dodge' : 'resistance', skill ?? undefined);
 
         if (creature) {
             const result = rollCreatureExpertise(creature, skill, undefined, effects);
@@ -201,6 +201,8 @@ export function useAttackResolution(attack: PendingAttackData): AttackResolution
                 reactionSpent: hit && proposal.resolution?.targetSpentReaction === true,
                 // A defesa que valeu: as reações armadas do alvo (Reflexos Táticos...) leem se ele esquivou
                 defense,
+                // Passou no teste de defesa: habilidades como a Absorção Entrópica disparam
+                resisted: proposal.resolution?.defense.status === 'dodged' || proposal.resolution?.defense.status === 'resisted',
                 lines
             });
             for (const warning of response.warnings ?? []) enqueueSnackbar(warning, { variant: 'warning' });

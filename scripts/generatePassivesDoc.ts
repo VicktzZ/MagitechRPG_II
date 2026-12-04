@@ -7,7 +7,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { dirname, resolve } from 'path'
 import { skills } from '../constants/skills'
-import { describeLimits, findPassive, limitStatuses, NO_USES, type PassiveDef, type PassiveMode, type PassiveSource } from '../utils/combat/passives'
+import { describeLimits, findPassive, limitStatuses, NO_USES, passiveKey, TEXT_ONLY_REASONS, type PassiveDef, type PassiveMode, type PassiveSource } from '../utils/combat/passives'
+import { findSummonTemplate } from '../utils/combat/summonTemplates'
 
 const OUTPUT = resolve(__dirname, '../docs/passivas-de-classe.md')
 
@@ -37,7 +38,9 @@ function describeActivation(def: PassiveDef): string {
     const limits = describeLimits(limitStatuses(activation, def.key, NO_USES))
     // Reação a ataque: não é um quadrado, usa-se no cartão do ataque recebido ("Reagir"); a armada só se paga se a condição se cumprir na resolução
     const reaction = activation.reaction ? (activation.reaction.when === 'now' ? 'reação a ataque' : 'reação a ataque, armada') : ''
-    return [ activation.execution, cost, limits, reaction ].filter(Boolean).join(' · ')
+    const summoned = [ activation.summon, ...(activation.choices ?? []).map(choice => choice.summon) ].flatMap(summon => (summon ? [ `${summon.count ? `${summon.count}× ` : ''}${findSummonTemplate(summon.template)!.name}` ] : []))
+    const summons = summoned.length > 0 ? `invoca ${[ ...new Set(summoned) ].join(' ou ')}` : ''
+    return [ activation.execution ?? 'sem gastar ação', cost, limits, reaction, summons ].filter(Boolean).join(' · ')
 }
 
 export function buildDoc(): string {
@@ -53,9 +56,9 @@ export function buildDoc(): string {
         '',
         '- **Automática**: vale sozinha (dano a mais, custo de MP, AP, resistência, iniciativa, regeneração...), sem o jogador acionar.',
         '- **Ativada**: o jogador aciona pela seção Ações (quadrado da habilidade): o app confere MP e usos, gasta a ação (aviso, nunca trava), cura ou põe o efeito sobre o personagem. As de **reação a ataque** (Barreira de Ki, Metamorfose Adaptativa, Resposta Tática, Reflexos Táticos, Xeque-Mate) não têm quadrado: usam-se em "Reagir", no cartão do ataque recebido, antes de o mestre resolver; a armada só se paga se a condição se cumprir.',
-        '- **Só texto**: o app mostra a descrição; quem aplica é o mestre. Entra no catálogo uma de cada vez, acrescentando uma entrada em `catalog.ts`.',
+        '- **Só texto**: o app mostra a descrição; quem aplica é o mestre. O motivo (decisão do dono, texto do livro que falta ou pergunta pendente) está na última coluna.',
         '',
-        'A coluna "Fora do automático" lista o que da descrição o app **não** faz sozinho nas habilidades já estruturadas.',
+        'A coluna "Fora do automático" lista o que da descrição o app **não** faz sozinho; nas de só texto, o motivo.',
         ''
     ]
 
@@ -66,7 +69,8 @@ export function buildDoc(): string {
             lines.push(`### ${group}`, '', '| Habilidade | Modo | Ativação | Fora do automático |', '| --- | --- | --- | --- |')
             for (const row of rows.filter(candidate => candidate.source === source && candidate.group === group)) {
                 const mode = row.def?.mode ?? 'texto'
-                lines.push(`| ${cell(row.name)} | ${MODE_LABEL[mode]} | ${row.def ? cell(describeActivation(row.def)) : ''} | ${row.def?.pending ? cell(row.def.pending) : ''} |`)
+                const missing = row.def ? row.def.pending : TEXT_ONLY_REASONS.get(passiveKey(row.source, row.name))
+                lines.push(`| ${cell(row.name)} | ${MODE_LABEL[mode]} | ${row.def ? cell(describeActivation(row.def)) : ''} | ${missing ? cell(missing) : ''} |`)
             }
             lines.push('')
         }

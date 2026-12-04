@@ -60,7 +60,8 @@ describe('buildAbilityEffect com tick', () => {
 
         expect(applied.snapshot.category).toBe('buff');
         expect(applied.snapshot.levels[0]!.formula).toBe('0');
-        expect(applied.snapshot.timing).toBe('turn');
+        // Conta nos turnos de quem carrega o efeito
+        expect(applied.snapshot.timing).toBe('round');
         expect(applied.remaining).toBe(3);
     });
 });

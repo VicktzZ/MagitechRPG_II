@@ -26,6 +26,8 @@ export interface DiceBalance {
 export interface EffectDice extends DiceBalance {
     /** De onde vem cada d20, para o chat e as telas dizerem: "Cegueira: desvantagem, −1d20" */
     notes: string[]
+    /** Valor fixo que os efeitos somam ao teste da perícia (`stat_bonus` em `test` ou `test:<perícia>`) */
+    flat?: number
 }
 
 export const NO_EFFECT_DICE: EffectDice = { advantages: 0, disadvantages: 0, notes: [] }
@@ -33,13 +35,23 @@ export const NO_EFFECT_DICE: EffectDice = { advantages: 0, disadvantages: 0, not
 const effectName = (effect: AppliedEffect): string => String(effect.snapshot?.name ?? 'Efeito').trim() || 'Efeito'
 
 /** Vantagens e desvantagens que os efeitos aplicados dão a um tipo de teste, com a origem de cada uma */
-export function effectDice(effects: readonly AppliedEffect[] | null | undefined, scope: DiceScope): EffectDice {
+export function effectDice(effects: readonly AppliedEffect[] | null | undefined, scope: DiceScope | null, expertise?: string): EffectDice {
     const result: EffectDice = { advantages: 0, disadvantages: 0, notes: [] }
+    const test = expertise ? normalizeSearchText(expertise) : ''
 
     for (const effect of effects ?? []) {
         if (scope === 'attack' && isStealthEffect(effect)) continue
 
         const modifiers = collectModifiers([effect])
+        // O bônus geral em testes não vale na esquiva nem na resistência (Esforço)
+        const flat = test
+            ? (modifiers.stats[`test:${test}`]?.flat ?? 0) + (scope === 'dodge' || scope === 'resistance' ? 0 : modifiers.stats['test']?.flat ?? 0)
+            : 0
+        if (flat !== 0) {
+            result.flat = (result.flat ?? 0) + flat
+            result.notes.push(`${effectName(effect)}: ${flat > 0 ? '+' : '−'}${Math.abs(flat)}`)
+        }
+        if (!scope) continue
         const advantages = advantagesFor(modifiers, scope)
         const disadvantages = disadvantagesFor(modifiers, scope)
         if (advantages > 0) {

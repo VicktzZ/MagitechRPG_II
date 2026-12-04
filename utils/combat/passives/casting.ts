@@ -1,3 +1,5 @@
+import { executionSlot } from '../engine/actionBudget';
+import { isSecondCastSlot, type SecondCastSlot } from '../secondCast';
 import type { ExtraSpec } from './rolls';
 import { rulesOf, specFromExtra } from './rolls';
 import type { PassiveContext } from './owned';
@@ -23,6 +25,8 @@ export interface CastOptionInfo {
     /** Reduz a margem de crítico da conjuração (positivo = reduz) */
     critMarginReduction: number;
     note?: string;
+    /** Resultados de 1d(tamanho) que quem conjura rola quando a opção é aplicada (Magia Instável) */
+    table?: string[];
     /** Dá para ligar nesta magia e neste estágio */
     available: boolean;
     /** Por que não dá */
@@ -54,6 +58,7 @@ export function castOptionsFor(passives: readonly PassiveDef[], spell: SpellRef,
             spec: rule.effect ? specFromExtra(passive.name, rule.effect, context) : null,
             critMarginReduction: Math.max(0, -(rule.critMarginDelta ?? 0)),
             ...(rule.note ? { note: rule.note } : {}),
+            ...(rule.table ? { table: rule.table } : {}),
             available: reason === undefined,
             ...(reason ? { reason: `${rule.label}: ${reason}` } : {})
         };
@@ -76,6 +81,14 @@ export function quickCastApplies(passives: readonly PassiveDef[], spell: SpellRe
 
 /** O personagem já usou a Conjuração Rápida nesta rodada (`Combatant.quickCastRound`); uma vez por turno, e cada um age uma vez por rodada */
 export const quickCastUsed = (quickCastRound: unknown, round: number): boolean => Number(quickCastRound) === round;
+
+// ─── Itens ORM que mexem na ação ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A ação que a magia gasta de fato: com o ORMC, a de ação Completa gasta só a Padrão */
+export const castExecution = (passives: readonly PassiveDef[], execution: unknown): string => {
+    const text = String(execution ?? '');
+    return executionSlot(text) === 'completa' && rulesOf(passives, 'fullAsStandard').length > 0 ? 'Padrão' : text;
+};
 
 // ─── Teia da Realidade ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -181,6 +194,8 @@ export interface CastPlanInput {
     fixedAtMaxStage: boolean;
     /** Acertos consecutivos anteriores desta magia neste alvo (`guidedBonusDice`) */
     guidedDice: number;
+    /** A ação deste espaço já foi gasta e a segunda magia dela ainda está livre (`secondCastReady`, no próprio turno) */
+    secondCastOpen?: (slot: SecondCastSlot) => boolean;
 }
 
 export interface CastPlan {
@@ -192,6 +207,8 @@ export interface CastPlan {
     execution: string | null;
     /** A Conjuração Rápida trocou a ação por Bônus (o servidor marca a rodada) */
     quickCast: boolean;
+    /** AVORM: é a segunda magia da ação (já gasta); o servidor marca a rodada e aplica a penalidade da de Movimento */
+    secondCast: boolean;
     /** Dados a mais no teste de magia ("1d6", Fixação Mágica) */
     testDice: string[];
     /** Quanto a margem de crítico cai nesta conjuração */
@@ -202,12 +219,14 @@ export interface CastPlan {
     notes: string[];
     /** Opções de metamagia de fato aplicadas */
     applied: string[];
+    /** Tabelas a rolar nesta conjuração (Magia Instável) */
+    tables: Array<{ source: string; results: string[] }>;
 }
 
 /** Junta tudo que as habilidades de conjuração mudam nesta conjuração */
 export function planCast(input: CastPlanInput): CastPlan {
     const { spell, stage, stageCount, passives, context, selected, baseCost, twin, quickCastReady, fixed, fixedAtMaxStage, guidedDice } = input;
-    const plan: CastPlan = { cost: baseCost, extraCosts: [], execution: String(spell.execution ?? '') || null, quickCast: false, testDice: [], critMarginReduction: 0, effectSpecs: [], notes: [], applied: [] };
+    const plan: CastPlan = { cost: baseCost, extraCosts: [], execution: String(spell.execution ?? '') || null, quickCast: false, secondCast: false, testDice: [], critMarginReduction: 0, effectSpecs: [], notes: [], applied: [], tables: [] };
 
     for (const option of castOptionsFor(passives, spell, stage, stageCount, context)) {
         if (!selected.includes(option.id)) continue;
@@ -222,6 +241,15 @@ export function planCast(input: CastPlanInput): CastPlan {
         if (option.spec) plan.effectSpecs.push(option.spec);
         plan.notes.push(`${option.label}: +${option.extraMp} MP${option.spec ? `, ${[ ...option.spec.dice, ...(option.spec.flat ? [ String(option.spec.flat) ] : []) ].join('+')} ao efetuar` : ''}`);
         if (option.note) plan.notes.push(option.note);
+        if (option.table) plan.tables.push({ source: option.label, results: option.table });
+    }
+
+    for (const { passive, rule } of rulesOf(passives, 'castBoost')) {
+        if (!plan.applied.includes(rule.option)) continue;
+        const spec = specFromExtra(passive.name, rule.effect, context);
+        if (!spec) continue;
+        plan.effectSpecs.push(spec);
+        plan.notes.push(`${passive.name}: +${[ ...spec.dice, ...(spec.flat ? [ String(spec.flat) ] : []) ].join('+')} ao efetuar`);
     }
 
     const twinRule = twinCastRule(passives);
@@ -231,10 +259,23 @@ export function planCast(input: CastPlanInput): CastPlan {
         if (twin === 'second') plan.execution = null;
     }
 
+    if (plan.execution !== null && castExecution(passives, plan.execution) !== plan.execution) {
+        plan.execution = castExecution(passives, plan.execution);
+        plan.notes.push('ORMC: a magia de ação Completa gasta a ação Padrão');
+    }
+
     if (plan.execution !== null && quickCastReady && quickCastApplies(passives, spell)) {
         plan.execution = 'Bônus';
         plan.quickCast = true;
         plan.notes.push('Conjuração Rápida: gasta a ação Bônus');
+    }
+
+    const slot = executionSlot(plan.execution);
+    if (isSecondCastSlot(slot) && rulesOf(passives, 'secondCast').length > 0 && input.secondCastOpen?.(slot)) {
+        plan.secondCast = true;
+        plan.notes.push(slot === 'movimento'
+            ? 'AVORM: segunda magia de Movimento no turno; perde o Movimento do próximo turno e não se esquiva até lá'
+            : 'AVORM: segunda magia de ação Bônus no turno');
     }
 
     const fixation = fixationRule(passives);

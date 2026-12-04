@@ -29,7 +29,7 @@ export function usePerceptionTest(): (observerId: string, dt: number) => Percept
         if (!observer) return null;
 
         // Os efeitos do observador mexem no teste (Cegueira nível 3, Visão Verdadeira, Visão Aprimorada nível 2...)
-        const effects = effectDice(observer.effects, 'perception');
+        const effects = effectDice(observer.effects, 'perception', PERCEPTION_EXPERTISE);
 
         if (observer.type === 'creature') {
             const creature = findBaseCreature(observer.id, campaign.custom?.creatures ?? []);

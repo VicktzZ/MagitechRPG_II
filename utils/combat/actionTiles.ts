@@ -102,6 +102,8 @@ export interface BuildTilesInput {
     counter?: { anyWeapon: boolean } | null;
     /** O texto curto sob o nome da magia (o custo de MP dos estágios liberados) */
     spellDetail?: (spell: SpellDTO) => string;
+    /** A ação que a magia gasta de fato (ORMC: Completa vira Padrão); sem isto vale a do catálogo */
+    spellExecution?: (spell: SpellDTO) => unknown;
     /** As habilidades ativadas de classe e subclasse que a ficha tem (`ownedPassives` filtrado por `mode: 'ativada'`) */
     abilities?: readonly PassiveDef[];
     /** O texto curto sob o nome da habilidade (custo de MP e usos que sobram) */
@@ -111,7 +113,7 @@ export interface BuildTilesInput {
 const slug = (value: unknown): string => String(value ?? '').trim() || 'sem-nome';
 
 /** Todos os quadrados do personagem: armas, depois magias, depois itens (cada um na ordem em que aparece na ficha) */
-export function buildActionTiles({ weapons, spells, items, opportunityActive = false, counter = null, spellDetail, abilities = [], abilityDetail }: BuildTilesInput): ActionTile[] {
+export function buildActionTiles({ weapons, spells, items, opportunityActive = false, counter = null, spellDetail, spellExecution, abilities = [], abilityDetail }: BuildTilesInput): ActionTile[] {
     const tiles: ActionTile[] = [];
 
     weapons.forEach((weapon, index) => {
@@ -139,7 +141,7 @@ export function buildActionTiles({ weapons, spells, items, opportunityActive = f
                 kind: 'spell',
                 category,
                 name: spell.name,
-                execution: tileExecution(spell.execution),
+                execution: tileExecution(spellExecution ? spellExecution(spell) : spell.execution),
                 detail,
                 spell
             });

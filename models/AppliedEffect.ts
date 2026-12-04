@@ -22,6 +22,10 @@ export interface AbilityEffectInfo {
     key: string;
     /** A variação escolhida, quando a habilidade tem (Postura Bestial) */
     choiceId?: string;
+    /** Sai depois do próximo ataque de quem o carrega (qualquer, só arma, só magia) */
+    consume?: 'attack' | 'weapon' | 'spell';
+    /** Só vale em ataque contra este combatente */
+    vs?: string;
 }
 
 export class AppliedEffect {

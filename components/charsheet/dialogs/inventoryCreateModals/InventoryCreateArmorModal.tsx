@@ -7,7 +7,7 @@ import { AccessoryElementField, accessoryOptions } from './accessoryFields';
 import { useSnackbar } from 'notistack';
 import { FormProvider, useForm } from 'react-hook-form';
 import { type z } from 'zod';
-import { FormMultiSelect, FormSelect, FormTextField } from './fields';
+import { BaseItemSelect, FormMultiSelect, FormSelect, FormTextField } from './fields';
 import InventoryCreateModalWrapper, { mapArrayToOptions } from './InventoryCreateModalWrapper';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { armorSchema } from './validationSchemas';
@@ -101,11 +101,12 @@ export const InventoryCreateArmorModal = memo(({
         { header: 'Pesada', options: mapArrayToOptions(defaultArmors.pesada.map(item => item.name).sort()) }
     ], [ campaign.custom.items.armor ]);
 
-    function setDefaultArmor(armorName: string) {
+    function setDefaultArmor(armorName: string, id?: string) {
         const allArmors = Object.values(defaultArmors).flat();
-        const armor = allArmors.find((a) => a.name === armorName);
-        const campaignArmor = campaign.custom.items.armor?.find(item => item.name === armorName);
-        const a = armor ?? campaignArmor;
+        // com `id` é o item personalizado, mesmo que exista um padrão de mesmo nome
+        const a = campaign.custom.items.armor?.find(item => !!id && item.id === id)
+            ?? allArmors.find((armor) => armor.name === armorName)
+            ?? campaign.custom.items.armor?.find(item => item.name === armorName);
 
         if (a) {
             // modelo que já veio com acessórios volta aos valores originais, para não somar duas vezes
@@ -126,15 +127,10 @@ export const InventoryCreateArmorModal = memo(({
                 }}
                 submitLabel='Adicionar Armadura'
                 headerComponent={
-                    <FormSelect
-                        label="Armadura base"
-                        options={baseArmorsOptions}
-                        defaultValue='Nenhum'
-                        onChange={(e) => setDefaultArmor(e.target.value as string)}
-                        sx={{ minWidth: matches ? '100%' : '20%' }}
-                        fullWidth
-                        hasGroups
-                        menuStyle={{ maxHeight: 8 }}
+                    <BaseItemSelect
+                        label='Armadura base'
+                        groups={baseArmorsOptions}
+                        onChange={setDefaultArmor}
                         onDelete={async (id) => {
                             await campaignService.deleteCustomItem(campaign.id, 'armor', id);
                             enqueueSnackbar('Armadura removida com sucesso!', toastDefault('itemDeleted', 'success'));

@@ -65,6 +65,7 @@ function weaponMatches(filter: WeaponFilter | undefined, weapon: WeaponLike): bo
 interface SpellLike {
     type?: string | null;
     element?: unknown;
+    level?: unknown;
 }
 
 const isNonElemental = (element: unknown): boolean => normalizeSearchText(element).replace(/[\s-]+/g, '').startsWith('naoelemental');
@@ -72,6 +73,7 @@ const isNonElemental = (element: unknown): boolean => normalizeSearchText(elemen
 export function spellMatches(filter: SpellFilter | undefined, spell: SpellLike, context: PassiveContext): boolean {
     if (!filter) return true;
     if (filter.attack && !getSpellCategories(spell.type).includes('Ataque')) return false;
+    if (filter.level !== undefined && Number(spell.level) !== filter.level) return false;
     if (filter.subtype) {
         const wanted = normalizeSearchText(filter.subtype);
         if (!getSpellSubtypes(spell.type).some(subtype => normalizeSearchText(subtype) === wanted)) return false;
@@ -83,6 +85,9 @@ export function spellMatches(filter: SpellFilter | undefined, spell: SpellLike, 
         } else if (filter.element === 'mastery') {
             const mastery = sheetMastery(context.sheet);
             if (!mastery || element !== mastery) return false;
+        } else if (filter.element === 'notMastery') {
+            const mastery = sheetMastery(context.sheet);
+            if (mastery && element === mastery) return false;
         } else if (element !== normalizeSearchText(filter.element)) {
             return false;
         }
@@ -207,9 +212,11 @@ export interface SpellCostAdjustment {
     sources: string[];
 }
 
-export function spellCostAdjustment(passives: readonly PassiveDef[]): SpellCostAdjustment {
+export function spellCostAdjustment(passives: readonly PassiveDef[], context?: PassiveContext, spell?: SpellLike): SpellCostAdjustment {
     const result: SpellCostAdjustment = { delta: 0, freeMasteryExtra: false, sources: [] };
     for (const { passive, rule } of rulesOf(passives, 'spellCost')) {
+        // Regra com filtro (MEORM: magia fora da maestria) só vale sabendo qual é a magia
+        if (rule.spell && !(spell && context && spellMatches(rule.spell, spell, context))) continue;
         result.delta += rule.delta;
         if (rule.freeMasteryExtra) result.freeMasteryExtra = true;
         result.sources.push(passive.name);

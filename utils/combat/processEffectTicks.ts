@@ -13,6 +13,11 @@ export type TickTrigger =
         previousCombatantId?: string
     }
     | {
+        // Começo do turno de quem abre a rodada (set_initiative): só os efeitos `round` dele
+        type: 'turn_start'
+        combatantId: string
+    }
+    | {
         type: 'effect_applied'
         combatantId: string
         appliedEffectId: string
@@ -22,7 +27,7 @@ export interface TickOutcome {
     combatantId: string
     combatantName: string
     appliedEffectId: string
-    category: 'damage' | 'heal' | 'info'
+    category: AppliedEffect['snapshot']['category']
     rolled: number
     rollDisplay: string
     expired: boolean
@@ -51,6 +56,8 @@ function shouldTick(
     }
 
     const timing = applied.snapshot?.timing ?? 'turn'
+
+    if (trigger.type === 'turn_start') return timing === 'round' && trigger.combatantId === combatant.id
 
     if (timing === 'turn') return true
 
@@ -127,6 +134,7 @@ function applyValueToCombatant(
  * Regras (acordadas no plano):
  *  - `timing='turn'`  -> tick a cada turn_advance (qualquer novo combatente entrar no turno atual)
  *  - `timing='round'` -> tick somente quando o próprio combatente afetado inicia seu turno novamente
+ *  - `trigger.type='turn_start'` é o começo do turno de quem abre a rodada: só os efeitos `round` dele
  *  - `trigger.type='effect_applied'` é usado para disparar o tick inicial imediato de efeitos turn ao aplicar
  *
  * Mutação direta em `combat.combatants[*].effects`, `.currentLp` e `combat.logs`.
