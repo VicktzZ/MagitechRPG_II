@@ -210,9 +210,9 @@ export interface Prediction {
 }
 
 /** Até onde a mira enxerga, em unidades da mesa: curta de propósito, senão a tacada fica fácil demais */
-export const CUE_PREVIEW = 50
+export const CUE_PREVIEW = 80
 export const CUE_AFTER_PREVIEW = 8
-export const TARGET_PREVIEW = 30
+export const TARGET_PREVIEW = 45
 
 const at = ({ x, y }: Moving): Point => ({ x, y })
 

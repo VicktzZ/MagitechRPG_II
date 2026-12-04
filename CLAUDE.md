@@ -339,7 +339,7 @@ testes de perícia para trapacear.
   **só até a primeira batida**, tabela ou bola, e dali mostra um traço liso bem curto com a direção de saída; se a primeira batida é
   numa bola, o caminho dela (liso, **sem ricochete**: acaba na tabela) aparece; depois de uma tabela nenhuma bola atingida aparece.
   Nada de trajetórias adicionais (pedido do dono). **A mira é curta de propósito** (pedido do dono: longa fica fácil demais):
-  `CUE_PREVIEW` 50, `CUE_AFTER_PREVIEW` 8 e `TARGET_PREVIEW` 30 unidades de uma mesa de 200, batida além do alcance da branca não
+  `CUE_PREVIEW` 80, `CUE_AFTER_PREVIEW` 8 e `TARGET_PREVIEW` 45 unidades (a branca foi de 50 para 80 e a linha laranja da bola atingida de 30 para 45, a pedido do dono em 04/12/2026) de uma mesa de 200, batida além do alcance da branca não
   aparece, e não há bola desenhada no fim da linha. A física é
   `utils/minigames/poolPhysics.ts` (pura, sem sorteio): o servidor simula a tacada e grava o resultado, o navegador repete a
   conta com `last.from` para animar e termina nas posições do servidor. A tela é SVG. **A animação não respeita `prefers-reduced-motion` de propósito**: as bolas rolando são o
