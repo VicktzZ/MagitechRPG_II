@@ -282,6 +282,13 @@ export function effectDamageSpecs(
     return specs;
 }
 
+/** Os dados a mais que os efeitos dão às **curas** (`damage_dealt_bonus` com alvo `heal`: Harmonia) */
+export function healBonusSpecs(effects: readonly AppliedEffect[] | null | undefined): ExtraSpec[] {
+    return (effects ?? []).flatMap(effect => appliedModifiers(effect)
+        .filter(modifier => modifier.kind === 'damage_dealt_bonus' && normalizeSearchText(modifier.target) === 'heal' && typeof modifier.value === 'string' && DICE_VALUE.test(modifier.value))
+        .map(modifier => ({ source: String(effect.snapshot?.name ?? 'Efeito'), dice: [ String(modifier.value).replace(/\s+/g, '') ], flat: 0, sameDie: 0 })));
+}
+
 /** Bônus de acerto da arma que os efeitos aplicados dão (`stat_bonus` em `hit`: Ritmo da Batalha) */
 export function effectHitBonus(effects: readonly AppliedEffect[] | null | undefined): { flat: number; notes: string[] } {
     let flat = 0;

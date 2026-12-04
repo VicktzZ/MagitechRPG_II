@@ -86,9 +86,11 @@ describe('catálogo de passivas', () => {
     });
 
     it('automática traz regras e ativada traz a ativação; nenhuma traz as duas', () => {
+        // Os estados do Monge são automáticos por `utils/combat/states.ts`, sem regra no catálogo
+        const byState = [ 'class:autoconsciencia', 'subclass:ecos de raiva', 'subclass:impacto devastador', 'subclass:furia implacavel' ];
         for (const def of PASSIVE_CATALOG.values()) {
             if (def.mode === 'automatica') {
-                expect(def.rules?.length).toBeGreaterThan(0);
+                if (!byState.includes(def.key)) expect(def.rules?.length).toBeGreaterThan(0);
                 expect(def.activation).toBeUndefined();
             } else {
                 expect(def.activation).toBeDefined();

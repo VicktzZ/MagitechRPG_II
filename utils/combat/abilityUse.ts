@@ -5,10 +5,11 @@ import { rollDice } from '@utils/diceRoller';
 import { actionBlocks, blockReason, isBlocked } from '@utils/combat/actionFlags';
 import { combatantBudget } from '@utils/combat/actionBudgets';
 import { executionSlot, spendAction } from '@utils/combat/engine/actionBudget';
-import { abilityStorageKey, describeAbilityUse, planAbility, buildAbilityEffect, ownedPassives, readAbilityDayUses, rulesOf, sheetFoc, type AbilityBlock, type AbilityEffect, type AbilityUseResult, type AbilityUses, type PassiveDef, type PassiveSheet } from '@utils/combat/passives';
+import { abilityStorageKey, describeAbilityUse, planAbility, buildAbilityEffect, healBonusSpecs, ownedPassives, readAbilityDayUses, rulesOf, sheetFoc, STATE_LABEL, type AbilityBlock, type AbilityEffect, type AbilityUseResult, type AbilityUses, type PassiveDef, type PassiveSheet } from '@utils/combat/passives';
 import { addPendingAttacks } from '@utils/combat/pendingAttacks';
 import type { SummonRequest } from '@utils/combat/summonByAbility';
 import { endSustained } from '@utils/combat/sustainedEffect';
+import { hasState, syncAura } from '@utils/combat/states';
 import { closeReactionsOf } from '@utils/combat/reactions';
 import { combatantSide, sanitizeAreaTargets } from '@utils/combat/sides';
 import { AbilityDayLimitReached, consumeAbilityDayUse, refundAbilityDayUse } from '@utils/firestore/abilityUses';
@@ -95,6 +96,13 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
     const area = choice?.area ?? activation.area;
     const storage = abilityStorageKey(def.key);
 
+    // Habilidade de estado (Presença Tranquilizante, Harmonia): só nele, uma vez por entrada
+    const stateKey = `${storage}-estado`;
+    if (activation.requiresState) {
+        if (!hasState(combatant.effects, activation.requiresState)) return failure(409, `${def.name}: só no estado de ${STATE_LABEL[activation.requiresState]}.`, 'ABILITY_BLOCKED', { block: 'limite' });
+        if (combatant.abilityUses?.[stateKey] === (combatant.stateMemory?.serial ?? 0)) return failure(409, `${def.name}: já usada nesta entrada no estado.`, 'ABILITY_BLOCKED', { block: 'limite' });
+    }
+
     // Invocação com limite de quantos ao mesmo tempo (dois espíritos): conferido antes de gastar
     const summonSpec = choice?.summon ?? activation.summon;
     if (summonSpec?.group) {
@@ -142,7 +150,7 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
             const blocks = actionBlocks(combatant.effects);
             return failure(409, `${blockReason(blocks, 'no_healing', combatant.name)}.${isGM ? '' : ' Peça ao mestre.'}`, 'HEALING_BLOCKED', { blockedBy: blocks.no_healing, canForce: isGM });
         }
-        healable = affected.filter(target => !blockedTargets.includes(target));
+        healable = affected.filter(target => !blockedTargets.includes(target) && (!activation.heal!.alliesOnly || combatantSide(target) === combatantSide(combatant)));
         for (const target of blockedTargets) warnings.push(`${blockReason(actionBlocks(target.effects), 'no_healing', target.name)}: ele não recebeu a cura.`);
     }
 
@@ -185,6 +193,7 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
         // O uso neste combate (e em quais alvos, quando cada um só a recebe uma vez)
         const used: Record<string, number> = { ...(combatant.abilityUses ?? {}), [storage]: (combatant.abilityUses?.[storage] ?? 0) + 1 };
         if (activation.oncePerTarget) for (const target of affected) used[targetKey(target.id)] = 1;
+        if (activation.requiresState) used[stateKey] = combatant.stateMemory?.serial ?? 0;
         combatant.abilityUses = used;
 
         // Recuperação de quem usa
@@ -214,11 +223,13 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
                 const rolled = rollDice(notation);
                 if (!rolled || rolled.error) throw new Error(`Fórmula de cura inválida em ${def.name}: ${notation}`);
 
-                const change = await healCombatant(combat, target.id, rolled.total);
+                // Harmonia: +2d8 nas curas de quem está nela
+                const extra = healBonusSpecs(combatant.effects).flatMap(spec => spec.dice).reduce((sum, dice) => sum + rollOrFail(dice, def.name).total, 0);
+                const change = await healCombatant(combat, target.id, rolled.total + extra);
                 const applied = change ? Math.max(0, (change.target.currentLp ?? 0) - change.oldLp) : 0;
                 const display = rolled.display ?? `[${rolled.rolls.join(', ')}]`;
                 healedBy.set(target.id, applied);
-                heals.push({ id: target.id, name: target.name, notation, display, total: rolled.total, applied });
+                heals.push({ id: target.id, name: target.name, notation, display, total: rolled.total + extra, applied });
                 if (change) stats.push(...healStats(combatant, change));
             }
             // Habilidade de uma pessoa só: a cura é a dela (o cartão do chat); em área, cada alvo tem a sua em `heals`
@@ -227,7 +238,10 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
 
         // Efeito sobre cada alvo (quem usa, se não houver área); usar de novo a mesma habilidade troca o efeito anterior que o mesmo personagem pôs ali. Em área de
         // qualquer um, os do outro lado recebem o efeito de inimigo; contra um inimigo marcado (`versus`), o efeito fica em quem usa ou nos aliados e só vale contra ele
-        const rawEffect = choice?.effect ?? activation.effect;
+        // No estado certo (Reflexos em Calma) vale o efeito maior e o estado dura mais um turno
+        const boosted = activation.whenState && hasState(combatant.effects, activation.whenState.state) ? activation.whenState : undefined;
+        if (boosted) for (const applied of combatant.effects ?? []) if (applied.state === boosted.state && !applied.indefinite) applied.remaining += 1;
+        const rawEffect = boosted?.effect ?? choice?.effect ?? activation.effect;
         const rawEnemy = choice?.enemyEffect ?? activation.enemyEffect;
         const effect = rawEffect ? resolveEffect(rawEffect, def, passives) : undefined;
         const enemyEffect = rawEnemy ? resolveEffect(rawEnemy, def, passives) : undefined;
@@ -245,6 +259,13 @@ export async function runAbilityUse({ combat, combatant, abilityKey, choiceId, i
                 if (!activation.stacks) target.effects = (target.effects ?? []).filter(applied => !mine(applied));
                 target.effects = [ ...(target.effects ?? []), buildAbilityEffect(def, own, choice, combat.round, combatant.name, combatant.id, versusId) ];
             }
+        }
+
+        // O que se paga em LP para manter (Aura Efêmera) e a aura já no formato do estado de quem a gerou
+        if (activation.upkeep) {
+            const upkeep = { duration: { unit: 'combate' as const }, description: `Mantém ${def.name}: perde ${activation.upkeep.lp} LP por turno (tire o efeito para encerrar).`, modifiers: [], tick: { kind: 'damage' as const, dice: String(activation.upkeep.lp) } };
+            combatant.effects = [ ...(combatant.effects ?? []).filter(applied => !(applied.ability?.key === def.key && applied.ability.choiceId === 'custo')), buildAbilityEffect(def, upkeep, { id: 'custo', label: `${def.name} (custo)` }, combat.round, combatant.name, combatant.id) ];
+            syncAura(combat, combatant);
         }
 
         // Dano: um dado só para todos os alvos; cada alvo vira um ataque sem teste de acerto, que o mestre confirma (resistências e fraquezas são dele)

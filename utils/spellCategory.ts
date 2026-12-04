@@ -15,6 +15,8 @@
  * Adjacente deixaram de existir. O catálogo foi migrado (`scripts/migrateSpellTypes.ts`), e aqui o texto antigo (magia criada à mão, cópia velha) também é tratado:
  * a categoria removida vira a nova e o subtipo removido some, então o filtro nunca os oferece.
  *
+ * "Capacidade" é a das magias que aumentam a capacidade de carga ou guardam peso fora dela; vale a mesma regra de somar a outra categoria.
+ *
  * "Recuperação" é a categoria das magias que devolvem MP (ao conjurador ou a aliados). Quando a
  * magia só faz isso, o `type` é "Recuperação (subtipo)"; quando recuperar MP é um efeito além de
  * outro (dano, cura, defesa...), a categoria é somada: "Ataque/Recuperação (imediato)". Em qualquer
@@ -26,6 +28,7 @@ import { grantsShield } from './spellShield';
 /** Categorias conhecidas do catálogo. Categorias novas aparecem no filtro conforme são carregadas. */
 export const SPELL_CATEGORIES = [
     'Ataque',
+    'Capacidade',
     'Controle',
     'Cura',
     'Defesa',

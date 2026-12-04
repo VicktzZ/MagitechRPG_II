@@ -241,8 +241,9 @@ describe('alvo desprevenido (matriz de percepção) no painel do mestre', () => 
         expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
     });
 
-    it('o atacante com o efeito Furtivo na arma já rolou o 1d20: o mestre não rola de novo', () => {
+    it('o ladino com o efeito Furtivo na arma já rolou o 1d20: o mestre não rola de novo', () => {
         const context = campaignWith({ unseen: [ hidden ] });
+        context.charsheets = [ { id: 'aria', class: 'Ladino' } ] as never;
         context.campaign.session.combat.combatants[0] = { id: 'aria', name: 'Aria', type: 'player', effects: [ stealthEffect ] } as never;
         mockContext.mockReturnValue(context);
         const html = render(<PendingAttackCard attack={attack()} />);

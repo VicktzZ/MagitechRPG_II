@@ -266,6 +266,11 @@ class CampaignService extends Service<Campaign, 'code' | 'userId'> {
         return (await this.post({ param: `${campaignId}/combat`, body: { action: 'set_controller', ...payload } })).data as unknown as { warnings?: string[] }
     }
 
+    /** Botão "Vínculos" do mestre: transfere LP, propaga metade de um dano aos vinculados ou passa um estado do Monge (`utils/combat/linkTransfer.ts`) */
+    async linkTransfer(campaignId: string, payload: { mode: 'transfer' | 'spread' | 'state'; combatantId?: string; combatantIds: string[]; amount?: string; state?: string }) {
+        return (await this.post({ param: `${campaignId}/combat`, body: { action: 'link_transfer', ...payload } })).data as unknown as { warnings?: string[] }
+    }
+
     /** Mestre abre uma reação: o que aconteceu (`trigger`, e `subjectId` quem sofreu ou fez) e quem pode reagir; cada reator com a Reação disponível ganha uma oferta (`utils/combat/reactions.ts`). Silencioso */
     async openReaction(campaignId: string, payload: { trigger: string; subjectId?: string; text?: string; reactorIds: string[] }) {
         return (await this.post({ param: `${campaignId}/combat`, body: { action: 'open_reaction', ...payload } })).data as unknown as { warnings?: string[] }

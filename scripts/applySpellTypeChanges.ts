@@ -8,6 +8,7 @@
  *                  editou a magia no meio, ela é pulada e aparece em "conflitos"). Rodar de novo não faz mal
  *   --backup F     com --apply, guarda em F as trocas feitas (padrão: arquivo na pasta temporária); serve para desfazer
  *   --revert F     desfaz as trocas guardadas em F (só nas magias que ainda estão com o `type` novo)
+ *   --changes capacity  aplica as da categoria Capacidade (`data/capacitySpells.ts`) em vez das de Recuperação
  *
  * Rodar (precisa de NEXT_PUBLIC_FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY; para testar
  * contra o emulador, defina FIRESTORE_EMULATOR_HOST):
@@ -19,6 +20,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { initFirebaseAdmin } from '../utils/initializeFireOrm'
 import { invertSpellTypeChanges, planSpellTypeChanges, type SpellTypeChange, type SpellTypePlan } from '../utils/spellTypeChanges'
+import { CAPACITY_TYPE_CHANGES } from './data/capacitySpells'
 import { MANA_RECOVERY_TYPE_CHANGES } from './data/manaRecoveryTypes'
 
 export type SpellChangeField = 'type' | 'name' | 'element'
@@ -103,7 +105,7 @@ if (require.main === module) {
 
     const changes = revertFile
         ? invertSpellTypeChanges(JSON.parse(readFileSync(revertFile, 'utf8')) as SpellTypeChange[])
-        : MANA_RECOVERY_TYPE_CHANGES
+        : valueOf(argv, '--changes') === 'capacity' ? CAPACITY_TYPE_CHANGES : MANA_RECOVERY_TYPE_CHANGES
 
     console.log(apply ? 'Gravando no banco.' : 'Simulação: nada será gravado. Use --apply para gravar.')
 

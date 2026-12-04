@@ -1,9 +1,11 @@
 import type { Combat, Combatant } from '@models';
 import { combatantBudget, MAX_ACTIONS_PER_SLOT } from '@utils/combat/actionBudgets';
 import { ownedPassives, regenPlans, stealthGrants, type ActionGrant, type PassiveSheet } from '@utils/combat/passives';
+import { hasMeditation } from '@utils/combat/states';
 import { hasStealthEffect } from '@utils/combat/stealth';
 import { rollDice } from '@utils/diceRoller';
 import { adminGetDoc } from '@utils/firestore/adminDocs';
+import { adjustCharsheetStats } from '@utils/firestore/charsheetStats';
 import { healCombatant } from '@utils/firestore/combatDamage';
 
 /**
@@ -43,6 +45,18 @@ export async function applyTurnStartPassives(combat: Combat, combatant: Combatan
         combatant.currentLp = Number(sheet?.stats?.lp ?? combatant.currentLp ?? 0);
         const context = { sheet, stealthy: hasStealthEffect(combatant.effects) };
         const lines: string[] = [];
+
+        // Meditação: o MP do começo do turno
+        if (hasMeditation(combatant.effects)) {
+            const rolled = rollDice('1d4');
+            if (rolled && !rolled.error) {
+                const change = await adjustCharsheetStats(combatant.id, { mp: rolled.total });
+                if (change.mp) {
+                    combatant.currentMp = change.mp.after;
+                    lines.push(`**${combatant.name}** recuperou **${change.mp.after - change.mp.before} de MP** (Meditação).`);
+                }
+            }
+        }
 
         for (const plan of regenPlans(passives, context)) {
             const rolled = rollDice(plan.dice);

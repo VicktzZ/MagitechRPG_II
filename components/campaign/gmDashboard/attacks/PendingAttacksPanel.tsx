@@ -1,7 +1,7 @@
 'use client';
 
 import { useCampaignContext } from '@contexts';
-import { Add, Bolt, Close, DirectionsRun, VisibilityOff } from '@mui/icons-material';
+import { Add, Bolt, Close, DirectionsRun, Link, VisibilityOff } from '@mui/icons-material';
 import { Button, Stack, Typography } from '@mui/material';
 import { useEffect, useState, type ReactElement } from 'react';
 import LeaveReachDialog from '../../opportunity/LeaveReachDialog';
@@ -10,6 +10,7 @@ import OpenReactionDialog from '../../reaction/OpenReactionDialog';
 import ReactionsList from '../../reaction/ReactionsList';
 import { useReactions } from '../../reaction/useReactions';
 import HideDialog from './HideDialog';
+import LinkTransferDialog from './LinkTransferDialog';
 import ManualAttackForm from './ManualAttackForm';
 import OpportunitiesList from './OpportunitiesList';
 import PendingAttackCard from './PendingAttackCard';
@@ -33,6 +34,7 @@ export default function PendingAttacksPanel({ request, onRequestDone }: {
     const [ leaveOpen, setLeaveOpen ] = useState(false);
     const [ hideOpen, setHideOpen ] = useState(false);
     const [ reactionOpen, setReactionOpen ] = useState(false);
+    const [ linkOpen, setLinkOpen ] = useState(false);
     const reactions = useReactions();
     const { busy, declare } = useLeaveReach();
     const awareness = useAwareness();
@@ -83,6 +85,15 @@ export default function PendingAttacksPanel({ request, onRequestDone }: {
                 <Button
                     size="small"
                     variant="outlined"
+                    startIcon={<Link fontSize="small" />}
+                    onClick={() => { setLinkOpen(true); }}
+                    sx={{ textTransform: 'none' }}
+                >
+                        Vínculos
+                </Button>
+                <Button
+                    size="small"
+                    variant="outlined"
                     startIcon={manualOpen ? <Close fontSize="small" /> : <Add fontSize="small" />}
                     onClick={() => { setManualOpen(open => !open); }}
                     sx={{ textTransform: 'none' }}
@@ -112,6 +123,7 @@ export default function PendingAttacksPanel({ request, onRequestDone }: {
                     busy={reactions.busy}
                     onOpen={(input) => { void reactions.open(input).then(done => { if (done) setReactionOpen(false); }); }}
                 />
+                <LinkTransferDialog open={linkOpen} onClose={() => { setLinkOpen(false); }} combatants={combat.combatants ?? []} />
                 <UnseenList />
                 <OpportunitiesList />
                 <ReactionsList />

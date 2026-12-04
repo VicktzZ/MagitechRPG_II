@@ -15,13 +15,14 @@ import { rollSpellTest } from '@utils/combat/hitTest'
 import { blockReason, combatantActionBlocks, isBlocked } from '@utils/combat/actionFlags'
 import { combatantAttackDice } from '@utils/combat/environment'
 import { secondCastReady } from '@utils/combat/secondCast'
-import { getSpellSubtypes } from '@utils/spellCategory'
+import { getSpellCategories, getSpellSubtypes } from '@utils/spellCategory'
 import { combatantEffects, effectDice } from '@utils/combat/effectDice'
 import {
     critMarginReduction,
     critMultiplierSources,
     effectCritMarginReduction,
     effectDamageSpecs,
+    healBonusSpecs,
     effectHitBonus,
     guidedBonusDice,
     isFixedSpell,
@@ -487,6 +488,7 @@ export function useSpellCastingState(): SpellCasting {
                 [
                     ...spellEffectSpecs(passives, context, spell),
                     ...effectDamageSpecs(myEffects, context, 'spell'),
+                    ...(getSpellCategories(spell.type).includes('Cura') ? healBonusSpecs(myEffects) : []),
                     ...(pendingExtras[spellKey] ?? [])
                 ],
                 pendingCriticals[spellKey]

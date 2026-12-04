@@ -142,6 +142,11 @@ export interface AbilityEffect {
     consume?: 'attack' | 'weapon' | 'spell';
 }
 
+/** Estados do Monge (ver `utils/combat/states.ts`) */
+export type CombatState = 'calma' | 'furia' | 'divino' | 'harmonia';
+
+export const STATE_LABEL: Record<CombatState, string> = { calma: 'Calma', furia: 'Fúria', divino: 'Divino', harmonia: 'Harmonia' };
+
 /** Invocado que a habilidade põe no combate, sob o controle de quem usa (ver `utils/combat/summonByAbility.ts`) */
 export interface AbilitySummon {
     /** ID do modelo em `SUMMON_TEMPLATES` */
@@ -189,6 +194,8 @@ export interface CounterSpec {
     hitBonus?: number;
     /** O acerto vale como crítico garantido */
     guaranteedCrit?: boolean;
+    /** O contra-ataque acerta sozinho (Estado de Calma) */
+    autoHit?: boolean;
     /** Dados a mais no dano ("6d6") */
     extraDice?: string;
     /** Só arma branca (corpo a corpo), como o ataque de oportunidade de sempre; `false` deixa qualquer arma */
@@ -218,6 +225,12 @@ export interface ReactionSpec {
 export interface AbilityActivation {
     /** A ação que gasta; sem o campo (o texto da habilidade não diz) não gasta nenhuma */
     execution?: AbilityExecution;
+    /** Só se usa naquele estado, uma vez por entrada nele */
+    requiresState?: CombatState;
+    /** Naquele estado vale este efeito no lugar do normal, e o estado dura mais um turno */
+    whenState?: { state: CombatState; effect: AbilityEffect };
+    /** LP que quem usa perde a cada tick enquanto mantém o efeito */
+    upkeep?: { lp: number };
     summon?: AbilitySummon;
     damage?: AbilityDamage;
     /** Efeito nos alvos do outro lado, em área que pega qualquer um (os do mesmo lado recebem `effect`) */
@@ -240,7 +253,7 @@ export interface AbilityActivation {
     cost?: { mp?: number; allMp?: boolean };
     limits?: AbilityLimit[];
     /** Cura o próprio personagem: `dice` e, opcionalmente, o valor do atributo Foco. Com `area`, cura cada alvo marcado, com a própria rolagem */
-    heal?: { dice: string; plusFoc?: boolean };
+    heal?: { dice: string; plusFoc?: boolean; alliesOnly?: boolean };
     /** Efeito sobre o personagem (se não houver `choices`). Com `area`, sobre cada alvo marcado */
     effect?: AbilityEffect;
     /**
