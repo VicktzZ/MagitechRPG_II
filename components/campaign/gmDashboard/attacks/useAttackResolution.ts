@@ -8,7 +8,7 @@ import { attackSurprise, stealthDiceAlreadyRolled, type AttackSurprise } from '@
 import { rollCreatureExpertise } from '@utils/combat/creatureRoll';
 import { effectDice } from '@utils/combat/effectDice';
 import { invulnerableSpellName, ownedPassives, passiveReminders, withPassiveEffects } from '@utils/combat/passives';
-import { hasStealthEffect } from '@utils/combat/stealth';
+import { hasStealthEffect, isRogue } from '@utils/combat/stealth';
 import { DODGE_EXPERTISE, type DefenseChoice } from '@utils/combat/engine/defense';
 import { rollD20 } from '@utils/campaignTest';
 import type { DamageKind } from '@utils/combat/engine/types';
@@ -145,7 +145,7 @@ export function useAttackResolution(attack: PendingAttackData): AttackResolution
         defense,
         defenseTotal: toInt(defenseTotal),
         surprised,
-        surprise: surprise ? { cause: surprise.cause, advantages: surprise.advantages, alreadyRolled: stealthDiceAlreadyRolled(attack.source, attackerCombatant?.effects) } : null,
+        surprise: surprise ? { cause: surprise.cause, advantages: surprise.advantages, alreadyRolled: stealthDiceAlreadyRolled(attack.source, attackerCombatant?.effects, isRogue(attackerSheet)) } : null,
         areaMeters: toInt(area),
         extraRolls,
         hasReaction: (targetCombatant?.actions?.reacao ?? 1) > 0

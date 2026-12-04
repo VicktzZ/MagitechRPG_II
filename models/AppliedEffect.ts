@@ -79,6 +79,10 @@ export class AppliedEffect {
     @IsOptional()
         passive?: AbilityEffectInfo
 
+    /** O efeito é um estado do Monge ("calma", "furia"...; ver `utils/combat/states.ts`) */
+    @IsOptional()
+        state?: 'calma' | 'furia' | 'divino' | 'harmonia'
+
     constructor(applied?: Partial<AppliedEffect>) {
         Object.assign(this, applied)
     }

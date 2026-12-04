@@ -3,11 +3,11 @@
 > Arquivo gerado por `scripts/generatePassivesDoc.ts` a partir de `utils/combat/passives/catalog.ts`. Não edite à mão.
 
 Total: **120** habilidades (48 de classe e 72 de subclasse).
-**41** automáticas · **58** ativadas · **21** só texto.
+**45** automáticas · **64** ativadas · **11** só texto.
 
 - **Automática**: vale sozinha (dano a mais, custo de MP, AP, resistência, iniciativa, regeneração...), sem o jogador acionar.
 - **Ativada**: o jogador aciona pela seção Ações (quadrado da habilidade): o app confere MP e usos, gasta a ação (aviso, nunca trava), cura ou põe o efeito sobre o personagem. As de **reação a ataque** (Barreira de Ki, Metamorfose Adaptativa, Resposta Tática, Reflexos Táticos, Xeque-Mate) não têm quadrado: usam-se em "Reagir", no cartão do ataque recebido, antes de o mestre resolver; a armada só se paga se a condição se cumprir.
-- **Só texto**: o app mostra a descrição; quem aplica é o mestre. O motivo (decisão do dono, texto do livro que falta ou pergunta pendente) está na última coluna.
+- **Só texto**: o app mostra a descrição; quem aplica é o mestre. O motivo (decisão do dono ou pergunta pendente) está na última coluna.
 
 A coluna "Fora do automático" lista o que da descrição o app **não** faz sozinho; nas de só texto, o motivo.
 
@@ -32,8 +32,8 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Esforço | Ativada | sem gastar ação · 2 MP | Vale em todo teste de perícia até o começo do seu próximo turno, menos esquiva e resistência ("bloqueio de ataque"); o texto fala de um teste: tire o efeito depois dele. Acerto, dano e testes fora de combate são na mão. |
 | Perspectiva | Ativada | sem gastar ação · sem MP · 1 de 1 por combate | Sai quando o mestre resolve o próximo ataque assistido; fora dele, tire o efeito na mão. |
 | Afluência | Só texto |  | Só texto por decisão do dono. |
-| Preferência | Só texto |  | Pergunta pendente: onde se guarda a escolha (elemento e categoria de arma) e o que é "usar a habilidade" com recarga de 2 dias. |
-| Sucessão | Só texto |  | Pergunta pendente: o que conta como teste e quando os três "consecutivos" zeram. |
+| Preferência | Só texto |  | Só texto por enquanto (decisão do dono, 04/12/2026). |
+| Sucessão | Só texto |  | Só texto por enquanto (decisão do dono, 04/12/2026). |
 
 ### Feiticeiro
 
@@ -51,31 +51,31 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
 | Fazer Poção | Só texto |  | Só texto por decisão do dono. |
-| Inverter Polaridades | Só texto |  | Pergunta pendente: a duração é "5 turnos, uma rodada ou uma hora". |
-| Maldição | Só texto |  | Pergunta pendente: o dano extra é "até +3d4" (quem escolhe?) e quanto LP e MP se recupera no fim. |
+| Inverter Polaridades | Ativada | sem gastar ação · sem MP · 1 de 1 por dia | Vale só em combate, por 5 turnos (decisão do dono, por enquanto); "uma rodada ou uma hora" fica para implementar depois. O ajuste rápido de vida do mestre não é invertido. |
+| Maldição | Só texto |  | Só texto por enquanto (decisão do dono, 04/12/2026). |
 | Recobro Maldito | Ativada | sem gastar ação · sem MP · 3 de 3 por dia | A cura de quem causa o dano é do mestre (botão Cura). |
-| Anátema Elemental | Ativada | sem gastar ação · sem MP · 5 de 5 por dia | A duração (o texto não diz) é o fim do combate. "Cura o atacante ao usá-lo" é do mestre: o texto não diz quanto. |
+| Anátema Elemental | Ativada | sem gastar ação · sem MP · 5 de 5 por dia | A duração (o texto não diz) é o fim do combate. "Cura o atacante ao usá-lo" fica com o mestre por enquanto (decisão do dono). |
 | Contato Astral | Só texto |  | Só texto por decisão do dono. |
 
 ### Monge
 
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
-| Autoconsciência | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Autoconsciência | Automática |  | Calma entra ao esquivar de um ataque; Fúria ao derrubar um alvo ou começar o turno abaixo de 50% do LP (uma vez até se curar); Divino depois de três entradas. O contra-ataque da Calma abre quando um ataque corpo a corpo é resolvido: usar arma leve de uma mão ou a magia permitida é do jogador. |
 | Cura Interior | Ativada | Bônus · sem MP · 3 de 3 por dia · 1 de 1 por combate |  |
-| Reflexos | Só texto |  | Estados do Monge: esperando o texto do livro. |
-| Meditação | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Reflexos | Ativada | Bônus · sem MP | Dura até o próximo turno (o texto não diz). |
+| Meditação | Ativada | Completa · sem MP · 1 de 1 por combate | Não atacar é do jogador. A projeção da consciência (uma vez por dia) é narrativa. Passar um estado a quem se toca é pelo botão "Vínculos" do painel do mestre. |
 | Força Vital | Automática |  |  |
-| Aura Efêmera | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Aura Efêmera | Ativada | sem gastar ação · sem MP · 1 de 1 por dia | Quem está no raio de 5m é você que marca. Encerrar a aura é tirar o efeito de custo e os dos aliados; ela acaba sozinha quando você cai. |
 
 ### Druida
 
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
 | Retaguarda | Ativada | Bônus · sem MP · 1 de 1 por combate | São os 3 orbes de um aliado fortalecido ou curado, somados num dano só em cada inimigo marcado; mais aliados, dividir os orbes entre alvos e os elementos são do mestre. |
-| Cura Reveladora | Só texto |  | Pergunta pendente: os +2 de acerto vão para quem curou ou para o aliado curado? |
+| Cura Reveladora | Só texto |  | Só texto por enquanto (decisão do dono, 04/12/2026). |
 | Plano de Recuperação | Ativada | sem gastar ação · sem MP · 3 de 3 por dia | Quem está na área é você que marca. Impedir estados negativos e os 2d4 de dano em inimigos que entram são do mestre. |
-| Vínculo Druídico | Ativada | sem gastar ação · sem MP | A absorção é do mestre (Dano e Cura do painel): o app não propaga dano. |
+| Vínculo Druídico | Ativada | sem gastar ação · sem MP | A absorção é do mestre, no botão "Vínculos" do painel (Transferir LP do druida à criatura), com o +1 MP à mão: o app não propaga dano. |
 | Peripécia | Automática |  | O raio de 9m e os +2 MP por teste bem-sucedido na área são do mestre. |
 | Fraternidade | Ativada | sem gastar ação · sem MP · 3 de 3 por dia | Os +2 LP e +1 MP ao sofrer ataque são do mestre. |
 
@@ -99,7 +99,7 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Ataque Duplo | Automática |  | A ação Padrão extra vem quando o mestre resolve um ataque como erro, uma vez por rodada. Ataques silenciosos são do mestre. |
 | Sempre Distante | Automática |  |  |
 | Abscondido | Automática |  | Sentidos aguçados e +1 MP por turno enquanto furtivo são do mestre. |
-| Prejuízo | Automática |  | O ×3 só vale onde o crítico é multiplicador (magia e arma sem fórmula própria de crítico) e se soma ao ×2 geral do efeito Furtivo (a confirmar com o dono). |
+| Prejuízo | Automática |  | O ×3 só vale onde o crítico é multiplicador (magia e arma sem fórmula própria de crítico) e acumula com o ×2 do Furtivo do ladino na arma. |
 
 ## Subclasse
 
@@ -179,17 +179,17 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
-| Ecos de Raiva | Só texto |  | Estados do Monge: esperando o texto do livro. |
-| Impacto Devastador | Só texto |  | Estados do Monge: esperando o texto do livro. |
-| Fúria Implacável | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Ecos de Raiva | Automática |  | A Fúria vem no turno seguinte. Conta ataques resolvidos e o botão Dano; dano de efeito por turno e o ajuste rápido não contam. |
+| Impacto Devastador | Automática |  | O +1d20 sai no primeiro ataque com arma branca ao entrar em Fúria. |
+| Fúria Implacável | Automática |  | Abaixo de 50% do LP a Fúria não acaba até você se curar. |
 
 ### Protetor
 
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
-| Presença Tranquilizante | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Presença Tranquilizante | Ativada | sem gastar ação · sem MP | Aperte ao entrar em Calma e marque quem está no raio de 5m. A cura de 1d4 vem no começo do turno de cada aliado. |
 | Aura Serena | Ativada | sem gastar ação · sem MP | Quem está a 10m é você que marca; se você cair, o mestre tira os efeitos. |
-| Harmonia | Só texto |  | Estados do Monge: esperando o texto do livro. |
+| Harmonia | Ativada | sem gastar ação · sem MP | Você entra sozinho na terceira Calma seguida; aperte para marcar os aliados no raio de 10m. No fim, todos curam 3d8 e perdem as condições debilitantes. O +2d8 vale nas curas por magia e por habilidade; o botão Cura é do mestre. |
 
 ### Mestre
 
@@ -205,7 +205,7 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | --- | --- | --- | --- |
 | Aura Decadente | Automática |  | Impedir ressurreição, −2 de resistência física e 1d4 de dano por turno nos inimigos a 5m são do mestre. |
 | Legião Profana | Ativada | sem gastar ação · 10 MP · invoca 6× Lacaio Morto-Vivo | Entram os 6 lacaios (o mestre tira os que não quiser). Quando a duração acaba o log avisa: tirar do combate e devolver 1d6 MP por lacaio restante são do mestre. |
-| Vínculo Obscuro | Ativada | sem gastar ação · sem MP | Transferir 1d6 LP é no Dano e Cura do mestre; o reforço dos mortos-vivos também é dele. |
+| Vínculo Obscuro | Ativada | sem gastar ação · sem MP | Transferir 1d6 LP é no botão "Vínculos" do painel do mestre; o reforço dos mortos-vivos é dele, à mão. |
 
 ### Espiritista
 
@@ -220,7 +220,7 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
 | Maldição Debilitante | Ativada | Padrão · 8 MP | O alvo precisa estar visível (é do mestre); só uma criatura de cada vez (o app tira a maldição do alvo anterior). |
-| Vínculo Doloroso | Ativada | Completa · 12 MP | A propagação do dano é do mestre (botão Dano): o app não propaga. |
+| Vínculo Doloroso | Ativada | Completa · 12 MP | A propagação do dano é do mestre, no botão "Vínculos" do painel (Propagar metade): o app não propaga sozinho. |
 | Ceifar a Essência | Ativada | sem gastar ação · 18 MP · 1 de 1 por dia | A explosão de 10d8 quando o marcado cai é do mestre. |
 
 ### Animante
@@ -228,7 +228,7 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
 | Ciclo Vital | Ativada | sem gastar ação · 10 MP | Use quando um aliado cair a 0 LP (o app não confere). |
-| Fraternidade | Ativada | sem gastar ação · sem MP · 3 de 3 por dia · 1 de 1 por combate | Os +3 LP e +2 MP ao sofrer ataque e doar até 25 LP são do mestre. |
+| Fraternidade | Ativada | sem gastar ação · sem MP · 3 de 3 por dia · 1 de 1 por combate | Os +3 LP e +2 MP ao sofrer ataque são do mestre; doar até 25 LP é no botão "Vínculos" do painel dele. |
 | Animação | Ativada | sem gastar ação · 15 MP · invoca Magia-Viva | Combatente e Curadora rolam o dado em "Seus invocados"; o que cada tipo faz além disso e tirar a magia-viva quando a duração acaba são do mestre. |
 
 ### Naturomante
@@ -236,7 +236,7 @@ A coluna "Fora do automático" lista o que da descrição o app **não** faz soz
 | Habilidade | Modo | Ativação | Fora do automático |
 | --- | --- | --- | --- |
 | Vanguarda | Ativada | sem gastar ação · sem MP · 1 de 1 por combate | São os 5 orbes de um aliado fortalecido ou curado, somados num dano só em cada inimigo marcado; os elementos, mais aliados e o +1d4 deles são do mestre. |
-| Vínculo Florido | Ativada | sem gastar ação · sem MP | Transferir 1d6 LP e reviver o aliado que caiu são no Dano e Cura do mestre. |
+| Vínculo Florido | Ativada | sem gastar ação · sem MP | Transferir 1d6 LP é no botão "Vínculos" do painel do mestre; reviver o aliado que caiu é na Cura dele. |
 | Força da Vida | Ativada | sem gastar ação · 10 MP · 1 de 1 por combate | O dano e a cura vêm no começo do turno de cada um; a desvantagem nos ataques dos inimigos nesse turno, o +2d8 dos invocados e os +10 MP e LP do final são do mestre. |
 
 ### Guardião

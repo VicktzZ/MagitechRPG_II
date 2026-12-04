@@ -138,6 +138,8 @@ import { runAbilityUse } from '@utils/combat/abilityUse'
 import { applyCounterOnHit, runAttackReaction, settleAttackReactions } from '@utils/combat/attackReactionUse'
 import { applyGuidedHits } from '@utils/combat/guidedHits'
 import { applyResolveTriggers } from '@utils/combat/resolveTriggers'
+import { enterQueuedStates, statesOnAttack, statesOnDamage } from '@utils/combat/states'
+import { runLink } from '@utils/combat/linkTransfer'
 import { summonNewcomers } from '@utils/combat/summonByAbility'
 import { findSummonTemplate } from '@utils/combat/summonTemplates'
 import { ensureSummonCreature } from '@utils/firestore/summonCreature'
@@ -170,7 +172,8 @@ const GM_ONLY_ACTIONS: CombatAction[] = [
     'set_terrain',
     'set_side',
     'set_controller',
-    'open_reaction'
+    'open_reaction',
+    'link_transfer'
 ]
 
 /** Ações que entram no histórico do combate (o mestre pode desfazê-las): as que mudam o rumo da luta, não o controle de MP e de ações */
@@ -186,7 +189,8 @@ const RECORDED_ACTIONS: CombatAction[] = [
     'set_initiative',
     'end',
     'resolve_attack',
-    'use_ability'
+    'use_ability',
+    'link_transfer'
 ]
 
 /** Dessas, as que também mexem na vida e na mana das fichas dos jogadores (o histórico guarda o antes e o depois delas) */
@@ -198,7 +202,8 @@ const SHEET_ACTIONS: CombatAction[] = [
     'apply_effect',
     'resolve_attack',
     'set_initiative',
-    'use_ability'
+    'use_ability',
+    'link_transfer'
 ]
 
 /** Ações de jogador que só valem no turno do próprio personagem */
@@ -262,6 +267,7 @@ type CombatAction =
     | 'set_controller' // Mestre põe (ou tira) um jogador no controle de uma criatura do combate: o invocado age pelas mãos do jogador
     | 'open_reaction' // Mestre abre uma reação: o que aconteceu e quem pode reagir (cada reator com a Reação disponível ganha uma oferta)
     | 'dismiss_reaction' // Dispensa uma oferta de reação (quem ia reagir ou o mestre)
+    | 'link_transfer' // Mestre transfere LP entre combatentes, propaga metade de um dano aos vinculados ou passa um estado do Monge
     | 'use_ability' // O jogador usa uma habilidade ativada de classe ou subclasse: gasta MP e ação, conta o uso, cura ou põe o efeito sobre ele
     | 'react_attack' // O jogador atacado reage ao ataque pendente com uma habilidade de reação (Barreira de Ki...) antes de o mestre resolver
 
@@ -355,6 +361,10 @@ interface CombatRequest {
     text?: unknown
     /** Para move_combatant: -1 sobe, 1 desce uma posição na ordem */
     offset?: unknown
+    /** Para link_transfer: o que fazer ("transfer", "spread" ou "state"), o valor (número ou dado) e o estado passado; `combatantId` dá, `combatantIds` recebem */
+    mode?: unknown
+    amount?: unknown
+    state?: unknown
     /** Para dismiss_reaction: a oferta aberta */
     reactionId?: string
     /** Para set_light: a iluminação da cena ("claro", "penumbra" ou "escuridao") */
@@ -480,6 +490,7 @@ async function startTurn(
     )
 
     // Processa tick de efeitos ao avançar o turno
+    const turnLog = combat.logs[combat.logs.length - 1]!
     const tickRes = processEffectTicks(combat, {
         type: 'turn_advance',
         newCombatantId: next.id,
@@ -488,6 +499,8 @@ async function startTurn(
     if (tickRes.charsheetsToSync.size > 0) {
         await syncPlayerCharsheets(combat, tickRes.charsheetsToSync)
     }
+    // Estados do Monge: entram depois do tick, que tirou os do turno anterior
+    turnLog.message += await enterQueuedStates(combat, next)
 }
 
 function getActionMessage(action: CombatAction): string {
@@ -531,7 +544,8 @@ function getActionMessage(action: CombatAction): string {
         open_reaction: 'Reação aberta',
         dismiss_reaction: 'Reação dispensada',
         use_ability: 'Habilidade usada',
-        react_attack: 'Reação declarada'
+        react_attack: 'Reação declarada',
+        link_transfer: 'Vínculo aplicado'
     }
     return messages[action] || 'Ação executada'
 }
@@ -712,7 +726,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 'apply_heal',
                 'apply_effect',
                 'resolve_attack',
-                'use_ability'
+                'use_ability',
+                'link_transfer'
             ].includes(action)
         ) {
             await refreshPlayerCombatantsLp(combat)
@@ -980,10 +995,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 )
 
                 // O turno de quem abre a rodada começa aqui: os efeitos por rodada dele contam
+                const orderLog = combat.logs[combat.logs.length - 1]!
                 const firstTicks = processEffectTicks(combat, { type: 'turn_start', combatantId: combat.combatants[0].id })
                 if (firstTicks.charsheetsToSync.size > 0) {
                     await syncPlayerCharsheets(combat, firstTicks.charsheetsToSync)
                 }
+                orderLog.message += await enterQueuedStates(combat, combat.combatants[0])
 
                 break
             }
@@ -1116,7 +1133,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 // Mensagem de dano - não revela LP restante para ninguém
                 // O mestre pode aplicar sem escolher um personagem (pelo painel de combate): o log diz "O mestre"
                 const damageActor = attacker?.name || (isGM ? 'O mestre' : 'Desconhecido')
-                const damageMessage = `⚔️ **${damageActor}** causou **${damage} de dano** em **${target.name}**!`
+                const damageMessage = `⚔️ **${damageActor}** causou **${damage} de dano** em **${target.name}**!${change.inverted ? ' Polaridades invertidas: o dano virou cura.' : ''}`
 
                 combat.logs.push(
                     new CombatLog({
@@ -1132,6 +1149,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 )
 
                 statsEntries.push(...damageStats(attacker, change, damage))
+                if (!change.inverted) {
+                    const damageLog = combat.logs[combat.logs.length - 1]!
+                    damageLog.message += await statesOnDamage(combat, { attackerId: attacker?.id, targetId: target.id, oldLp: change.oldLp, newLp: target.currentLp ?? 0, dealt: damage })
+                }
 
                 break
             }
@@ -1173,7 +1194,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
                 // Mensagem de cura - não revela LP restante para ninguém
                 const healActor = healer?.name || (isGM ? 'O mestre' : 'Desconhecido')
-                const healMessage = `💚 **${healActor}** curou **${heal} de LP** em **${healTarget.name}**!`
+                const healMessage = `💚 **${healActor}** curou **${heal} de LP** em **${healTarget.name}**!${healChange.inverted ? ' Polaridades invertidas: a cura virou dano.' : ''}`
 
                 combat.logs.push(
                     new CombatLog({
@@ -2632,6 +2653,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                     resisted: body.resisted === true
                 })
                 if (triggered) combat.logs[combat.logs.length - 1]!.message += triggered
+                if (change?.inverted) combat.logs[combat.logs.length - 1]!.message += '\nPolaridades invertidas: o dano virou cura.'
+                // Estados do Monge: esquiva (Calma), contra-ataque em Calma, Fúria por derrubar ou apanhar
+                const stateLog = combat.logs[combat.logs.length - 1]!
+                stateLog.message += await statesOnAttack(combat, pending, { dodged: body.defense === 'dodge' && !body.hit })
+                if (change && !change.inverted) {
+                    stateLog.message += await statesOnDamage(combat, { attackerId: pending.attackerId, targetId: pending.targetId, oldLp: change.oldLp, newLp: change.target.currentLp ?? 0, dealt, critical: pending.critical })
+                }
 
                 combat.pendingAttacks = removePendingAttack(combat.pendingAttacks, pending.id)
 
@@ -2710,6 +2738,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 break
             }
 
+            case 'link_transfer': {
+                if (!combat.isActive) {
+                    return NextResponse.json({ error: 'Não há combate ativo' }, { status: 400 })
+                }
+
+                const result = await runLink(combat, body)
+                if ('error' in result) {
+                    throw badRequest(result.error)
+                }
+                warnings.push(...result.warnings)
+                if (result.lines.length > 0) {
+                    combat.logs.push(
+                        new CombatLog({
+                            round: combat.round,
+                            type: 'action',
+                            actorId: 'gm',
+                            actorName: 'Mestre',
+                            message: `🔗 ${result.lines.join('\n')}`
+                        })
+                    )
+                }
+
+                break
+            }
+
             default:
                 return NextResponse.json({ error: 'Ação inválida' }, { status: 400 })
         }
@@ -2736,7 +2789,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             'move_combatant'
         ]
         // Estas só falam no chat quando de fato geraram um log (mesma luz ou terreno já marcado não repostam o último log antigo)
-        const logOnlyIfGrew: CombatAction[] = ['sustain_end', 'set_light', 'set_terrain', 'set_side', 'set_controller']
+        const logOnlyIfGrew: CombatAction[] = ['sustain_end', 'set_light', 'set_terrain', 'set_side', 'set_controller', 'link_transfer']
         if (
             !silentActions.includes(action) &&
             (!logOnlyIfGrew.includes(action) || logsGrew) &&

@@ -1,5 +1,6 @@
 import type { AppliedEffect, Combat } from '@models'
 import { MAX_TEST_DICE } from '@utils/campaignTest'
+import { Expertises } from '@models/Expertises'
 import { normalizeSearchText } from '@utils/searchText'
 import { advantagesFor, collectModifiers, disadvantagesFor } from './engine/modifiers'
 import { isStealthEffect } from './stealth'
@@ -30,6 +31,9 @@ export interface EffectDice extends DiceBalance {
     flat?: number
 }
 
+/** O atributo base de cada perícia, para os bônus em "testes de Vigor e Destreza" (`test:attr:des`) */
+const ATTRIBUTE_OF = new Map(Object.entries(new Expertises()).map(([ name, expertise ]) => [ normalizeSearchText(name), String((expertise as { defaultAttribute?: unknown }).defaultAttribute) ]))
+
 export const NO_EFFECT_DICE: EffectDice = { advantages: 0, disadvantages: 0, notes: [] }
 
 const effectName = (effect: AppliedEffect): string => String(effect.snapshot?.name ?? 'Efeito').trim() || 'Efeito'
@@ -45,7 +49,8 @@ export function effectDice(effects: readonly AppliedEffect[] | null | undefined,
         const modifiers = collectModifiers([effect])
         // O bônus geral em testes não vale na esquiva nem na resistência (Esforço)
         const flat = test
-            ? (modifiers.stats[`test:${test}`]?.flat ?? 0) + (scope === 'dodge' || scope === 'resistance' ? 0 : modifiers.stats['test']?.flat ?? 0)
+            ? (modifiers.stats[`test:${test}`]?.flat ?? 0) + (modifiers.stats[`test:attr:${ATTRIBUTE_OF.get(test)}`]?.flat ?? 0) +
+                (scope === 'dodge' || scope === 'resistance' ? 0 : modifiers.stats['test']?.flat ?? 0)
             : 0
         if (flat !== 0) {
             result.flat = (result.flat ?? 0) + flat

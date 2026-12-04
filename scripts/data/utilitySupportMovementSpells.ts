@@ -86,7 +86,7 @@ export const UTILITY_SUPPORT_MOVEMENT_SPELLS: SeedSpell[] = [
         name: 'Bolso do Vazio',
         level: 2,
         mpCost: 4,
-        type: 'Utilidade (imediato)',
+        type: 'Utilidade/Capacidade (imediato)',
         execution: 'Padrão',
         range: 'Toque',
         stages: [

@@ -3,7 +3,7 @@ import { CombatLog } from '@models'
 import { charsheetRepository } from '@repositories'
 import { rollDice } from '@utils/diceRoller'
 import { getEffectDisplayName } from '@utils/combatEffectLabels'
-import { vitalCeiling } from './effectStats'
+import { vitalCeiling, vitalsInverted } from './effectStats'
 import { collectModifiers } from './engine/modifiers'
 
 export type TickTrigger =
@@ -171,7 +171,12 @@ export function processEffectTicks(combat: Combat, trigger: TickTrigger): Proces
                 }
             }
 
-            applyValueToCombatant(combatant, applied, rolled)
+            // Inverter Polaridades: o tick de dano cura e o de cura fere
+            const category = applied.snapshot.category
+            const felt = vitalsInverted(combatant.effects) && (category === 'damage' || category === 'heal')
+                ? { ...applied, snapshot: { ...applied.snapshot, category: category === 'damage' ? 'heal' as const : 'damage' as const } }
+                : applied
+            applyValueToCombatant(combatant, felt, rolled)
 
             // Efeitos indefinidos não decrementam remaining — só param ao serem removidos manualmente.
             if (!applied.indefinite) {
@@ -180,7 +185,7 @@ export function processEffectTicks(combat: Combat, trigger: TickTrigger): Proces
             applied.lastTickAtRound = combat.round
             applied.lastTickAtTurnIndex = combat.currentTurnIndex
 
-            const message = buildTickMessage(combatant, applied, rolled, rollText)
+            const message = buildTickMessage(combatant, felt, rolled, rollText)
 
             combat.logs.push(new CombatLog({
                 round: combat.round,

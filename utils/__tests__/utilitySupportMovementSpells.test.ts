@@ -31,7 +31,8 @@ describe('lote de 30 magias de Utilidade, Suporte e Movimento (scripts/data/util
             expect(byCategory(category)).toHaveLength(10)
         }
         for (const spell of BATCH) {
-            expect(getSpellCategories(spell.type)).toHaveLength(1)
+            // Capacidade é categoria somada (o Bolso do Vazio guarda peso)
+            expect(getSpellCategories(spell.type).filter(category => category !== 'Capacidade')).toHaveLength(1)
         }
     })
 

@@ -195,11 +195,13 @@ describe('d20 da surpresa que faltam', () => {
     it('o efeito Furtivo já deu 1d20 no acerto da arma, e só da arma', () => {
         const stealthy = [ effectWith('Furtivo') ];
 
-        expect(stealthDiceAlreadyRolled('weapon', stealthy)).toBe(1);
-        expect(stealthDiceAlreadyRolled('spell', stealthy)).toBe(0);
-        expect(stealthDiceAlreadyRolled('manual', stealthy)).toBe(0);
-        expect(stealthDiceAlreadyRolled('weapon', [])).toBe(0);
-        expect(stealthDiceAlreadyRolled('weapon', undefined)).toBe(0);
+        expect(stealthDiceAlreadyRolled('weapon', stealthy, true)).toBe(1);
+        // Quem não é ladino não rolou o d20 do Furtivo
+        expect(stealthDiceAlreadyRolled('weapon', stealthy, false)).toBe(0);
+        expect(stealthDiceAlreadyRolled('spell', stealthy, true)).toBe(0);
+        expect(stealthDiceAlreadyRolled('manual', stealthy, true)).toBe(0);
+        expect(stealthDiceAlreadyRolled('weapon', [], true)).toBe(0);
+        expect(stealthDiceAlreadyRolled('weapon', undefined, true)).toBe(0);
     });
 
     it('o mestre rola só o que falta, nunca menos que zero', () => {

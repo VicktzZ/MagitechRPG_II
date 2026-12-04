@@ -1,6 +1,6 @@
 import type { Combat, Combatant } from '@models';
 import type { StatsEntry } from '@utils/campaignStatsHelper';
-import { vitalCeiling } from '@utils/combat/effectStats';
+import { vitalCeiling, vitalsInverted } from '@utils/combat/effectStats';
 import { collectModifiers } from '@utils/combat/engine/modifiers';
 import { adminGetDoc, adminUpdateDoc } from './adminDocs';
 
@@ -13,6 +13,8 @@ import { adminGetDoc, adminUpdateDoc } from './adminDocs';
 export interface LpChange {
     target: Combatant;
     oldLp: number;
+    /** Inverter Polaridades: o dano virou cura, ou a cura virou dano */
+    inverted?: true;
 }
 
 async function writeSheetLp(target: Combatant): Promise<void> {
@@ -21,35 +23,36 @@ async function writeSheetLp(target: Combatant): Promise<void> {
     await adminUpdateDoc('charsheets', target.id, { 'stats.lp': target.currentLp });
 }
 
-/** O alvo perde `damage` de LP (nunca abaixo de zero); `null` se ele não está no combate */
-export async function damageCombatant(combat: Combat, targetId: string, damage: number): Promise<LpChange | null> {
-    const target = combat.combatants.find(combatant => combatant.id === targetId);
-    if (!target) return null;
+const lose = (target: Combatant, amount: number): void => { target.currentLp = Math.max(0, (target.currentLp || 0) - amount); };
 
-    const oldLp = target.currentLp || 0;
-    target.currentLp = Math.max(0, oldLp - damage);
-    await writeSheetLp(target);
-    return { target, oldLp };
-}
-
-/**
- * O alvo recupera `heal` de LP até o máximo **de agora** (Fragilidade o reduz; Sobrecura deixa passar dele, `vitalCeiling`); cura nunca reduz o LP (jogador com LP acima do
- * máximo por sobrecura); `null` se ele não está no combate
- */
-export async function healCombatant(combat: Combat, targetId: string, heal: number): Promise<LpChange | null> {
-    const target = combat.combatants.find(combatant => combatant.id === targetId);
-    if (!target) return null;
-
+/** Ganha LP até o máximo **de agora** (Fragilidade o reduz; Sobrecura deixa passar dele); nunca reduz o LP (jogador acima do máximo por sobrecura) */
+const gain = (target: Combatant, amount: number): void => {
     const oldLp = target.currentLp || 0;
     const maxLp = target.maxLp ? vitalCeiling(target.maxLp, collectModifiers(target.effects), 'lp') : 999;
-    target.currentLp = Math.max(oldLp, Math.min(maxLp, oldLp + heal));
+    target.currentLp = Math.max(oldLp, Math.min(maxLp, oldLp + amount));
+};
+
+async function changeLp(combat: Combat, targetId: string, amount: number, heals: boolean): Promise<LpChange | null> {
+    const target = combat.combatants.find(combatant => combatant.id === targetId);
+    if (!target) return null;
+
+    const oldLp = target.currentLp || 0;
+    const inverted = vitalsInverted(target.effects);
+    (heals !== inverted ? gain : lose)(target, amount);
     await writeSheetLp(target);
-    return { target, oldLp };
+    return { target, oldLp, ...(inverted ? { inverted: true as const } : {}) };
 }
+
+/** O alvo perde `damage` de LP (nunca abaixo de zero), ou o recupera com as polaridades invertidas; `null` se ele não está no combate */
+export const damageCombatant = async (combat: Combat, targetId: string, damage: number): Promise<LpChange | null> => await changeLp(combat, targetId, damage, false);
+
+/** O alvo recupera `heal` de LP (ou o perde com as polaridades invertidas); `null` se ele não está no combate */
+export const healCombatant = async (combat: Combat, targetId: string, heal: number): Promise<LpChange | null> => await changeLp(combat, targetId, heal, true);
 
 /** As estatísticas da campanha de um dano (o recebido por jogador, o causado por jogador ou pelo mestre, nocautes e abates) */
 export function damageStats(attacker: Combatant | undefined, change: LpChange, damage: number): StatsEntry[] {
     const { target, oldLp } = change;
+    if (change.inverted) return [];
     const wasDowned = oldLp > 0 && target.currentLp === 0;
     const entries: StatsEntry[] = [];
 

@@ -115,6 +115,10 @@ export class Combatant {
     @IsOptional()
         guided?: { targetId: string; spellKey: string; hits: number };
 
+    /** O que os estados do Monge lembram neste combate (fila de entrada, contagens; ver `utils/combat/states.ts`) */
+    @IsOptional()
+        stateMemory?: { queued?: Array<'calma' | 'furia' | 'divino' | 'harmonia'>; entries?: number; calmStreak?: number; serial?: number; lowLp?: boolean; lostLp?: boolean; harmony?: boolean };
+
     /** Usos das habilidades ativadas **neste combate**, por chave de armazenamento (ver `utils/combat/passives/abilities.ts`); recomeça a cada combate */
     @IsOptional()
         abilityUses?: Record<string, number>;

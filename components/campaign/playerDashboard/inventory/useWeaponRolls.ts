@@ -15,7 +15,7 @@ import {
 import { critMultiplier } from '@utils/combat/critical';
 import { combatantAttackDice } from '@utils/combat/environment';
 import { findAwaitingDamage } from '@utils/combat/pendingAttacks';
-import { isCombatantStealthy } from '@utils/combat/stealth';
+import { hasRogueStealth } from '@utils/combat/stealth';
 import { isOpportunityWeapon, OPPORTUNITY_WEAPON_HELP } from '@utils/combat/opportunities';
 import { critMarginReduction, critMultiplierSources, effectCritMarginReduction, effectDamageSpecs, effectHitBonus, weaponDamageSpecs } from '@utils/combat/passives';
 import { useSession } from 'next-auth/react';
@@ -93,7 +93,7 @@ export function useWeaponRolls() {
         const hitBonus = effectHitBonus(myEffects);
         const counterBonus = counter?.hitBonus ?? 0;
         const hit = rollWeaponHit(weapon, charsheet, {
-            stealth: isCombatantStealthy(campaign?.session?.combat, charsheet?.id),
+            stealth: hasRogueStealth(campaign?.session?.combat, charsheet),
             effects,
             flatBonus: {
                 flat: hitBonus.flat + counterBonus,
@@ -125,7 +125,7 @@ export function useWeaponRolls() {
             ...(hit.keep === 'lowest' ? { keep: 'lowest' } : {}),
             ...(critical ? { critical: true } : {}),
             ...(light ? { light: true } : {}),
-            ...(weapon.autoHit ? { autoHit: true } : {}),
+            ...(weapon.autoHit || counter?.autoHit ? { autoHit: true } : {}),
             // Corpo a corpo (arma branca): as reações do alvo Resposta Tática e Retaliação só valem contra ele
             ...(isOpportunityWeapon(weapon) ? { melee: true } : {})
         }, { opportunity });
@@ -157,7 +157,7 @@ export function useWeaponRolls() {
         const extras = [ ...weaponDamageSpecs(passives, context, weapon), ...effectDamageSpecs(myEffects, context, 'weapon', weapon), ...counterExtras ];
         const result = rollWeaponDamage(weapon, critical, {
             light: hitMarks.has(lightKey(weapon)) || awaiting?.light === true,
-            stealth: isCombatantStealthy(campaign?.session?.combat, charsheet?.id),
+            stealth: hasRogueStealth(campaign?.session?.combat, charsheet),
             extras,
             critMultiplier: critMultiplier(critMultiplierSources(passives, context, 'weapon'))
         });

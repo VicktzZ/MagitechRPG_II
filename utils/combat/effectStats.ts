@@ -30,6 +30,9 @@ export function effectiveMaxVital(base: unknown, set: ModifierSet, pool: VitalPo
     return modified === max ? max : Math.floor(modified);
 }
 
+/** Inverter Polaridades: enquanto o efeito dura, a cura vira dano e o dano vira cura */
+export const vitalsInverted = (effects: readonly AppliedEffect[] | null | undefined): boolean => hasFlag(collectModifiers(effects ?? []), 'invert_vitals');
+
 /** Até onde a cura ou a recuperação sobe: o máximo efetivo, mais a margem de Sobrecura/Sobremana (arredondada para baixo) */
 export function vitalCeiling(base: unknown, set: ModifierSet, pool: VitalPool): number {
     const max = effectiveMaxVital(base, set, pool);

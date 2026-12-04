@@ -162,11 +162,11 @@ export function surprisedField(list: readonly UnseenData[] | undefined, attacker
 }
 
 /**
- * Os d20 da surpresa que o jogador **já rolou** no acerto: o efeito Furtivo (#109) dá +1d20 no acerto da arma (só da arma), então o mestre só rola
+ * Os d20 da surpresa que o jogador **já rolou** no acerto: o efeito Furtivo dá ao **ladino** +1d20 no acerto da arma (só da arma), então o mestre só rola
  * o que falta (o invisível, por exemplo, rola 2 e o efeito já deu 1)
  */
-export function stealthDiceAlreadyRolled(source: 'weapon' | 'spell' | 'manual' | undefined, attackerEffects: readonly AppliedEffect[] | null | undefined): number {
-    return source === 'weapon' && hasStealthEffect(attackerEffects) ? STEALTH_EXTRA_D20 : 0;
+export function stealthDiceAlreadyRolled(source: 'weapon' | 'spell' | 'manual' | undefined, attackerEffects: readonly AppliedEffect[] | null | undefined, rogue: boolean): number {
+    return rogue && source === 'weapon' && hasStealthEffect(attackerEffects) ? STEALTH_EXTRA_D20 : 0;
 }
 
 /** Quantos d20 de vantagem da surpresa o mestre ainda tem de rolar pelo ataque */

@@ -56,7 +56,7 @@ export function buildDoc(): string {
         '',
         '- **Automática**: vale sozinha (dano a mais, custo de MP, AP, resistência, iniciativa, regeneração...), sem o jogador acionar.',
         '- **Ativada**: o jogador aciona pela seção Ações (quadrado da habilidade): o app confere MP e usos, gasta a ação (aviso, nunca trava), cura ou põe o efeito sobre o personagem. As de **reação a ataque** (Barreira de Ki, Metamorfose Adaptativa, Resposta Tática, Reflexos Táticos, Xeque-Mate) não têm quadrado: usam-se em "Reagir", no cartão do ataque recebido, antes de o mestre resolver; a armada só se paga se a condição se cumprir.',
-        '- **Só texto**: o app mostra a descrição; quem aplica é o mestre. O motivo (decisão do dono, texto do livro que falta ou pergunta pendente) está na última coluna.',
+        '- **Só texto**: o app mostra a descrição; quem aplica é o mestre. O motivo (decisão do dono ou pergunta pendente) está na última coluna.',
         '',
         'A coluna "Fora do automático" lista o que da descrição o app **não** faz sozinho; nas de só texto, o motivo.',
         ''

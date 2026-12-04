@@ -25,7 +25,9 @@ describe('itens ORM', () => {
     it('ORMA soma pelo nível de ORM e ORMAN pelo nível da magia', () => {
         expect(flat([ 'ORMA' ], spell(), 2)).toBe(4);
         expect(flat([ 'ORMA' ], spell(), 0)).toBe(0);
-        expect(flat([ 'orma', 'ORM Aprimorado' ], spell(), 4)).toBe(9);
+        // Não se acumulam: vale o primeiro com efeito na ordem do inventário (o "ORM" básico não conta)
+        expect(flat([ 'orma', 'ORM Aprimorado' ], spell(), 4)).toBe(8);
+        expect(flat([ 'ORM', 'ORM Aprimorado', 'ORMA' ], spell(), 4)).toBe(1);
         expect([ 1, 2, 3, 4 ].map(level => flat([ 'ORMAN' ], spell({ level })))).toEqual([ 10, 5, 3, 1 ]);
         // O item "ORM" básico e quantidade zero não fazem nada
         expect(flat([ 'ORM' ])).toBe(0);
@@ -43,10 +45,11 @@ describe('itens ORM', () => {
         expect(spellHitExtras(passives, { sheet: owner }, water).flat).toBe(-5);
     });
 
-    it('ORMC: Completa vira Padrão, só sem outro ORM especial', () => {
+    it('ORMC: Completa vira Padrão quando é o primeiro ORM com efeito', () => {
         expect(castExecution(ownedPassives(sheet([ 'ORMC' ])), 'Completa')).toBe('Padrão');
         expect(castExecution(ownedPassives(sheet([ 'ORMC' ])), 'Reação')).toBe('Reação');
-        expect(castExecution(ownedPassives(sheet([ 'ORMC', 'ORMA' ])), 'Completa')).toBe('Completa');
+        expect(castExecution(ownedPassives(sheet([ 'ORMC', 'ORMA' ])), 'Completa')).toBe('Padrão');
+        expect(castExecution(ownedPassives(sheet([ 'ORMA', 'ORMC' ])), 'Completa')).toBe('Completa');
     });
 
     it('AVORM: o plano marca a segunda magia só em Bônus ou Movimento com a ação já gasta', () => {

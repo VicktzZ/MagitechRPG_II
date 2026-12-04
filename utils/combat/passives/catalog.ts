@@ -17,6 +17,9 @@ const auto = (rules: PassiveRule[], pending?: string): PassiveEntry => ({ mode: 
 const active = (activation: NonNullable<PassiveDef['activation']>, pending?: string): PassiveEntry => ({ mode: 'ativada', activation, ...(pending ? { pending } : {}) });
 
 const effect = (duration: AbilityEffect['duration'], description: string, modifiers: AbilityEffect['modifiers'] = [], extra: Pick<AbilityEffect, 'tick' | 'exclusive' | 'consume'> = {}): AbilityEffect => ({ duration, description, modifiers, ...extra });
+const rounds = (amount: number) => ({ unit: 'rodadas' as const, amount });
+const turns = (amount: number) => ({ unit: 'turnos' as const, amount });
+const COMBAT = { unit: 'combate' as const };
 
 // ─── Classe ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -45,6 +48,23 @@ add('class', 'Cura Interior', active({
     limits: [ { per: 'dia', max: 3 }, { per: 'combate', max: 1 } ],
     heal: { dice: '2d6' }
 }));
+add('class', 'Autoconsciência', auto([], 'Calma entra ao esquivar de um ataque; Fúria ao derrubar um alvo ou começar o turno abaixo de 50% do LP (uma vez até se curar); Divino depois de três entradas. O contra-ataque da Calma abre quando um ataque corpo a corpo é resolvido: usar arma leve de uma mão ou a magia permitida é do jogador.'));
+add('class', 'Reflexos', active({
+    execution: 'Bônus',
+    effect: effect(turns(1), 'Reflexos: +2 em Agilidade.', [ { kind: 'stat_bonus', target: 'test:agilidade', value: 2 } ]),
+    whenState: { state: 'calma', effect: effect(turns(1), 'Reflexos em Calma: +5 em Agilidade.', [ { kind: 'stat_bonus', target: 'test:agilidade', value: 5 } ]) }
+}, 'Dura até o próximo turno (o texto não diz).'));
+add('class', 'Meditação', active({
+    execution: 'Completa',
+    limits: [ { per: 'combate', max: 1 } ],
+    effect: effect(turns(3), 'Meditação: recupera 2d4 LP e 1d4 MP por turno; não se move nem ataca.', [ { kind: 'flag', target: 'no_movement' } ], { tick: { kind: 'heal', dice: '2d4' } })
+}, 'Não atacar é do jogador. A projeção da consciência (uma vez por dia) é narrativa. Passar um estado a quem se toca é pelo botão "Vínculos" do painel do mestre.'));
+add('class', 'Aura Efêmera', active({
+    limits: [ { per: 'dia', max: 1 } ],
+    area: { affects: 'allies' },
+    upkeep: { lp: 2 },
+    effect: effect(COMBAT, 'Aura efêmera: cura 3d4 por turno e +3 no acerto (+5 e +3d4 de dano com o dono em Fúria).', [ { kind: 'stat_bonus', target: 'hit', value: 3 } ], { tick: { kind: 'heal', dice: '3d4' } })
+}, 'Quem está no raio de 5m é você que marca. Encerrar a aura é tirar o efeito de custo e os dos aliados; ela acaba sozinha quando você cai.'));
 add('class', 'Força Vital', auto([
     { kind: 'weaponDamage', extra: { plus: 'currentLp' }, when: { lpAtMost: 20 } },
     { kind: 'spellEffect', spell: { attack: true }, extra: { plus: 'currentLp' }, when: { lpAtMost: 20 } }
@@ -288,9 +308,12 @@ add('subclass', 'Ritmo da Batalha', active({
 // ainda vai agir dura 2, senão sairia antes de valer.
 
 const SPELL_ELEMENTS = [ 'Fogo', 'Água', 'Ar', 'Terra', 'Eletricidade', 'Trevas', 'Luz', 'Não-Elemental', 'Sangue', 'Vácuo', 'Psíquico', 'Radiação', 'Explosão' ];
-const rounds = (amount: number) => ({ unit: 'rodadas' as const, amount });
-const turns = (amount: number) => ({ unit: 'turnos' as const, amount });
-const COMBAT = { unit: 'combate' as const };
+/** O que a Harmonia dá a quem está nela (o dono do estado e os aliados marcados) */
+export const harmonyModifiers = (): AbilityEffect['modifiers'] => [
+    { kind: 'damage_resistance', value: '100%', target: 'magico' },
+    { kind: 'stat_bonus', target: 'test:attr:des', value: 3 },
+    { kind: 'damage_dealt_bonus', value: '2d8', target: 'heal' }
+];
 /** Espíritos do Espiritista: no máximo dois ao mesmo tempo (Chamado dos Ancestrais) */
 const spirit = (template: string) => ({ template, group: { name: 'espirito', max: 2 } });
 
@@ -313,7 +336,12 @@ add('class', 'Anátema Elemental', active({
     limits: [ { per: 'dia', max: 5 } ],
     area: { affects: 'enemies', max: 1 },
     choices: SPELL_ELEMENTS.map(element => ({ id: normalizeSearchText(element), label: element, effect: effect(COMBAT, `Anátema Elemental: dano de ${element} dobrado.`, [ { kind: 'damage_vulnerability', value: '100%', element: element as CombatEffectElement } ]) }))
-}, 'A duração (o texto não diz) é o fim do combate. "Cura o atacante ao usá-lo" é do mestre: o texto não diz quanto.'));
+}, 'A duração (o texto não diz) é o fim do combate. "Cura o atacante ao usá-lo" fica com o mestre por enquanto (decisão do dono).'));
+add('class', 'Inverter Polaridades', active({
+    limits: [ { per: 'dia', max: 1 } ],
+    area: { affects: 'any', max: 1 },
+    effect: effect(turns(5), 'Polaridades invertidas: cura vira dano e dano vira cura.', [ { kind: 'flag', target: 'invert_vitals' } ])
+}, 'Vale só em combate, por 5 turnos (decisão do dono, por enquanto); "uma rodada ou uma hora" fica para implementar depois. O ajuste rápido de vida do mestre não é invertido.'));
 add('class', 'Recobro Maldito', active({
     limits: [ { per: 'dia', max: 3 } ],
     area: { affects: 'enemies', max: 3 },
@@ -336,7 +364,7 @@ add('class', 'Retaguarda', active({
 add('class', 'Vínculo Druídico', active({
     area: { affects: 'any', includeSelf: false, max: 3 },
     effect: effect(COMBAT, 'Vínculo druídico: o druida absorve até 10 de dano desta criatura (+1 MP por vez).')
-}, 'A absorção é do mestre (Dano e Cura do painel): o app não propaga dano.'));
+}, 'A absorção é do mestre, no botão "Vínculos" do painel (Transferir LP do druida à criatura), com o +1 MP à mão: o app não propaga dano.'));
 add('class', 'Fraternidade', active({
     limits: [ { per: 'dia', max: 3 } ],
     area: { affects: 'allies' },
@@ -353,7 +381,7 @@ add('class', 'Ataque Duplo', auto([ { kind: 'onResolve', on: 'miss', addPadrao: 
 add('class', 'Prejuízo', auto([
     { kind: 'critMargin', delta: -4, when: { targetDebuffed: true } },
     { kind: 'critMultiplier', value: 3, when: { stealthy: true } }
-], 'O ×3 só vale onde o crítico é multiplicador (magia e arma sem fórmula própria de crítico) e se soma ao ×2 geral do efeito Furtivo (a confirmar com o dono).'));
+], 'O ×3 só vale onde o crítico é multiplicador (magia e arma sem fórmula própria de crítico) e acumula com o ×2 do Furtivo do ladino na arma.'));
 
 // Comandante
 add('subclass', 'Liderar', active({
@@ -435,7 +463,7 @@ add('subclass', 'Legião Profana', active({
     cost: { mp: 10 },
     summon: { template: 'lacaio-morto-vivo', count: 6, effect: effect(turns(3), 'Lacaio: dura 3 turnos.', []) }
 }, 'Entram os 6 lacaios (o mestre tira os que não quiser). Quando a duração acaba o log avisa: tirar do combate e devolver 1d6 MP por lacaio restante são do mestre.'));
-add('subclass', 'Vínculo Obscuro', active({ area: { affects: 'allies' } }, 'Transferir 1d6 LP é no Dano e Cura do mestre; o reforço dos mortos-vivos também é dele.'));
+add('subclass', 'Vínculo Obscuro', active({ area: { affects: 'allies' } }, 'Transferir 1d6 LP é no botão "Vínculos" do painel do mestre; o reforço dos mortos-vivos é dele, à mão.'));
 
 // Espiritista
 add('subclass', 'Aliança Espectral', active({
@@ -461,7 +489,7 @@ add('subclass', 'Vínculo Doloroso', active({
     cost: { mp: 12 },
     area: { affects: 'enemies', max: 3 },
     effect: effect({ unit: 'rodadas', dice: '1d4' }, 'Elo sombrio: os outros vinculados sofrem 50% do dano deste como trevas.')
-}, 'A propagação do dano é do mestre (botão Dano): o app não propaga.'));
+}, 'A propagação do dano é do mestre, no botão "Vínculos" do painel (Propagar metade): o app não propaga sozinho.'));
 add('subclass', 'Ceifar a Essência', active({
     cost: { mp: 18 },
     limits: [ { per: 'dia', max: 1 } ],
@@ -480,7 +508,7 @@ add('subclass', 'Fraternidade', active({
     limits: [ { per: 'dia', max: 3 }, { per: 'combate', max: 1 } ],
     area: { affects: 'allies' },
     effect: effect(rounds(2), 'Fraternidade: +1 de dano; ao sofrer ataque, +3 LP e +2 MP.', [ { kind: 'damage_dealt_bonus', value: '1' } ])
-}, 'Os +3 LP e +2 MP ao sofrer ataque e doar até 25 LP são do mestre.'));
+}, 'Os +3 LP e +2 MP ao sofrer ataque são do mestre; doar até 25 LP é no botão "Vínculos" do painel dele.'));
 add('subclass', 'Animação', active({
     cost: { mp: 15 },
     summon: { template: 'magia-viva', labelled: true, effect: effect(rounds(2), 'Magia-viva: dura 2 rodadas.', []) },
@@ -493,7 +521,7 @@ add('subclass', 'Vanguarda', active({
     area: { affects: 'enemies' },
     damage: { dice: '5d8', type: 'Não-Elemental', kind: 'magico' }
 }, 'São os 5 orbes de um aliado fortalecido ou curado, somados num dano só em cada inimigo marcado; os elementos, mais aliados e o +1d4 deles são do mestre.'));
-add('subclass', 'Vínculo Florido', active({ area: { affects: 'allies', includeSelf: false, max: 1 } }, 'Transferir 1d6 LP e reviver o aliado que caiu são no Dano e Cura do mestre.'));
+add('subclass', 'Vínculo Florido', active({ area: { affects: 'allies', includeSelf: false, max: 1 } }, 'Transferir 1d6 LP é no botão "Vínculos" do painel do mestre; reviver o aliado que caiu é na Cura dele.'));
 add('subclass', 'Força da Vida', active({
     cost: { mp: 10 },
     limits: [ { per: 'combate', max: 1 } ],
@@ -503,6 +531,26 @@ add('subclass', 'Força da Vida', active({
 }, 'O dano e a cura vêm no começo do turno de cada um; a desvantagem nos ataques dos inimigos nesse turno, o +2d8 dos invocados e os +10 MP e LP do final são do mestre.'));
 
 // Protetor
+add('subclass', 'Ecos de Raiva', auto([], 'A Fúria vem no turno seguinte. Conta ataques resolvidos e o botão Dano; dano de efeito por turno e o ajuste rápido não contam.'));
+add('subclass', 'Impacto Devastador', auto([], 'O +1d20 sai no primeiro ataque com arma branca ao entrar em Fúria.'));
+add('subclass', 'Fúria Implacável', auto([], 'Abaixo de 50% do LP a Fúria não acaba até você se curar.'));
+add('subclass', 'Presença Tranquilizante', active({
+    requiresState: 'calma',
+    area: { affects: 'any' },
+    heal: { dice: '2d6', alliesOnly: true },
+    effect: effect(rounds(2), 'Presença tranquilizante: +2 em Agilidade e cura 1d4 LP por turno.', [ { kind: 'stat_bonus', target: 'test:agilidade', value: 2 } ], { tick: { kind: 'heal', dice: '1d4' } }),
+    enemyEffect: effect(rounds(2), 'Presença tranquilizante: desvantagem nos ataques e -2 nas resistências.', [
+        { kind: 'disadvantage', target: 'attack' },
+        { kind: 'stat_penalty', target: 'test:res fisica', value: 2 },
+        { kind: 'stat_penalty', target: 'test:res magica', value: 2 },
+        { kind: 'stat_penalty', target: 'test:res mental', value: 2 }
+    ])
+}, 'Aperte ao entrar em Calma e marque quem está no raio de 5m. A cura de 1d4 vem no começo do turno de cada aliado.'));
+add('subclass', 'Harmonia', active({
+    requiresState: 'harmonia',
+    area: { affects: 'allies', includeSelf: false },
+    effect: effect(rounds(2), 'Harmonia: imune a dano mágico, +3 em testes de Destreza e +2d8 nas curas.', harmonyModifiers())
+}, 'Você entra sozinho na terceira Calma seguida; aperte para marcar os aliados no raio de 10m. No fim, todos curam 3d8 e perdem as condições debilitantes. O +2d8 vale nas curas por magia e por habilidade; o botão Cura é do mestre.'));
 add('subclass', 'Aura Serena', active({
     area: { affects: 'allies' },
     effect: effect(COMBAT, 'Aura serena: +2 em RES Mental e cura 1 LP por turno.', [ { kind: 'stat_bonus', target: 'test:res mental', value: 2 } ], { tick: { kind: 'heal', dice: '1' } })
@@ -565,17 +613,11 @@ add('subclass', 'Fantasma da Traição', active({
 
 /** Por que cada habilidade que continua só em texto não foi automatizada */
 const OWNER_TEXT = 'Só texto por decisão do dono.';
-const MONK_BOOK = 'Estados do Monge: esperando o texto do livro.';
+const LATER = 'Só texto por enquanto (decisão do dono, 04/12/2026).';
 const textOnly: Array<[ PassiveSource, string, string ]> = [
     ...[ 'Afluência', 'Fazer Poção', 'Contato Astral' ].map((name): [ PassiveSource, string, string ] => [ 'class', name, OWNER_TEXT ]),
     ...[ 'Perspicácia', 'Caminho do Ermo', 'Espírito da Caçada', 'Mimetismo Feral' ].map((name): [ PassiveSource, string, string ] => [ 'subclass', name, OWNER_TEXT ]),
-    ...[ 'Autoconsciência', 'Reflexos', 'Meditação', 'Aura Efêmera' ].map((name): [ PassiveSource, string, string ] => [ 'class', name, MONK_BOOK ]),
-    ...[ 'Ecos de Raiva', 'Impacto Devastador', 'Fúria Implacável', 'Presença Tranquilizante', 'Harmonia' ].map((name): [ PassiveSource, string, string ] => [ 'subclass', name, MONK_BOOK ]),
-    [ 'class', 'Maldição', 'Pergunta pendente: o dano extra é "até +3d4" (quem escolhe?) e quanto LP e MP se recupera no fim.' ],
-    [ 'class', 'Inverter Polaridades', 'Pergunta pendente: a duração é "5 turnos, uma rodada ou uma hora".' ],
-    [ 'class', 'Preferência', 'Pergunta pendente: onde se guarda a escolha (elemento e categoria de arma) e o que é "usar a habilidade" com recarga de 2 dias.' ],
-    [ 'class', 'Sucessão', 'Pergunta pendente: o que conta como teste e quando os três "consecutivos" zeram.' ],
-    [ 'class', 'Cura Reveladora', 'Pergunta pendente: os +2 de acerto vão para quem curou ou para o aliado curado?' ]
+    ...[ 'Maldição', 'Preferência', 'Sucessão', 'Cura Reveladora' ].map((name): [ PassiveSource, string, string ] => [ 'class', name, LATER ])
 ];
 
 export const TEXT_ONLY_REASONS: ReadonlyMap<string, string> = new Map(textOnly.map(([ source, name, reason ]) => [ passiveKey(source, name), reason ]));

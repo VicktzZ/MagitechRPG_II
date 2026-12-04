@@ -4,8 +4,8 @@ import { passiveKey } from './catalog';
 import type { PassiveDef, PassiveRule } from './types';
 
 /**
- * Os **itens ORM** do catálogo (`constants/defaultItems.ts` e o `ORM Aprimorado` da linhagem Idólatra) como passivas derivadas do inventário: quem tem o item (quantidade maior
- * que zero) ganha as regras, e elas entram nas mesmas contas das habilidades (dano e cura da magia, teste e custo de MP, ação gasta). Nada é gravado. O item é reconhecido
+ * Os **itens ORM** do catálogo (`constants/defaultItems.ts` e o `ORM Aprimorado` da linhagem Idólatra) como passivas derivadas do inventário. Os ORMs **não se acumulam** (decisão do dono, 04/12/2026): vale só o
+ * **primeiro ORM com efeito na ordem do inventário** (quantidade maior que zero); ele ganha as regras, e elas entram nas mesmas contas das habilidades (dano e cura da magia, teste e custo de MP, ação gasta). Nada é gravado. O item é reconhecido
  * pelo **nome exato** (sem acento nem caixa); o app não tem "equipar", então estar no inventário basta. O nível de ORM é o `ORMLevel` da ficha.
  */
 
@@ -44,11 +44,7 @@ export const ORM_ITEMS: readonly OrmItemDef[] = [
         ],
         pending: 'A penalidade (−5 no teste e +2 MP) vale em toda magia fora da maestria da ficha, inclusive para quem não tem maestria.'
     },
-    {
-        name: 'ORMC',
-        rules: () => [ { kind: 'fullAsStandard' } ],
-        pending: '"Não pode ser acumulado com outros tipos de ORM": com outro ORM especial no inventário o ORMC não vale (leitura minha).'
-    },
+    { name: 'ORMC', rules: () => [ { kind: 'fullAsStandard' } ] },
     {
         name: 'AVORM',
         rules: () => [ { kind: 'secondCast' } ],
@@ -61,27 +57,28 @@ export const ORM_ITEMS: readonly OrmItemDef[] = [
     }
 ];
 
-/** Nomes dos itens ORM especiais que a ficha tem no inventário */
-export function ownedOrmItems(sheet: OrmSheet | null | undefined): OrmItemDef[] {
-    const owned = new Set(normalizeToArray<{ name?: unknown; quantity?: unknown } | null>(sheet?.inventory?.items)
-        .filter(item => item && (item.quantity === undefined || Number(item.quantity) > 0))
-        .map(item => normalizeSearchText(item?.name)));
-    return ORM_ITEMS.filter(item => owned.has(normalizeSearchText(item.name)));
+/** O ORM que vale: o primeiro item com efeito na ordem do inventário (o "ORM" básico não tem efeito, então não conta) */
+export function activeOrmItem(sheet: OrmSheet | null | undefined): OrmItemDef | undefined {
+    for (const item of normalizeToArray<{ name?: unknown; quantity?: unknown } | null>(sheet?.inventory?.items)) {
+        if (!item || (item.quantity !== undefined && !(Number(item.quantity) > 0))) continue;
+        const found = ORM_ITEMS.find(candidate => normalizeSearchText(candidate.name) === normalizeSearchText(item.name));
+        if (found) return found;
+    }
+    return undefined;
 }
 
-/** As passivas dos itens ORM da ficha */
+/** A passiva do ORM que vale (nenhuma, se o inventário não tem ORM com efeito) */
 export function ormPassives(sheet: OrmSheet | null | undefined): PassiveDef[] {
-    const items = ownedOrmItems(sheet);
+    const item = activeOrmItem(sheet);
+    if (!item) return [];
     const level = Math.max(0, Math.min(4, Math.floor(Number(sheet?.ORMLevel) || 0)));
 
-    return items
-        .filter(item => item.name !== 'ORMC' || items.length === 1)
-        .map(item => ({
-            key: passiveKey('item', item.name),
-            source: 'item' as const,
-            name: item.name,
-            mode: 'automatica' as const,
-            rules: item.rules(level),
-            ...(item.pending ? { pending: item.pending } : {})
-        }));
+    return [ {
+        key: passiveKey('item', item.name),
+        source: 'item' as const,
+        name: item.name,
+        mode: 'automatica' as const,
+        rules: item.rules(level),
+        ...(item.pending ? { pending: item.pending } : {})
+    } ];
 }
