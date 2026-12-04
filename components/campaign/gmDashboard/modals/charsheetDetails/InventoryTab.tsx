@@ -1,6 +1,14 @@
-import { Grid, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
-import { Delete } from '@mui/icons-material';
+'use client';
+
+import { Delete, InfoOutlined } from '@mui/icons-material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
 import type { Armor, Item, Weapon } from '@models';
+import { font } from '@themes/tokens';
+import { useState, type ReactElement } from 'react';
+import { armorPoints } from '../../../playerDashboard/inventory/inventoryList';
+import type { InventoryItemType } from '../../../playerDashboard/inventory/inventoryTypes';
+import { getItemTypeConfig } from '../../../playerDashboard/inventory/itemTypeConfig';
+import InventoryDetailsDialog, { type InventorySelection } from './InventoryDetailsDialog';
 import { normalizeToArray } from './normalizeToArray';
 import type { CharsheetTabProps } from './types';
 
@@ -8,138 +16,81 @@ interface InventoryTabProps extends CharsheetTabProps {
     weightUnit: string;
 }
 
-/** Aba "Inventário": armas, armaduras e itens da ficha */
-export default function InventoryTab({ charsheet, editedData, isEditing, updateNestedField, weightUnit }: InventoryTabProps) {
+/** A linha curta de cada item: o que antes eram as colunas da tabela */
+function summary(item: any, type: InventoryItemType, weightUnit: string): string {
+    const weight = item.weight || item.weight === 0 ? `${item.weight}${weightUnit ? ` ${weightUnit}` : ''}` : '';
+    const parts = {
+        weapon: [ item.effect?.value && `Dano ${item.effect.value}`, item.kind, item.categ ],
+        armor: [ `AP ${armorPoints(item)}`, item.kind, item.categ ],
+        item: [ item.kind, `x${item.quantity ?? 1}`, weight ]
+    }[type];
+    return parts.filter(Boolean).join(' · ');
+}
+
+/** Aba "Inventário": armas, armaduras e itens da ficha, cada um com o botão que abre todos os detalhes */
+export default function InventoryTab({ charsheet, editedData, isEditing, updateNestedField, weightUnit }: InventoryTabProps): ReactElement {
+    const [ selection, setSelection ] = useState<InventorySelection | null>(null);
+
+    const sections = [
+        { type: 'weapon' as const, path: 'inventory.weapons', list: normalizeToArray<Weapon>(editedData.inventory?.weapons || charsheet.inventory?.weapons) },
+        { type: 'armor' as const, path: 'inventory.armors', list: normalizeToArray<Armor>(editedData.inventory?.armors || charsheet.inventory?.armors) },
+        { type: 'item' as const, path: 'inventory.items', list: normalizeToArray<Item>(editedData.inventory?.items || charsheet.inventory?.items) }
+    ];
+
     return (
-        <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-                <Typography variant="subtitle1" gutterBottom>Armas ({normalizeToArray<Weapon>(editedData.inventory?.weapons || charsheet.inventory?.weapons).length})</Typography>
-                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300, overflow: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Nome</TableCell>
-                                <TableCell>Dano</TableCell>
-                                <TableCell>Tipo</TableCell>
-                                <TableCell>Categoria</TableCell>
-                                {isEditing && <TableCell>Ações</TableCell>}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {normalizeToArray<Weapon>(editedData.inventory?.weapons || charsheet.inventory?.weapons).map((weapon, index) => (
-                                <TableRow key={index}>
-                                    <TableCell>{weapon.name}</TableCell>
-                                    <TableCell>{weapon.effect?.value || '-'}</TableCell>
-                                    <TableCell>{weapon.kind}</TableCell>
-                                    <TableCell>{weapon.categ}</TableCell>
-                                    {isEditing && (
-                                        <TableCell>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {sections.map(({ type, path, list }) => {
+                const config = getItemTypeConfig(type);
+                return (
+                    <Box key={type} component="section">
+                        <Typography variant="subtitle1" component="h3" gutterBottom>{config.plural} ({list.length})</Typography>
+                        {list.length === 0 && <Typography variant="body2" color="text.secondary">Nada aqui.</Typography>}
+                        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                            {list.map((item: any, index) => (
+                                <Box
+                                    component="li"
+                                    key={index}
+                                    data-testid="gm-inventory-item"
+                                    sx={{
+                                        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, px: 1.5, py: 1,
+                                        bgcolor: 'background.raised', border: '1px solid', borderColor: 'divider',
+                                        borderLeft: '3px solid', borderLeftColor: config.color, borderRadius: 2
+                                    }}
+                                >
+                                    <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
+                                        <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{item.name}</Typography>
+                                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontFamily: font.mono, overflowWrap: 'anywhere' }}>
+                                            {summary(item, type, weightUnit)}
+                                        </Typography>
+                                    </Box>
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+                                        <Button
+                                            size="small"
+                                            color="secondary"
+                                            startIcon={<InfoOutlined fontSize="small" />}
+                                            aria-label={`Detalhes de ${item.name}`}
+                                            onClick={() => setSelection({ item, type })}
+                                        >
+                                            Detalhes
+                                        </Button>
+                                        {isEditing && (
                                             <IconButton
                                                 size="small"
                                                 color="error"
-                                                onClick={() => {
-                                                    const currentWeapons = normalizeToArray<Weapon>(editedData.inventory?.weapons || charsheet.inventory?.weapons);
-                                                    const newWeapons = [ ...currentWeapons ];
-                                                    newWeapons.splice(index, 1);
-                                                    updateNestedField('inventory.weapons', newWeapons);
-                                                }}
+                                                aria-label={`Excluir ${item.name}`}
+                                                onClick={() => updateNestedField(path, (list as unknown[]).filter((_, position) => position !== index))}
                                             >
                                                 <Delete fontSize="small" />
                                             </IconButton>
-                                        </TableCell>
-                                    )}
-                                </TableRow>
+                                        )}
+                                    </Box>
+                                </Box>
                             ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-                <Typography variant="subtitle1" gutterBottom>Armaduras ({normalizeToArray<Armor>(editedData.inventory?.armors || charsheet.inventory?.armors).length})</Typography>
-                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300, overflow: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Nome</TableCell>
-                                <TableCell>Defesa</TableCell>
-                                <TableCell>Tipo</TableCell>
-                                <TableCell>Categoria</TableCell>
-                                {isEditing && <TableCell>Ações</TableCell>}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {normalizeToArray<Armor>(editedData.inventory?.armors || charsheet.inventory?.armors).map((armor, index) => (
-                                <TableRow key={index}>
-                                    <TableCell>{armor.name}</TableCell>
-                                    <TableCell>{armor.value}</TableCell>
-                                    <TableCell>{armor.kind}</TableCell>
-                                    <TableCell>{armor.categ}</TableCell>
-                                    {isEditing && (
-                                        <TableCell>
-                                            <IconButton
-                                                size="small"
-                                                color="error"
-                                                onClick={() => {
-                                                    const currentArmors = normalizeToArray<Armor>(editedData.inventory?.armors || charsheet.inventory?.armors);
-                                                    const newArmors = [ ...currentArmors ];
-                                                    newArmors.splice(index, 1);
-                                                    updateNestedField('inventory.armors', newArmors);
-                                                }}
-                                            >
-                                                <Delete fontSize="small" />
-                                            </IconButton>
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-            </Grid>
-
-            <Grid item xs={12}>
-                <Typography variant="subtitle1" gutterBottom>Itens ({normalizeToArray<Item>(editedData.inventory?.items || charsheet.inventory?.items).length})</Typography>
-                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300, overflow: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Nome</TableCell>
-                                <TableCell>Tipo</TableCell>
-                                <TableCell>Quantidade</TableCell>
-                                <TableCell>Peso</TableCell>
-                                {isEditing && <TableCell>Ações</TableCell>}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {normalizeToArray<Item>(editedData.inventory?.items || charsheet.inventory?.items).map((item, index) => (
-                                <TableRow key={index}>
-                                    <TableCell>{item.name}</TableCell>
-                                    <TableCell>{item.kind}</TableCell>
-                                    <TableCell>{item.quantity ?? 1}</TableCell>
-                                    <TableCell>{item.weight}{weightUnit ? ` ${weightUnit}` : ''}</TableCell>
-                                    {isEditing && (
-                                        <TableCell>
-                                            <IconButton
-                                                size="small"
-                                                color="error"
-                                                onClick={() => {
-                                                    const currentItems = normalizeToArray<Item>(editedData.inventory?.items || charsheet.inventory?.items);
-                                                    const newItems = [ ...currentItems ];
-                                                    newItems.splice(index, 1);
-                                                    updateNestedField('inventory.items', newItems);
-                                                }}
-                                            >
-                                                <Delete fontSize="small" />
-                                            </IconButton>
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-            </Grid>
-        </Grid>
+                        </Box>
+                    </Box>
+                );
+            })}
+            <InventoryDetailsDialog selection={selection} weightUnit={weightUnit} onClose={() => setSelection(null)} />
+        </Box>
     );
 }
