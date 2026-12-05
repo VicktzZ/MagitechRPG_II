@@ -201,7 +201,7 @@ export default function ActionsSection(): ReactElement | null {
         else if (tile.execution) void activateItem(tile.item, tile.execution, tile.category === 'attack' ? target?.name : undefined);
     };
 
-    /** Dano e Crítico da arma que já acertou e espera o dano; Efetuar da magia conjurada com sucesso */
+    /** Dano e Crítico da arma que já acertou e espera o dano; Conjurar da magia e Efetuar quando conjurada com sucesso */
     const extrasOf = (tile: ActionTile): ReactElement | undefined => {
         if (tile.kind === 'weapon') {
             const awaitingDamage = Boolean(findAwaitingDamage(combat.pendingAttacks, me.id, tile.weapon.name, 'weapon'));
@@ -250,21 +250,37 @@ export default function ActionsSection(): ReactElement | null {
         }
         if (tile.kind === 'spell') {
             const stage = casting.pendingEffects[spellKey(tile.spell)];
-            if (stage) {
-                return (
+            // Mesmo caminho do clique no quadrado (escolha de estágio, desconjurar sustentada), com botão à vista ao lado do Efetuar
+            const { state, hint, active } = describe(tile);
+            return (
+                <>
                     <Button
                         size="small"
                         variant="outlined"
-                        color="primary"
-                        disabled={casting.effectingSpellId === spellKey(tile.spell)}
-                        onClick={() => { void casting.effectSpell(tile.spell, stage); }}
-                        aria-label={`Efetuar ${tile.spell.name}`}
+                        color="secondary"
+                        title={hint}
+                        disabled={state !== 'ready'}
+                        onClick={(event) => { castFromTile(tile.spell, event.currentTarget); }}
+                        aria-label={`${active ? 'Desconjurar' : 'Conjurar'} ${tile.spell.name}`}
                         sx={{ textTransform: 'none', minWidth: 0, px: 1 }}
                     >
-                        Efetuar
+                        {active ? 'Desconjurar' : 'Conjurar'}
                     </Button>
-                );
-            }
+                    {stage && (
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            disabled={casting.effectingSpellId === spellKey(tile.spell)}
+                            onClick={() => { void casting.effectSpell(tile.spell, stage); }}
+                            aria-label={`Efetuar ${tile.spell.name}`}
+                            sx={{ textTransform: 'none', minWidth: 0, px: 1 }}
+                        >
+                            Efetuar
+                        </Button>
+                    )}
+                </>
+            );
         }
         return undefined;
     };

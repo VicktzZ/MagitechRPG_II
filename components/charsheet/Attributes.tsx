@@ -571,10 +571,11 @@ function Attributes(): ReactElement {
                                                         level: getValues('level'),
                                                         ORMLevel: getValues('ORMLevel'),
                                                         attributes: { foc },
-                                                        mpLimit: getValues('mpLimit')
+                                                        mpLimit: getValues('mpLimit'),
+                                                        class: getValues('class')
                                                     })}
                                                 </Typography>
-                                                <Tooltip title="⌈(Nível + Foco) ÷ 2⌉ + Nível de ORM (+ bônus de perks)">
+                                                <Tooltip title="⌈(Nível + Foco) × peso da classe⌉ + Nível de ORM (+ bônus de perks)">
                                                     <InfoOutlined fontSize="inherit" sx={{ ml: 0.5, opacity: 0.6, fontSize: '0.875rem' }} />
                                                 </Tooltip>
                                             </Box>

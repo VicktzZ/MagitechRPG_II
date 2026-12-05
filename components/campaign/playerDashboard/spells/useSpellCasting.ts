@@ -6,7 +6,8 @@ import { MessageType } from '@enums'
 import { usePendingSpellEffects } from '@hooks/usePendingSpellEffects'
 import { Message } from '@models'
 import type { SpellDTO } from '@models/dtos'
-import { campaignService } from '@services'
+import { campaignService, charsheetService } from '@services'
+import { nextTestNote } from '@utils/nextTest'
 import { postCampaignStats } from '@utils/campaignStatsClient'
 import { combatantBudget } from '@utils/combat/actionBudgets'
 import { executionSlot } from '@utils/combat/engine/actionBudget'
@@ -319,6 +320,7 @@ export function useSpellCastingState(): SpellCasting {
             // Magia Instável: o dado do caos sorteia o elemento do dano
             const rolledTables = plan.tables.map(table => ({ source: table.source, result: table.results[Math.floor(Math.random() * table.results.length)]! }))
             const chaos = rolledTables.find(entry => !entry.result.includes(' ou '))?.result.toUpperCase()
+            const next = await charsheetService.claimNextTest(charsheet, 'Magia')
             const test = rollSpellTest(charsheet, {
                 extraDice: (effects?.advantages ?? 0) + spellDice.advantages + fromPassives.advantages,
                 lessDice: (effects?.disadvantages ?? 0) + spellDice.disadvantages,
@@ -330,9 +332,10 @@ export function useSpellCastingState(): SpellCasting {
                     ...(marginCut?.fromPassives.notes ?? []),
                     ...(marginCut?.fromEffects.notes ?? []),
                     ...plan.notes,
-                    ...rolledTables.map(entry => `${entry.source}: ${entry.result}`)
+                    ...rolledTables.map(entry => `${entry.source}: ${entry.result}`),
+                    ...(next ? [ nextTestNote(next) ] : [])
                 ],
-                flatBonus: fromPassives.flat + fromAbilities.flat,
+                flatBonus: fromPassives.flat + fromAbilities.flat + next,
                 bonusDice: plan.testDice,
                 critMargin: critMargin(
                     20,

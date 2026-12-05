@@ -2,7 +2,7 @@
 
 import { useCampaignContext } from '@contexts';
 import type { Charsheet } from '@models/entities';
-import { campaignService } from '@services';
+import { campaignService, charsheetService } from '@services';
 import { buildAttackProposal, type AttackProposal, type ProposalChoice, type ProposalTarget } from '@utils/combat/attackProposal';
 import { attackSurprise, stealthDiceAlreadyRolled, type AttackSurprise } from '@utils/combat/awareness';
 import { rollCreatureExpertise } from '@utils/combat/creatureRoll';
@@ -15,7 +15,7 @@ import type { DamageKind } from '@utils/combat/engine/types';
 import { defenseSkillFor, describeDefense, type PendingAttackData } from '@utils/combat/pendingAttacks';
 import { findBaseCreature } from '@utils/combatCreatureLookup';
 import { errorMessage } from '@utils/errors';
-import { planSheetRoll, rollSheetPlan } from '@utils/sheetRoll';
+import { planSheetRoll, rollSheetPlan, withNextTest } from '@utils/sheetRoll';
 import { useSnackbar } from 'notistack';
 import { useMemo, useState } from 'react';
 
@@ -177,14 +177,17 @@ export function useAttackResolution(attack: PendingAttackData): AttackResolution
             return;
         }
 
-        const plan = planSheetRoll(sheet, skill, rpgSystem, effects);
-        if (!plan) {
+        const base = planSheetRoll(sheet, skill, rpgSystem, effects);
+        if (!base) {
             enqueueSnackbar(`Não deu para rolar ${skill} pela ficha. Digite o total.`, { variant: 'warning' });
             return;
         }
-        const result = rollSheetPlan(plan);
-        setTotalOverride(String(result.total));
-        setRollTextOverride(describeRoll(skill, result.rolls, result.used, plan.bonus, result.total, plan.notes));
+        void charsheetService.claimNextTest(sheet, skill ?? '').then(amount => {
+            const plan = withNextTest(base, amount);
+            const result = rollSheetPlan(plan);
+            setTotalOverride(String(result.total));
+            setRollTextOverride(describeRoll(skill, result.rolls, result.used, plan.bonus, result.total, plan.notes));
+        });
     };
 
     const confirm = async (): Promise<void> => {

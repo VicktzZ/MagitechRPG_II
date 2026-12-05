@@ -1,3 +1,4 @@
+import { parseNextTest, takeNextTest } from '../nextTest';
 import { parseReductionRequest, planReductions } from '../tempReductions';
 import { applyOverVital } from '../vitals';
 
@@ -64,5 +65,21 @@ describe('buffs', () => {
         expect(applyOverVital(10, 40, 5)).toBe(45);
         expect(applyOverVital(45, 40, 0)).toBe(40);
         expect(applyOverVital(10, 40, 0)).toBe(10);
+    });
+});
+
+describe('próximo teste', () => {
+    const marked = { nextTest: { all: 1, expertises: { Luta: -3, Magia: 2 } } };
+
+    it('o teste leva o geral mais o da perícia e o resto continua esperando', () => {
+        expect(takeNextTest(marked, 'Luta')).toEqual({ amount: -2, rest: { expertises: { Magia: 2 } } });
+        expect(takeNextTest(marked, '')).toEqual({ amount: 1, rest: { expertises: { Luta: -3, Magia: 2 } } });
+        expect(takeNextTest({}, 'Luta')).toEqual({ amount: 0, rest: {} });
+    });
+
+    it('recusa pedido fora do formato e tira zeros', () => {
+        expect(parseNextTest({ all: 0, expertises: { Luta: 2, Foco: 0 } })).toEqual({ expertises: { Luta: 2 } });
+        expect(parseNextTest({ all: 1.5 })).toBeNull();
+        expect(parseNextTest({ maxLp: 1 })).toBeNull();
     });
 });

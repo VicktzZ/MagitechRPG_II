@@ -30,7 +30,7 @@ export default function UnseenList(): ReactElement | null {
     };
 
     const testPerception = async (entry: UnseenData, dt: number): Promise<void> => {
-        const result = rollPerception(entry.observerId, dt);
+        const result = await rollPerception(entry.observerId, dt);
         if (!result) {
             enqueueSnackbar(`Não deu para rolar Percepção por ${entry.observerName}. Revele na mão se ele notou.`, { variant: 'warning' });
             return;

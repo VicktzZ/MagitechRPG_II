@@ -3,7 +3,7 @@ import { useCampaignContext, useCampaignCurrentCharsheetContext } from '@context
 import { useChatContext } from '@contexts/chatContext';
 import { MessageType } from '@enums';
 import { Message, type Weapon } from '@models';
-import { campaignService } from '@services';
+import { campaignService, charsheetService } from '@services';
 import { asRequestError } from '@utils/errors';
 import {
     rollWeaponHit,
@@ -13,6 +13,8 @@ import {
     buildDamageErrorText
 } from '@utils/combat/weaponRoller';
 import { critMultiplier } from '@utils/combat/critical';
+import { hitExpertiseKey } from '@utils/combat/hitTest';
+import { nextTestNote } from '@utils/nextTest';
 import { combatantAttackDice } from '@utils/combat/environment';
 import { findAwaitingDamage } from '@utils/combat/pendingAttacks';
 import { hasRogueStealth } from '@utils/combat/stealth';
@@ -92,17 +94,19 @@ export function useWeaponRolls() {
         const marginCut = { fromPassives: critMarginReduction(passives, contextFor(targeting.targetId), 'weapon'), fromEffects: effectCritMarginReduction(myEffects) };
         const hitBonus = effectHitBonus(myEffects);
         const counterBonus = counter?.hitBonus ?? 0;
+        const next = await charsheetService.claimNextTest(charsheet, hitExpertiseKey(weapon.hit, weapon.hitExpertise));
         const hit = rollWeaponHit(weapon, charsheet, {
             stealth: hasRogueStealth(campaign?.session?.combat, charsheet),
             effects,
             flatBonus: {
-                flat: hitBonus.flat + counterBonus,
+                flat: hitBonus.flat + counterBonus + next,
                 notes: [
                     ...hitBonus.notes,
                     ...(counter && counterBonus !== 0 ? [ `${counter.source}: ${counterBonus > 0 ? '+' : '−'}${Math.abs(counterBonus)} no acerto` ] : []),
                     ...marginCut.fromPassives.notes,
                     ...marginCut.fromEffects.notes,
-                    ...(light ? [ 'ataque leve (ação Bônus)' ] : [])
+                    ...(light ? [ 'ataque leve (ação Bônus)' ] : []),
+                    ...(next ? [ nextTestNote(next) ] : [])
                 ]
             },
             critMarginReduction: marginCut.fromPassives.reduction + marginCut.fromEffects.reduction

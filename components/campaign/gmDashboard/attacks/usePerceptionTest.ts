@@ -6,7 +6,8 @@ import { rollCreatureExpertise } from '@utils/combat/creatureRoll';
 import { PERCEPTION_EXPERTISE } from '@utils/combat/awareness';
 import { effectDice } from '@utils/combat/effectDice';
 import { findBaseCreature } from '@utils/combatCreatureLookup';
-import { planSheetRoll, rollSheetPlan } from '@utils/sheetRoll';
+import { planSheetRoll, rollSheetPlan, withNextTest } from '@utils/sheetRoll';
+import { charsheetService } from '@services';
 import { describeRoll } from './useAttackResolution';
 
 export interface PerceptionResult {
@@ -21,10 +22,10 @@ export interface PerceptionResult {
  * O teste de Percepção que o mestre rola pelo observador para notar um escondido. Rola no painel, sem mandar ao chat (o chat revelaria quem se esconde de quem).
  * Cada tipo de ficha segue a regra dele: o jogador, a do botão da perícia na ficha (`planSheetRoll`); a criatura, a regra da criatura (`⌊atributo/5⌋` d20).
  */
-export function usePerceptionTest(): (observerId: string, dt: number) => PerceptionResult | null {
+export function usePerceptionTest(): (observerId: string, dt: number) => Promise<PerceptionResult | null> {
     const { campaign, charsheets, rpgSystem } = useCampaignContext();
 
-    return (observerId, dt) => {
+    return async (observerId, dt) => {
         const observer = campaign.session?.combat?.combatants?.find(candidate => candidate.id === observerId);
         if (!observer) return null;
 
@@ -43,8 +44,9 @@ export function usePerceptionTest(): (observerId: string, dt: number) => Percept
         }
 
         const sheet = charsheets.find((candidate: Charsheet) => candidate.id === observer.id) ?? null;
-        const plan = planSheetRoll(sheet, PERCEPTION_EXPERTISE, rpgSystem, effects);
-        if (!plan) return null;
+        const base = planSheetRoll(sheet, PERCEPTION_EXPERTISE, rpgSystem, effects);
+        if (!base) return null;
+        const plan = withNextTest(base, await charsheetService.claimNextTest(sheet, PERCEPTION_EXPERTISE));
         const result = rollSheetPlan(plan);
         return {
             total: result.total,
