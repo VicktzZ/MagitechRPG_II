@@ -21,6 +21,6 @@ module.exports = {
     moduleNameMapper: {
         "^@/(.*)$": "<rootDir>/$1",
         // aliases do tsconfig ("@*": ["./*"]) que o jest não resolve sozinho
-        "^@(components|themes|constants|enums|models|utils|hooks|contexts|layout|public|features|services|schemas|repositories|lib)(/(.*))?$": "<rootDir>/$1/$3"
+        "^@(app|components|themes|constants|enums|models|utils|hooks|contexts|layout|public|features|services|schemas|repositories|lib)(/(.*))?$": "<rootDir>/$1/$3"
     }
 };

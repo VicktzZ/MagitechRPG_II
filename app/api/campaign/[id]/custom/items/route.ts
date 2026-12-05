@@ -3,14 +3,13 @@ import { campaignRepository } from '@repositories';
 import { triggerPusher } from '@utils/pusher';
 import { isCustomItemType, validateCustomItem } from '@utils/customItem';
 import { v4 as uuidv4 } from 'uuid';
-import { assertMaxLength, badRequest, handleRouteError, readJsonBody, requireCampaignGM, requireUser, TEXT_LIMITS } from '@utils/api';
+import { assertMaxLength, badRequest, handleRouteError, readJsonBody, requireCampaignGMOrApiKey, TEXT_LIMITS } from '@utils/api';
 
 export async function POST(req: Request, { params }: { params: { id: string } }): Promise<Response> {
     try {
         const { id } = params;
-        const user = await requireUser();
-        // Itens customizados da campanha são criados pelo mestre
-        const { campaign } = await requireCampaignGM(id, user);
+        // Itens customizados da campanha são criados pelo mestre (ou automação com API key interna, ex.: MCP)
+        const { campaign } = await requireCampaignGMOrApiKey(id, req);
 
         const body: { type?: unknown; item?: unknown } = await readJsonBody(req);
         const { type, item } = body;
