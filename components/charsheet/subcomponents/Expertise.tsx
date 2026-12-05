@@ -22,6 +22,7 @@ import type { Charsheet } from '@models/entities';
 import { color as colorToken } from '@themes/tokens';
 import { classColor } from '@constants';
 import { sheetExpertisePenalty } from '@utils/combat/sheetOverweight';
+import { charsheetService } from '@services';
 
 /** "+3", "+0" e "-2": o sinal vem do número (valor negativo de traço negativo não vira "+-2") */
 const signedValue = (value: number): string => (value < 0 ? String(value) : `+${value}`);
@@ -58,6 +59,8 @@ export default function Expertise({
     const theme = useTheme();
     const matches = useMediaQuery(theme.breakpoints.down('md'));
     const [ open, setOpen ] = useState<boolean>(false);
+    /** Buff ou debuff que o mestre deixou para o próximo teste, pego ao abrir esta rolagem */
+    const [ nextBonus, setNextBonus ] = useState(0);
     const { getValues } = useFormContext<Charsheet>();
 
     const determinateColor = useCallback((): string => {
@@ -86,7 +89,8 @@ export default function Expertise({
 
     const handleClick = useCallback((): void => {
         if (!edit?.isEditing) {
-            setOpen(true);
+            // A página da ficha pode estar velha: pergunta sempre ao servidor (ficha em criação não tem id e não pede nada)
+            void charsheetService.claimNextTest(getValues(), String(name), true).then(amount => { setNextBonus(amount); setOpen(true); });
         } else if (onClick) {
             const newValue = expertise.value + edit.value;
             // Permite incrementar pontos em perícias negativas e respeita os limites máximos
@@ -96,7 +100,7 @@ export default function Expertise({
                 onClick(newValue);
             }
         }
-    }, [ edit, expertise.value, onClick, getValues ]);
+    }, [ edit, expertise.value, onClick, getValues, name ]);
 
     const getEditPreview = useCallback((): number => {
         if (!edit?.isEditing) return expertise.value;
@@ -363,7 +367,8 @@ export default function Expertise({
                     bonus={[
                         expertise.value,
                         ...(customInfluence && customInfluence.bonus > 0 ? [ customInfluence.bonus ] : []),
-                        ...(overweightPenalty < 0 ? [ overweightPenalty ] : [])
+                        ...(overweightPenalty < 0 ? [ overweightPenalty ] : []),
+                        ...(nextBonus ? [ nextBonus ] : [])
                     ]}
                     isDisadvantage={isDisadvantage}
                     isAdvantage={isAdvantage}

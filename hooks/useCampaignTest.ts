@@ -126,7 +126,7 @@ export function useCampaignTest({ notify, sendMessage }: UseCampaignTestOptions)
             const { response } = await campaignService.respondTest(campaign.id, {
                 requestId: request.id,
                 rolls: rollDice(dice),
-                bonus,
+                bonus: bonus + await charsheetService.claimNextTest(charsheet as { id?: string } | null | undefined, request.expertise ?? ''),
                 ...(keep === 'lowest' ? { keep } : {})
             });
 

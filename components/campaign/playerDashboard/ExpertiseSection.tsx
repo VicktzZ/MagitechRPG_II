@@ -44,6 +44,8 @@ import type { RPGSystem, SystemAttribute } from '@models/entities';
 import { adjustDice, combatantEffects, effectDice, expertiseScope, keptDie } from '@utils/combat/effectDice';
 import { expertiseOverweightPenalty } from '@utils/combat/engine/overweight';
 import { sheetOverweight } from '@utils/combat/sheetOverweight';
+import { charsheetService } from '@services';
+import { nextTestNote } from '@utils/nextTest';
 import { filterAndSortExpertises, type ExpertiseSort } from '@utils/expertiseList';
 import { matchesSearch } from '@utils/searchText';
 import { scrollToId } from '../search/navCommands';
@@ -201,7 +203,8 @@ export default function ExpertiseSection(): ReactElement {
         // O Sobrepeso entra no modificador da rolagem (a perícia na ficha continua com o valor dela)
         // Efeitos do combate: vantagens e desvantagens (Percepção, Furtividade) e o valor que habilidades somam ao teste (Aura Serena, Esforço)
         const effects = effectDice(combatantEffects(campaign?.session?.combat, charsheet.id), expertiseScope(entry.label), entry.label)
-        const expertiseValue = entry.value + entry.penalty + (effects.flat ?? 0)
+        const next = await charsheetService.claimNextTest(charsheet, entry.label)
+        const expertiseValue = entry.value + entry.penalty + (effects.flat ?? 0) + next
 
         // Regra única de d20: o modificador do atributo padrão da perícia + 1; negativo rola 2 e vale o menor
         const attrKey = (entry.defaultAttribute ?? '') as keyof typeof charsheet.mods.attributes
@@ -226,7 +229,7 @@ export default function ExpertiseSection(): ReactElement {
             `${rolls.join(', ')}: ${roll}` :
             `${roll}`
 
-        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...effects.notes ]
+        const remarks = [ ...(keep === 'lowest' ? [ 'desvantagem' ] : []), ...effects.notes, ...(next ? [ nextTestNote(next) ] : []) ]
         const name = `${entry.label.toUpperCase()}${remarks.length > 0 ? ` (${remarks.join('; ')})` : ''}`
         const text = `🎲 ${name} - ${dice}d20${expertiseValue >= 0 ? '+' : ''}${expertiseValue}: [${rollPart}] = ${total}`
         

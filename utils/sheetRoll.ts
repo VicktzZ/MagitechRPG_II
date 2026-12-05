@@ -1,6 +1,7 @@
 import type { RPGSystem } from '@models/entities';
 import { MAX_TEST_DICE, rollD20, type TestCharsheet } from './campaignTest';
 import { d20Pool } from './d20Rule';
+import { nextTestNote } from './nextTest';
 import { adjustDice, type EffectDice } from './combat/effectDice';
 import { sheetExpertisePenalty } from './combat/sheetOverweight';
 import { computeAttributeInfluence, findSystemAttribute } from './systemLookups';
@@ -76,6 +77,11 @@ export function planSheetRoll(
 
     // A regra única de d20 (`d20Rule.ts`): mod + 1 d20 e vale o maior; mod negativo rola 2 e vale o menor
     return withEffects({ ...d20Pool(attributeMod), bonus }, effects);
+}
+
+/** Soma ao plano o bônus do próximo teste (`nextTest.ts`), dizendo de onde veio */
+export function withNextTest(plan: SheetRollPlan, amount: number): SheetRollPlan {
+    return amount ? { ...plan, bonus: plan.bonus + amount, notes: [ ...(plan.notes ?? []), nextTestNote(amount) ] } : plan;
 }
 
 /** Rola os d20 do plano e aplica a regra de qual vale */
