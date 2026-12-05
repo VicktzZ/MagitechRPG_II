@@ -1,4 +1,5 @@
 import type { Skill } from '@models';
+import { matchesSearch } from '@utils/searchText';
 import { normalizeToArray } from './normalizeToArray';
 
 export type SkillListKey = 'class' | 'subclass' | 'bonus' | 'lineage' | 'race' | 'powers';
@@ -42,6 +43,10 @@ export function collectSkills(edited: SkillLists, saved: SkillLists): SkillEntry
             .filter(entry => entry.skill)
     );
 }
+
+/** Busca no nome, na descrição e na origem, sem acento nem caixa; vazia traz tudo */
+export const searchSkills = (entries: readonly SkillEntry[], query: string): SkillEntry[] =>
+    entries.filter(({ skill }) => matchesSearch(`${skill.name} ${skill.description ?? ''} ${skill.origin ?? ''}`, query));
 
 export const skillsOfTab = (entries: readonly SkillEntry[], tab: SkillTabKey): SkillEntry[] =>
     entries.filter(entry => tab === 'all' || entry.list === tab);
