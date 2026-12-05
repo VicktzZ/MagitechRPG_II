@@ -9,7 +9,7 @@ import useNumbersWithSpaces from '@hooks/useNumbersWithSpace';
 import { sheetCargo } from '@utils/cargo';
 import { getEvolutionPoints } from '@utils/spellStages';
 import type { SheetMetrics } from '@utils/charsheetMetrics';
-import type { VitalKey } from '@utils/vitals';
+import type { VitalDeltas, VitalKey } from '@utils/vitals';
 import type { ReactElement, ReactNode } from 'react';
 import { useCharsheetPointsView } from '../useCharsheetPointsView';
 import SheetMetricsView from '../SheetMetricsView';
@@ -17,6 +17,7 @@ import EffectStatsNotice from '../../EffectStatsNotice';
 import TempReductionsNotice from '../../TempReductionsNotice';
 import { ownedPassives, withPassiveEffects } from '@utils/combat/passives';
 import { hasStealthEffect } from '@utils/combat/stealth';
+import OverVitalsPanel from './OverVitalsPanel';
 import VitalsPanel from './VitalsPanel';
 import { charsheetVitalRows } from './vitalRows';
 import { SHEET_WINDOW_KINDS, WINDOW_KIND_LABEL, type SheetWindowKind } from './windowKinds';
@@ -74,6 +75,8 @@ interface SummaryViewProps {
     onOpenSection: (kind: SheetWindowKind) => void;
     /** Dano ou cura rápidos: variação (negativa = dano ou gasto) de um ponto vital */
     onAdjustVital: (key: VitalKey, delta: number) => void;
+    /** Define Sobrecura, Sobremana e Sobrescudo (pontos acima do máximo) */
+    onSetOver?: (over: VitalDeltas) => void;
     actions: SummaryActions;
 }
 
@@ -81,7 +84,7 @@ interface SummaryViewProps {
  * Resumo de uma ficha para o mestre: quem é, pontos vitais (com dano e cura rápidos), atributos, bolsa e pontos para
  * gastar, mais as ações do jogador e os atalhos para as seções. O resto é só leitura; cada seção se edita na própria janela.
  */
-export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution, onOpenSection, onAdjustVital, actions }: SummaryViewProps): ReactElement {
+export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution, onOpenSection, onAdjustVital, onSetOver, actions }: SummaryViewProps): ReactElement {
     const view = useCharsheetPointsView(charsheet);
     const spacedMoney = useNumbersWithSpaces();
 
@@ -120,6 +123,10 @@ export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution
 
             {vitalRows.length > 0 && (
                 <VitalsPanel charsheetName={charsheet.name} rows={vitalRows} onAdjust={onAdjustVital} />
+            )}
+
+            {vitalRows.length > 0 && onSetOver && (
+                <OverVitalsPanel charsheetName={charsheet.name} rows={vitalRows} onSet={onSetOver} />
             )}
 
             <SheetMetricsView metrics={metrics} />
@@ -215,7 +222,7 @@ export function SummaryView({ charsheet, inTurn, effects, metrics, showEvolution
                         <Button variant="outlined" size="small" onClick={actions.onGrantEvolution}>Conceder ponto de evolução</Button>
                     )}
                     {actions.onReduce && (
-                        <Button variant="outlined" size="small" onClick={actions.onReduce}>Redução temporária</Button>
+                        <Button variant="outlined" size="small" onClick={actions.onReduce}>Buff ou Debuff</Button>
                     )}
                     <Button variant="outlined" size="small" onClick={actions.onNotify}>Enviar notificação</Button>
                     <Button variant="outlined" size="small" color="error" onClick={actions.onRemove}>Remover da campanha</Button>

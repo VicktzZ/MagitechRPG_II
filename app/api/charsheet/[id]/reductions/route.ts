@@ -6,15 +6,15 @@ import { parseReductionRequest, planReductions, type TempReductions } from '@uti
 /**
  * POST /api/charsheet/[id]/reductions — body: { maxLp?: 10, maxMp?: 0, maxAp?: 2, expertises?: { Luta: 2 } }
  *
- * Reduções temporárias de máximos e perícias (`utils/tempReductions.ts`). Cada número é o total que deve ficar tirado
- * (0 devolve). Lê e grava numa transação. Dono da ficha e mestre de uma campanha onde ela joga (ou administrador).
+ * Buffs e debuffs de máximos e perícias (`utils/tempReductions.ts`). Cada número é o total que deve ficar tirado
+ * (negativo soma; 0 desfaz). Lê e grava numa transação. Dono da ficha e mestre de uma campanha onde ela joga (ou administrador).
  */
 export async function POST(req: Request, { params }: { params: { id: string } }): Promise<Response> {
     try {
         const user = await requireUser();
         const { charsheet } = await requireCharsheetAccess(params.id, user, 'write');
         const wanted = parseReductionRequest(await readJsonBody(req));
-        if (!wanted) throw badRequest('Redução inválida: use inteiros de 0 a 9999');
+        if (!wanted) throw badRequest('Ajuste inválido: use inteiros de -9999 a 9999');
 
         const reductions = await adminUpdateDocInTransaction<TempReductions, Record<string, unknown>>('charsheets', charsheet.id, data => {
             if (!data) throw notFound('Ficha não encontrada');
@@ -24,6 +24,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
         return Response.json({ message: 'SUCCESS', reductions });
     } catch (error) {
-        return handleRouteError(error, 'Erro ao aplicar a redução temporária');
+        return handleRouteError(error, 'Erro ao aplicar o buff ou debuff');
     }
 }

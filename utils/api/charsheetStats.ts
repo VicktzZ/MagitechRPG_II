@@ -34,6 +34,19 @@ export function assertVitalDeltas(body: unknown, { allowed = VITAL_KEYS, extraKe
     return deltas;
 }
 
+/** `over` no corpo de POST /api/charsheet/[id]/stats: quanto cada ponto vital deve ficar acima do máximo (0 tira). `undefined` se não veio */
+export function readOverVitals(body: unknown): VitalDeltas | undefined {
+    const value = typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['over'] : undefined;
+    if (value === undefined) return undefined;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw badRequest('"over" inválido');
+
+    const entries = Object.entries(value);
+    const valid = entries.length > 0 && entries.every(([ key, amount ]) =>
+        VITAL_KEYS.some(vital => vital === key) && Number.isInteger(amount) && (amount as number) >= 0 && (amount as number) <= MAX_VITAL_DELTA);
+    if (!valid) throw badRequest(`"over" aceita lp, mp e ap com inteiros de 0 a ${MAX_VITAL_DELTA}`);
+    return value as VitalDeltas;
+}
+
 /**
  * A campanha informada no corpo de POST /api/charsheet/[id]/stats (`campaignId`, opcional): serve para o servidor achar os efeitos de combate da ficha e usar o teto de
  * agora (Fragilidade, Sobrecura, Sobremana). Quem manda só diz **qual** campanha; os efeitos são lidos dela, nunca vêm do cliente. `undefined` se não veio.

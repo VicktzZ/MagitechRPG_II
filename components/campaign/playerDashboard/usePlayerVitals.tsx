@@ -92,7 +92,7 @@ export function usePlayerVitals() {
         // acima dele; fora do combate, onde os efeitos não existem, vale o limite de sempre (o dobro do máximo)
         const ceiling = inCombat && (stat === 'lp' || stat === 'mp')
             ? Math.max(stats[stat], vitalCeiling(stats[maxKey], modifiers, stat))
-            : stats[maxKey] * 2;
+            : Math.max(stats[stat], stats[maxKey] * 2);
         // Atualiza só o campo alterado: gravar o objeto `stats` inteiro sobrescrevia
         // alterações simultâneas do mestre (ex: dano aplicado no LP enquanto o jogador gasta MP)
         updateCharsheet({
