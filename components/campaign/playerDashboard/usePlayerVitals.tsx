@@ -7,6 +7,8 @@ import { color as tokenColor } from '@themes/tokens';
 import { enqueueSnackbar } from 'notistack';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import type { Stats } from '@models';
+import { campaignService } from '@services';
+import { asRequestError } from '@utils/errors';
 import { combatantEffects } from '@utils/combat/effectDice';
 import { effectiveMaxVital, vitalCeiling } from '@utils/combat/effectStats';
 import { collectModifiers } from '@utils/combat/engine/modifiers';
@@ -86,22 +88,38 @@ export function usePlayerVitals() {
         return list;
     }, [ customSystem, modifiers, stats.lp, stats.maxLp, stats.mp, stats.maxMp, stats.ap, stats.maxAp ]);
 
-    const update = useCallback((stat: VitalKey, delta: number) => {
+    const update = useCallback(async (stat: VitalKey, delta: number): Promise<void> => {
         const maxKey = `max${stat.charAt(0).toUpperCase() + stat.slice(1)}` as keyof Stats;
         // Em combate, a cura de LP e MP sobe até o teto de agora (Fragilidade baixa o máximo; Sobrecura e Sobremana deixam passar dele) e nunca reduz o que já está
         // acima dele; fora do combate, onde os efeitos não existem, vale o limite de sempre (o dobro do máximo)
         const ceiling = inCombat && (stat === 'lp' || stat === 'mp')
             ? Math.max(stats[stat], vitalCeiling(stats[maxKey], modifiers, stat))
             : Math.max(stats[stat], stats[maxKey] * 2);
-        // Atualiza só o campo alterado: gravar o objeto `stats` inteiro sobrescrevia
-        // alterações simultâneas do mestre (ex: dano aplicado no LP enquanto o jogador gasta MP)
-        updateCharsheet({
-            [`stats.${stat}`]: Math.max(0, Math.min(stats[stat] + delta, ceiling))
-        } as any).catch((error: unknown) => {
+        const next = Math.max(0, Math.min(stats[stat] + delta, ceiling));
+
+        try {
+            // MP que o jogador desce à mão em combate também é MP gasto: conta no limite de MP por turno, como uma conjuração. O servidor
+            // é quem decide (409 se passar do limite, que o mestre pode liberar); subir o MP não devolve limite
+            const spent = stat === 'mp' && inCombat ? stats.mp - next : 0;
+            if (spent > 0 && campaign?.id && charsheet?.id) {
+                await campaignService.spendCombatMp(campaign.id, { combatantId: charsheet.id, value: spent });
+            }
+            // Atualiza só o campo alterado: gravar o objeto `stats` inteiro sobrescrevia
+            // alterações simultâneas do mestre (ex: dano aplicado no LP enquanto o jogador gasta MP)
+            await updateCharsheet({ [`stats.${stat}`]: next } as any);
+        } catch (error) {
+            const { response } = asRequestError(error);
+            if (response?.status === 409 && response.data?.code === 'MP_LIMIT_EXCEEDED') {
+                enqueueSnackbar(
+                    `${response.data.error ?? 'Limite de MP por turno excedido'} O MP não foi alterado; peça ao mestre para liberar o limite.`,
+                    { variant: 'warning' }
+                );
+                return;
+            }
             console.error('Erro ao atualizar os pontos da ficha:', error);
             enqueueSnackbar('Não foi possível atualizar a ficha. Tente de novo.', { variant: 'error' });
-        });
-    }, [ stats, inCombat, modifiers, updateCharsheet ]);
+        }
+    }, [ stats, inCombat, modifiers, updateCharsheet, campaign?.id, charsheet?.id ]);
 
     return { charsheet, customSystem, vitals, update };
 }
