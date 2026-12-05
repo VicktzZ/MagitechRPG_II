@@ -32,6 +32,14 @@ declare global {
             ALLOWED_ORIGINS?: string
             /** Chave secreta (≥ 32 caracteres) para automações chamarem rotas /api/admin via header x-api-key */
             INTERNAL_API_KEY?: string
+            /** Chave (≥ 32 caracteres) do endpoint MCP remoto `/api/mcp`, separada da INTERNAL_API_KEY. Sem ela o endpoint responde 404 */
+            MCP_API_KEY?: string
+            /** Chave antiga do MCP, aceita durante a rotação */
+            MCP_API_KEY_PREVIOUS?: string
+            /** IDs ou códigos de campanha (vírgula) que o MCP alcança. Vazio = nenhuma */
+            MCP_ALLOWED_CAMPAIGNS?: string
+            /** "true" desliga as ferramentas do MCP que gravam */
+            MCP_READ_ONLY?: string
             /** "true" para o navegador usar os emuladores locais do Firebase (Firestore :8080, Auth :9099) */
             NEXT_PUBLIC_FIREBASE_EMULATORS?: string
             VERCEL_URL?: string

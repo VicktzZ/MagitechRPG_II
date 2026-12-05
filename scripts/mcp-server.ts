@@ -132,7 +132,20 @@ const damageModifierSchema = z.object({
     value: z.string().describe('"25%" (percentual) ou "3" (fixo)')
 })
 
+const diceSchema = z.object({
+    name: z.string(),
+    description: z.string().optional(),
+    dices: z.array(z.object({ quantity: z.number(), faces: z.number() })).describe('[{ quantity: 2, faces: 6 }] = 2d6'),
+    modifiers: z
+        .array(z.object({ bonus: z.number().optional(), attribute: z.string().optional(), expertise: z.string().optional() }))
+        .optional()
+})
+
 const defensesSchema = {
+    dices: z
+        .array(diceSchema)
+        .optional()
+        .describe('Dados customizados da criatura (ataques, curas, danos). No update substitui a lista inteira. Até 20.'),
     elementalMastery: z
         .string()
         .optional()
@@ -240,6 +253,20 @@ server.registerTool(
         inputSchema: { character: z.record(z.any()) }
     },
     async ({ character }) => callApi('/api/charsheet', { method: 'POST', body: JSON.stringify(character) })
+)
+
+server.registerTool(
+    'create_campaign_item',
+    {
+        description:
+            'Cria um item customizado (weapon, armor ou item) no catálogo de uma campanha. "item" segue os modelos do jogo (name, description, rarity, weight, quantity; arma: kind, categ, range, hit, ammo, bonus, effect).',
+        inputSchema: { campaignId: z.string(), type: z.enum(['weapon', 'armor', 'item']), item: z.record(z.any()) }
+    },
+    async ({ campaignId, type, item }) =>
+        callApi(`/api/campaign/${encodeURIComponent(campaignId)}/custom/items`, {
+            method: 'POST',
+            body: JSON.stringify({ type, item })
+        })
 )
 
 const transport = new StdioServerTransport()
