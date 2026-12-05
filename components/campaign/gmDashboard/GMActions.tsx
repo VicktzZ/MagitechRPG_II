@@ -319,7 +319,7 @@ export default function GMActions(): ReactElement {
                     { id: 'reveal', title: revealStages ? 'Ocultar estágios revelados' : 'Revelar estágios', run: () => { void handleToggleRevealStages() }, confirm: true, hidden: !showRevealStages || isFinished },
                     { id: 'level', title: 'Aumentar nível de jogadores', run: openLevelUp },
                     { id: 'roguelite-level', title: 'Evolução Roguelite (+5)', run: openRogueliteLevelUp, hidden: campaign.mode !== 'Roguelite' },
-                    { id: 'add-item', title: 'Adicionar item customizado', run: openAddItem },
+                    { id: 'add-item', title: 'Adicionar item customizado', run: openAddItem, keywords: 'criar novo arma armadura equipamento' },
                     { id: 'add-creature', title: 'Adicionar criatura', run: openCreatureCreator },
                     { id: 'widgets', title: 'Administrar widgets', run: openWidgetManager, keywords: 'criar widget' },
                     { id: 'effects', title: 'Efeitos de combate', run: openEffectsCatalog, keywords: 'catalogo status' },

@@ -90,7 +90,9 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
         const who = charsheet.name || 'Sem nome'
         const id = (action: string): string => `gm:player:${charsheet.id}:${action}`
         return [
-            command(id('item'), group, `${who}: adicionar item`, actions.openAddItem),
+            command(id('item'), group, `${who}: adicionar item`, actions.openAddItem, {
+                keywords: 'criar dar entregar dar item arma armadura equipamento'
+            }),
             ...(actions.canGrantEvolution
                 ? [
                     confirmStep(id('evolution'), group, `${who}: conceder ponto de evolução`, () => {
