@@ -1,3 +1,22 @@
+// o barril `@services` puxa serviços com erro de tipo antigo que o ts-jest barra
+jest.mock('@services', () => ({ charsheetService: { updateFields: jest.fn() } }));
+// `constants/dataTypes.ts` tem um erro de tipo antigo (falta `Relíquia` nas tabelas de bônus) que o ts-jest barra: as listas vêm de um mock
+jest.mock('@constants/dataTypes', () => ({
+    ballisticWeaponAmmo: [ '9mm' ],
+    energyWeaponAmmo: [ 'Célula de energia' ],
+    otherWeaponAmmo: [ 'Flecha' ],
+    armorCateg: [ 'Leve', 'Média', 'Pesada' ],
+    armorKind: [ 'Padrão', 'Cortante' ],
+    damages: [ 'Cortante', 'Perfurante' ],
+    itemKind: [ 'Padrão', 'Especial', 'Capacidade' ],
+    ranges: [ 'Corpo-a-corpo', 'Curto (3m)' ],
+    rarities: [ 'Comum', 'Incomum', 'Raro' ],
+    weaponBonuses: [ 'Agilidade', 'Luta' ],
+    weaponCateg: [ 'Arma Branca', 'Arma Mágica' ],
+    weaponHit: [ 'des', 'foc' ],
+    weaponKind: [ 'Padrão', 'Duas mãos' ]
+}));
+
 import { ThemeProvider } from '@mui/material';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

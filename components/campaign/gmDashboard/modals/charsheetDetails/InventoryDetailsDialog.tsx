@@ -1,16 +1,20 @@
 'use client';
 
-import { Close } from '@mui/icons-material';
-import { Box, Dialog, DialogContent, DialogTitle, IconButton, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Close, Edit } from '@mui/icons-material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { font } from '@themes/tokens';
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import type { InventoryItemType } from '../../../playerDashboard/inventory/inventoryTypes';
 import { getItemTypeConfig } from '../../../playerDashboard/inventory/itemTypeConfig';
 import { inventoryDetails } from './inventoryDetails';
+import { applyItemDraft, hasAccessoryMods, itemDraft, validateItemDraft, type ItemDraft } from './inventoryEdit';
+import InventoryItemForm from './InventoryItemForm';
 
 export interface InventorySelection {
     item: any;
     type: InventoryItemType;
+    /** Posição do item na lista da ficha (o modal acompanha a lista, então o que o mestre salva aparece na hora) */
+    index?: number;
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }): ReactElement {
@@ -61,12 +65,40 @@ interface InventoryDetailsDialogProps {
     selection: InventorySelection | null;
     weightUnit: string;
     onClose: () => void;
+    /** Com ele o modal ganha o botão "Editar"; recebe o item já com os valores novos */
+    onSave?: (next: Record<string, any>) => Promise<void> | void;
 }
 
-export default function InventoryDetailsDialog({ selection, weightUnit, onClose }: InventoryDetailsDialogProps): ReactElement | null {
+export default function InventoryDetailsDialog({ selection, weightUnit, onClose, onSave }: InventoryDetailsDialogProps): ReactElement | null {
     const theme = useTheme();
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const [ editing, setEditing ] = useState(false);
+    const [ draft, setDraft ] = useState<ItemDraft>({});
+    const [ saving, setSaving ] = useState(false);
+
+    // outro item (ou fechar) volta ao modo de leitura
+    const target = selection ? `${selection.type}:${selection.index ?? selection.item?.id ?? selection.item?.name}` : '';
+    useEffect(() => {
+        setEditing(false);
+    }, [ target ]);
+
     if (!selection) return null;
+
+    const errors = editing ? validateItemDraft(draft, selection.type) : {};
+    const startEditing = (): void => {
+        setDraft(itemDraft(selection.item, selection.type));
+        setEditing(true);
+    };
+    const save = async (): Promise<void> => {
+        if (!onSave || Object.keys(errors).length > 0) return;
+        setSaving(true);
+        try {
+            await onSave(applyItemDraft(selection.item, selection.type, draft));
+            setEditing(false);
+        } finally {
+            setSaving(false);
+        }
+    };
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen} aria-labelledby="inventory-details-title">
@@ -74,14 +106,35 @@ export default function InventoryDetailsDialog({ selection, weightUnit, onClose 
                 <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                     {selection.item.name}
                     <Typography variant="caption" color="text.secondary" component="span" sx={{ display: 'block' }}>
-                        {getItemTypeConfig(selection.type).label}
+                        {editing ? `Editando · ${getItemTypeConfig(selection.type).label}` : getItemTypeConfig(selection.type).label}
                     </Typography>
                 </Box>
+                {onSave && !editing && (
+                    <Button size="small" color="secondary" startIcon={<Edit fontSize="small" />} onClick={startEditing}>Editar</Button>
+                )}
                 <IconButton aria-label="Fechar detalhes" onClick={onClose} size="small"><Close /></IconButton>
             </DialogTitle>
             <DialogContent dividers>
-                <InventoryDetailsBody item={selection.item} type={selection.type} weightUnit={weightUnit} />
+                {editing ? (
+                    <InventoryItemForm
+                        type={selection.type}
+                        draft={draft}
+                        errors={errors}
+                        hasAccessories={selection.type === 'weapon' && hasAccessoryMods(selection.item)}
+                        onChange={(key, value) => { setDraft(current => ({ ...current, [key]: value })); }}
+                    />
+                ) : (
+                    <InventoryDetailsBody item={selection.item} type={selection.type} weightUnit={weightUnit} />
+                )}
             </DialogContent>
+            {editing && (
+                <DialogActions>
+                    <Button color="secondary" onClick={() => { setEditing(false); }} disabled={saving}>Cancelar</Button>
+                    <Button variant="contained" onClick={() => { void save(); }} disabled={saving || Object.keys(errors).length > 0}>
+                        {saving ? 'Salvando...' : 'Salvar'}
+                    </Button>
+                </DialogActions>
+            )}
         </Dialog>
     );
 }
