@@ -534,7 +534,7 @@ Plano completo, fases e decisões em `docs/superpowers/specs/2026-11-30-busca-ca
 
 ## Limite de MP por turno e Overall
 
-`⌈(Nível + Foco) ÷ 2⌉ + Nível de ORM` (+ bônus em `mpLimit` da ficha), em `utils/mpLimit.ts`.
+`⌈(Nível + Foco) × peso da classe⌉ + Nível de ORM` (+ bônus em `mpLimit` da ficha), em `utils/mpLimit.ts`. Peso (`MP_LIMIT_WEIGHT`, decisão do dono, 05/12/2026): Arcano 0,70 · Feiticeiro 0,65 · Bruxo 0,60 · Druida e Especialista 0,50 · Monge e Ladino 0,40 · Combatente 0,35; sem classe vale 0,50. Criaturas seguem `÷ 2`.
 Janela (decisão do dono, 24/10/2026): **por rodada de combate**. O MP gasto em magias e a liberação do mestre **zeram para todos quando a rodada vira**
 (todos os presentes no combate passaram o turno: `next_turn` em `app/api/campaign/[id]/combat/route.ts`, `resetMpLimitWindows` em
 `utils/combat/mpLimitWindow.ts`) e quando o combate termina; **começar o turno de alguém não zera nada** (antes zerava no início do turno de cada um, mas então a
