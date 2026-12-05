@@ -2,9 +2,10 @@ import { useChatContext } from '@contexts/chatContext';
 import { MessageType } from '@enums';
 import { useCharsheetSystem } from '@hooks/useCharsheetSystem';
 import { Message, type AppliedEffect } from '@models';
+import { charsheetService } from '@services';
 import type { CharsheetDTO } from '@models/dtos';
 import { effectDice, expertiseScope } from '@utils/combat/effectDice';
-import { formatSheetRollText, planSheetRoll, rollSheetPlan, type SheetRollPlan } from '@utils/sheetRoll';
+import { formatSheetRollText, planSheetRoll, rollSheetPlan, withNextTest, type SheetRollPlan } from '@utils/sheetRoll';
 import { useSession } from 'next-auth/react';
 import { useCallback } from 'react';
 
@@ -36,8 +37,9 @@ export function useGMExpertiseRoll(charsheet: Sheet, effects?: readonly AppliedE
     );
 
     const roll = useCallback(async (expertise: string): Promise<void> => {
-        const plan = planSheetRoll(charsheet, expertise, system, dicePlan(expertise));
-        if (!plan || !session?.user) return;
+        const base = planSheetRoll(charsheet, expertise, system, dicePlan(expertise));
+        if (!base || !session?.user) return;
+        const plan = withNextTest(base, await charsheetService.claimNextTest(charsheet, expertise));
 
         const result = rollSheetPlan(plan);
         const text = formatSheetRollText({ who: charsheet.name, label: expertise, plan, result });

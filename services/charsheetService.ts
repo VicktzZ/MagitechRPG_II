@@ -1,6 +1,7 @@
 import type { DbCharsheet } from '@models';
 import type { VitalDeltas } from '@utils/vitals';
 import type { TempReductions } from '@utils/tempReductions';
+import { readNextTest, type NextTest } from '@utils/nextTest';
 import { Service } from '@utils/apiRequest';
 
 class CharsheetService extends Service<DbCharsheet, 'userId'> {
@@ -33,6 +34,27 @@ class CharsheetService extends Service<DbCharsheet, 'userId'> {
     /** Buffs e debuffs de máximos e perícias: cada número é o total a ficar tirado (negativo soma; 0 devolve), ver `utils/tempReductions.ts` */
     async setReductions(charsheetId: string, reductions: TempReductions) {
         return (await this.post({ param: `${charsheetId}/reductions`, body: reductions })).data
+    }
+
+    /** O buff ou debuff que espera o próximo teste (substitui o que houver; vazio apaga), ver `utils/nextTest.ts` */
+    async setNextTest(charsheetId: string, nextTest: NextTest) {
+        return (await this.post({ param: `${charsheetId}/reductions`, body: { nextTest } })).data
+    }
+
+    /**
+     * A rolagem pega o bônus do próximo teste (o servidor devolve e apaga). Chame só quando for rolar de fato. Sem nada esperando na ficha
+     * recebida não faz pedido; `always` é para ficha que pode estar velha (a página da ficha). Falha não impede a rolagem: vale 0.
+     */
+    async claimNextTest(sheet: { id?: string } | null | undefined, expertise: string, always = false): Promise<number> {
+        if (!sheet?.id) return 0
+        const waiting = readNextTest(sheet)
+        if (!always && !waiting.all && !waiting.expertises?.[expertise]) return 0
+        try {
+            return Number((await this.post({ param: `${sheet.id}/reductions`, body: { consume: expertise } })).data?.amount) || 0
+        } catch (error) {
+            console.error('Erro ao pegar o bônus do próximo teste:', error)
+            return 0
+        }
     }
 
     /** Alguma campanha onde a ficha joga liberou a visualização de todos os estágios das magias? (ver `utils/spellReveal.ts`) */

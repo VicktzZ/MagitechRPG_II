@@ -21,6 +21,13 @@ describe('calculateBaseMpLimit — ⌈(Nível + Foco) ÷ 2⌉ + ORM', () => {
         expect(calculateBaseMpLimit(level, foc, orm)).toBe(expected)
     })
 
+    it('a classe muda o peso; sem classe vale a metade', () => {
+        expect(calculateBaseMpLimit(18, 30, 0, 'Arcano')).toBe(34)
+        expect(calculateBaseMpLimit(10, 10, 0, 'Combatente')).toBe(7)
+        expect(calculateBaseMpLimit(18, 30, 2, 'Sem Classe')).toBe(26)
+        expect(getMpLimit({ level: 18, ORMLevel: 1, class: 'Ladino', attributes: { foc: 30 } })).toBe(21)
+    })
+
     it('arredonda para cima quando Nível + Foco é ímpar', () => {
         expect(calculateBaseMpLimit(1, 4, 1)).toBe(4)
         expect(calculateBaseMpLimit(2, 4, 1)).toBe(4)

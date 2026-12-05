@@ -80,6 +80,9 @@ const ATTRIBUTE_LABELS: Record<keyof Attributes, string> = {
     car: 'CAR'
 };
 
+/** A perícia que o teste de acerto usa (a forçada pela arma ou a do atributo); vazio quando é só o atributo */
+export const hitExpertiseKey = (hitAttr: keyof Attributes | undefined, forced?: string): string => forced || (hitAttr ? HIT_TO_EXPERTISE[hitAttr] : undefined) || '';
+
 /**
  * Qual bonus aplicar a um teste de acerto: prefere a pericia equivalente (Luta/Pontaria/Magia) se existir;
  * caso contrario usa o atributo direto.

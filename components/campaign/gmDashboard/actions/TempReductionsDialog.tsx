@@ -2,9 +2,10 @@
 
 import type { CharsheetDTO } from '@models/dtos';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, MenuItem, TextField, Typography } from '@mui/material';
 import { charsheetService } from '@services';
 import { errorMessage } from '@utils/errors';
+import { readNextTest } from '@utils/nextTest';
 import { readReductions, REDUCIBLE_STATS, type ReducibleStat, type TempReductions } from '@utils/tempReductions';
 import { enqueueSnackbar } from 'notistack';
 import { useState, type ReactElement } from 'react';
@@ -12,6 +13,9 @@ import { useState, type ReactElement } from 'react';
 /** O campo mostra o modificador (+ soma, − tira); a ficha guarda quanto está tirado, o sinal oposto. Vazio vale 0 */
 const toAmount = (text: string): number => 0 - Math.min(9999, Math.max(-9999, Math.trunc(Number(text) || 0)));
 const toText = (amount: number | undefined): string => (amount ? String(-amount) : '');
+
+/** Os campos do modo "Próximo teste": o sinal é o que o mestre vê (e o que a ficha guarda) */
+const toBonus = (text: string): number => Math.min(9999, Math.max(-9999, Math.trunc(Number(text) || 0)));
 
 /**
  * O mestre aplica buffs e debuffs numa ficha. Os campos mostram o modificador **total** de cada coisa (+ aumenta, − reduz); zerar desfaz.
@@ -26,13 +30,22 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
         Object.fromEntries(Object.entries(current.expertises ?? {}).map(([ name, amount ]) => [ name, toText(amount) ]))
     );
     const [ saving, setSaving ] = useState(false);
+    const [ waiting ] = useState(() => readNextTest(charsheet));
+    const [ nextOnly, setNextOnly ] = useState(false);
+    const [ nextAll, setNextAll ] = useState(() => String(waiting.all ?? ''));
+    const [ nextExpertises, setNextExpertises ] = useState<Record<string, string>>(() =>
+        Object.fromEntries(Object.entries(waiting.expertises ?? {}).map(([ name, amount ]) => [ name, String(amount) ]))
+    );
 
-    const available = Object.keys(charsheet.expertises ?? {}).filter(name => !(name in expertises)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const shownExpertises = nextOnly ? nextExpertises : expertises;
+    const setShownExpertises = nextOnly ? setNextExpertises : setExpertises;
 
-    const send = async (wanted: TempReductions, message: string): Promise<void> => {
+    const available = Object.keys(charsheet.expertises ?? {}).filter(name => !(name in shownExpertises)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    const send = async (request: () => Promise<unknown>, message: string): Promise<void> => {
         setSaving(true);
         try {
-            await charsheetService.setReductions(charsheet.id, wanted);
+            await request();
             enqueueSnackbar(message, { variant: 'success' });
             onClose();
         } catch (error) {
@@ -48,16 +61,25 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
     };
 
     const apply = async (): Promise<void> => {
-        await send({
+        if (nextOnly) {
+            const nextTest = { all: toBonus(nextAll), expertises: Object.fromEntries(Object.entries(nextExpertises).map(([ name, text ]) => [ name, toBonus(text) ])) };
+            await send(async () => await charsheetService.setNextTest(charsheet.id, nextTest), `Próximo teste de ${charsheet.name} atualizado`);
+            return;
+        }
+        const wanted: TempReductions = {
             maxLp: toAmount(stats.maxLp),
             maxMp: toAmount(stats.maxMp),
             maxAp: toAmount(stats.maxAp),
             expertises: expertiseRequest(name => toAmount(expertises[name] ?? ''))
-        }, `Buffs e debuffs de ${charsheet.name} atualizados`);
+        };
+        await send(async () => await charsheetService.setReductions(charsheet.id, wanted), `Buffs e debuffs de ${charsheet.name} atualizados`);
     };
 
     const restoreAll = async (): Promise<void> => {
-        await send({ maxLp: 0, maxMp: 0, maxAp: 0, expertises: expertiseRequest(() => 0) }, `Buffs e debuffs de ${charsheet.name} removidos`);
+        await send(async () => {
+            await charsheetService.setNextTest(charsheet.id, {});
+            await charsheetService.setReductions(charsheet.id, { maxLp: 0, maxMp: 0, maxAp: 0, expertises: expertiseRequest(() => 0) });
+        }, `Buffs e debuffs de ${charsheet.name} removidos`);
     };
 
     return (
@@ -65,10 +87,28 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
             <DialogTitle>Buff ou Debuff: {charsheet.name}</DialogTitle>
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <Typography variant="body2" color="text.secondary">
-                    Digite o modificador total: positivo é buff (+5), negativo é debuff (-5). Vale até você zerar o campo. Aumentar o máximo não cura LP nem MP.
+                    {nextOnly
+                        ? 'Positivo é buff (+5), negativo é debuff (-5). Soma só no próximo teste que o jogador rolar (de qualquer um ou da perícia) e some.'
+                        : 'Digite o modificador total: positivo é buff (+5), negativo é debuff (-5). Vale até você zerar o campo. Aumentar o máximo não cura LP nem MP.'}
                 </Typography>
 
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, pt: 0.5 }}>
+                <FormControlLabel
+                    control={<Checkbox checked={nextOnly} onChange={(event) => { setNextOnly(event.target.checked); }} />}
+                    label="Próximo teste"
+                />
+
+                {nextOnly && (
+                    <TextField
+                        size="small"
+                        type="number"
+                        label="Qualquer teste"
+                        inputProps={{ min: -9999, max: 9999 }}
+                        value={nextAll}
+                        onChange={(event) => { setNextAll(event.target.value); }}
+                    />
+                )}
+
+                {!nextOnly && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, pt: 0.5 }}>
                     {REDUCIBLE_STATS.map(({ key, label }) => (
                         <TextField
                             key={key}
@@ -80,9 +120,9 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                             onChange={(event) => { const { value } = event.target; setStats(previous => ({ ...previous, [key]: value })); }}
                         />
                     ))}
-                </Box>
+                </Box>}
 
-                {Object.entries(expertises).map(([ name, amount ]) => (
+                {Object.entries(shownExpertises).map(([ name, amount ]) => (
                     <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <TextField
                             size="small"
@@ -91,12 +131,12 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                             label={name}
                             inputProps={{ min: -9999, max: 9999 }}
                             value={amount}
-                            onChange={(event) => { const { value } = event.target; setExpertises(previous => ({ ...previous, [name]: value })); }}
+                            onChange={(event) => { const { value } = event.target; setShownExpertises(previous => ({ ...previous, [name]: value })); }}
                         />
                         <IconButton
                             size="small"
                             aria-label={`Tirar o ajuste de ${name}`}
-                            onClick={() => { setExpertises(previous => Object.fromEntries(Object.entries(previous).filter(([ other ]) => other !== name))); }}
+                            onClick={() => { setShownExpertises(previous => Object.fromEntries(Object.entries(previous).filter(([ other ]) => other !== name))); }}
                         >
                             <DeleteIcon fontSize="small" />
                         </IconButton>
@@ -108,7 +148,7 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                     size="small"
                     label="Ajustar uma perícia"
                     value=""
-                    onChange={(event) => { const name = event.target.value; setExpertises(previous => ({ ...previous, [name]: '' })); }}
+                    onChange={(event) => { const name = event.target.value; setShownExpertises(previous => ({ ...previous, [name]: '' })); }}
                 >
                     {available.map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}
                 </TextField>

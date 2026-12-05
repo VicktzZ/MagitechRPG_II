@@ -4,13 +4,13 @@ import { useCampaignContext, useCampaignCurrentCharsheetContext } from '@context
 import { useChatContext } from '@contexts/chatContext';
 import { MessageType } from '@enums';
 import { Message } from '@models';
-import { campaignService } from '@services';
+import { campaignService, charsheetService } from '@services';
 import { buildDefenseRollMessage } from '@utils/combat/defenseRoller';
 import { combatantEffects, effectDice } from '@utils/combat/effectDice';
 import type { DefenseChoice } from '@utils/combat/engine/defense';
 import { defenseSkillFor, type PendingAttackData } from '@utils/combat/pendingAttacks';
 import { asRequestError, errorMessage } from '@utils/errors';
-import { planSheetRoll, rollSheetPlan } from '@utils/sheetRoll';
+import { planSheetRoll, rollSheetPlan, withNextTest } from '@utils/sheetRoll';
 import { useSession } from 'next-auth/react';
 import { useSnackbar } from 'notistack';
 import { useState } from 'react';
@@ -42,14 +42,15 @@ export function useDefenseDeclaration(): DefenseDeclaration {
         const skill = choice === 'none' ? '' : defenseSkillFor(attack, choice);
         // Esquivar leva as vantagens e desvantagens de esquiva dos efeitos (Atordoamento, Evasão...) e resistir as de resistência (Chamado à Glória, Maldição Debilitante...)
         const effects = choice === 'none' ? undefined : effectDice(combatantEffects(campaign.session?.combat, charsheet?.id), choice === 'dodge' ? 'dodge' : 'resistance', skill);
-        const plan = choice === 'none' ? null : planSheetRoll(charsheet, skill, rpgSystem, effects);
+        let plan = choice === 'none' ? null : planSheetRoll(charsheet, skill, rpgSystem, effects);
         if (choice !== 'none' && !plan) {
             enqueueSnackbar(`Não deu para rolar ${skill} pela ficha. Peça ao mestre para rolar por você.`, { variant: 'warning' });
             return;
         }
 
-        const result = plan ? rollSheetPlan(plan) : null;
         setBusyId(attack.id);
+        if (plan) plan = withNextTest(plan, await charsheetService.claimNextTest(charsheet, skill));
+        const result = plan ? rollSheetPlan(plan) : null;
         try {
             await campaignService.declareDefense(campaign.id, {
                 attackId: attack.id,

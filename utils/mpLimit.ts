@@ -4,7 +4,9 @@
  * Um personagem só pode gastar em magias, em cada rodada de combate (o gasto zera quando
  * a rodada vira, ou seja, quando todos os presentes passaram o turno), até:
  *
- *     ⌈(Nível + Foco) ÷ 2⌉ + Nível de ORM   (+ bônus de perks/mestre)
+ *     ⌈(Nível + Foco) × peso da classe⌉ + Nível de ORM   (+ bônus de perks/mestre)
+ *
+ * O peso (`MP_LIMIT_WEIGHT`) segue o MP base da classe; sem classe (e criaturas) vale 0,5.
  *
  * É independente do MP máximo: o MP máximo continua sendo o teto total, e o limite
  * só impede despejar o pool inteiro em um único turno. Fora do combate não há limite.
@@ -15,6 +17,8 @@ export interface MpLimitSheet {
     ORMLevel?: number | null
     /** Bônus ao limite por turno (perks/mestre) — o valor base é calculado, não salvo */
     mpLimit?: number | null
+    /** Nome da classe; decide o peso do limite */
+    class?: unknown
     attributes?: { foc?: number | null } | null
     /** Fichas de sistemas customizados não usam Foco/ORM */
     systemId?: string | null
@@ -25,17 +29,24 @@ const toInt = (value: unknown): number => {
     return Number.isFinite(n) ? Math.floor(n) : 0
 }
 
-/** Parte calculada do limite: ⌈(Nível + Foco) ÷ 2⌉ + Nível de ORM */
-export function calculateBaseMpLimit(level: unknown, foc: unknown, ormLevel: unknown): number {
+/** Peso de cada classe, em centésimos (inteiro: 20 × 0.35 em ponto flutuante passaria de 7 e o ⌈⌉ daria 8) */
+export const MP_LIMIT_WEIGHT: Readonly<Record<string, number>> = {
+    Arcano: 70, Feiticeiro: 65, Bruxo: 60, Druida: 50, Especialista: 50, Monge: 40, Ladino: 40, Combatente: 35
+}
+const DEFAULT_WEIGHT = 50
+
+/** Parte calculada do limite: ⌈(Nível + Foco) × peso da classe⌉ + Nível de ORM */
+export function calculateBaseMpLimit(level: unknown, foc: unknown, ormLevel: unknown, className?: unknown): number {
+    const weight = MP_LIMIT_WEIGHT[String(className)] ?? DEFAULT_WEIGHT
     const lvl = Math.max(0, toInt(level))
     const focus = Math.max(0, toInt(foc))
     const orm = Math.max(0, toInt(ormLevel))
-    return Math.ceil((lvl + focus) / 2) + orm
+    return Math.ceil(((lvl + focus) * weight) / 100) + orm
 }
 
 /** Limite total por turno: parte calculada + bônus (`mpLimit`) */
 export function getMpLimit(sheet: MpLimitSheet): number {
-    const base = calculateBaseMpLimit(sheet.level, sheet.attributes?.foc, sheet.ORMLevel)
+    const base = calculateBaseMpLimit(sheet.level, sheet.attributes?.foc, sheet.ORMLevel, sheet.class)
     return base + Math.max(0, toInt(sheet.mpLimit))
 }
 
@@ -47,7 +58,7 @@ export function getMpLimit(sheet: MpLimitSheet): number {
 export function isMpLimitEnforced(sheet: MpLimitSheet, campaignMode?: string | null): boolean {
     if (campaignMode === 'Roguelite') return false
     if (sheet.systemId) return false
-    return calculateBaseMpLimit(sheet.level, sheet.attributes?.foc, sheet.ORMLevel) > 0
+    return calculateBaseMpLimit(sheet.level, sheet.attributes?.foc, sheet.ORMLevel, sheet.class) > 0
 }
 
 /** O que o limite de uma criatura usa: nível e Foco (a criatura não tem Nível de ORM) */
