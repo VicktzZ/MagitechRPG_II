@@ -6,7 +6,7 @@ import { getSheetMetrics } from '@utils/charsheetMetrics';
 import { actionBlocks, blockReason, isBlocked } from '@utils/combat/actionFlags';
 import { combatantEffects } from '@utils/combat/effectDice';
 import { errorMessage } from '@utils/errors';
-import type { VitalKey } from '@utils/vitals';
+import type { VitalDeltas, VitalKey } from '@utils/vitals';
 import { enqueueSnackbar } from 'notistack';
 import type { ReactElement } from 'react';
 import { useQuickEffect } from '../../actions/useQuickEffect';
@@ -54,6 +54,14 @@ function PlayerCombatantBody({ charsheet, combatantId }: { charsheet: SummaryShe
         }
     };
 
+    const setOver = async (over: VitalDeltas): Promise<void> => {
+        try {
+            await charsheetService.setOverVitals(charsheet.id, over, campaign.id);
+        } catch (error) {
+            enqueueSnackbar(`Erro ao definir os pontos temporários: ${errorMessage(error, 'tente novamente')}`, { variant: 'error' });
+        }
+    };
+
     const resetMpLimit = async (): Promise<void> => {
         try {
             await campaignService.resetMpLimit(campaign.id, { combatantId: combatant.id });
@@ -91,6 +99,7 @@ function PlayerCombatantBody({ charsheet, combatantId }: { charsheet: SummaryShe
                 metrics={metrics}
                 environment={combat.environment}
                 onAdjustVital={(key, delta) => { void adjustVital(key, delta); }}
+                onSetOver={over => { void setOver(over); }}
                 onToggleAction={(slot, available) => { void toggleAction(combatant.id, slot, available); }}
                 onGrantActions={() => { openGrantActions({ ...combatant, name: combatant.name || charsheet.name }); }}
                 onSetMpSpent={() => {

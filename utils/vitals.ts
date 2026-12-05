@@ -40,6 +40,18 @@ export function applyVitalDelta(current: unknown, max: unknown, delta: number): 
     return now >= ceiling ? now : Math.min(ceiling, now + delta);
 }
 
+/**
+ * Sobrecura, Sobremana e Sobrescudo são os pontos **acima do máximo** (o dano gasta primeiro e curar não os tira). Define quanto fica acima:
+ * `over` > 0 leva o atual a `máximo + over` (quem está ferido é completado até o máximo); 0 tira só o que passava dele.
+ */
+export function applyOverVital(current: unknown, max: unknown, over: number): number {
+    const now = finiteOr(current, 0);
+    const ceiling = Math.max(0, finiteOr(max, 0));
+    return over > 0 ? ceiling + over : Math.min(now, ceiling);
+}
+
+export const OVER_VITAL_LABEL: Record<VitalKey, string> = { lp: 'Sobrecura', mp: 'Sobremana', ap: 'Sobrescudo' };
+
 /** O texto digitado é uma quantidade válida (inteiro de 1 a MAX_VITAL_DELTA)? */
 export function parseVitalAmount(text: string): number | null {
     if (!/^\d+$/.test(text.trim())) return null;

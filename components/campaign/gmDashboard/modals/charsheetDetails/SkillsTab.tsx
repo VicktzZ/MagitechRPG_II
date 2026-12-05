@@ -1,10 +1,10 @@
 'use client';
 
 import { Delete } from '@mui/icons-material';
-import { Box, Chip, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, IconButton, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
 import { useState, type ReactElement } from 'react';
 import { SKILL_MODE_LABEL, skillModeOf, skillModeTag } from '../../../../charsheet/subcomponents/SkillMode';
-import { collectSkills, currentSkills, SKILL_LIST_LABEL, SKILL_TABS, skillsOfTab, type SkillEntry, type SkillTabKey } from './skillTabs';
+import { collectSkills, currentSkills, searchSkills, SKILL_LIST_LABEL, SKILL_TABS, skillsOfTab, type SkillEntry, type SkillTabKey } from './skillTabs';
 import type { CharsheetTabProps } from './types';
 
 /** "Classe · Nível 5", "Linhagem · <origem>" */
@@ -16,7 +16,9 @@ function subtitle({ list, skill }: SkillEntry): string {
 /** Aba "Habilidades": uma aba com todas e uma por tipo; a descrição usa a largura inteira */
 export default function SkillsTab({ charsheet, editedData, isEditing, updateNestedField }: CharsheetTabProps): ReactElement {
     const [ tab, setTab ] = useState<SkillTabKey>('all');
-    const entries = collectSkills(editedData.skills, charsheet.skills);
+    const [ query, setQuery ] = useState('');
+    // As contagens das abas seguem a busca: dá para ver em qual tipo está o que se procura
+    const entries = searchSkills(collectSkills(editedData.skills, charsheet.skills), query);
     const shown = skillsOfTab(entries, tab);
     const lists = { ...charsheet.skills, ...editedData.skills };
 
@@ -27,6 +29,15 @@ export default function SkillsTab({ charsheet, editedData, isEditing, updateNest
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+            <TextField
+                size="small"
+                type="search"
+                fullWidth
+                label="Pesquisar habilidade"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+            />
+
             <Tabs
                 value={tab}
                 onChange={(_, value: SkillTabKey) => setTab(value)}
@@ -41,7 +52,7 @@ export default function SkillsTab({ charsheet, editedData, isEditing, updateNest
                 ))}
             </Tabs>
 
-            {shown.length === 0 && <Typography variant="body2" color="text.secondary">Nenhuma habilidade aqui.</Typography>}
+            {shown.length === 0 && <Typography variant="body2" color="text.secondary">{query.trim() ? 'Nenhuma habilidade encontrada.' : 'Nenhuma habilidade aqui.'}</Typography>}
 
             <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {shown.map(entry => {

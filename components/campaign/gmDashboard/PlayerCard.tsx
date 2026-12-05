@@ -1,5 +1,5 @@
 import TrackerPanel from '../trackers/TrackerPanel'
-import { Add, Backpack, Block, Bolt, ChatBubbleOutline, Edit, RestartAlt, DirectionsRun, LocalPolice, MonetizationOn, MoreVert, Upgrade, ViewList, ViewSidebar, TrendingDown } from '@mui/icons-material'
+import { Add, Backpack, Block, Bolt, ChatBubbleOutline, Edit, RestartAlt, DirectionsRun, LocalPolice, MonetizationOn, MoreVert, Upgrade, ViewList, ViewSidebar, SwapVert } from '@mui/icons-material'
 import {
     Box,
     Chip,
@@ -99,7 +99,7 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                 ]
                 : []),
             command(id('notify'), group, `${who}: enviar notificação`, actions.openNotification),
-            command(id('reductions'), group, `${who}: redução temporária`, actions.openReductions),
+            command(id('reductions'), group, `${who}: buff ou debuff`, actions.openReductions),
             command(id('remove'), group, `${who}: remover da campanha`, actions.openRemove, {
                 keywords: 'banir expulsar'
             })
@@ -320,9 +320,9 @@ function PlayerCard({ charsheet }: { charsheet: Required<CharsheetDTO> }) {
                         )}
                         <MenuItem onClick={afterClosing(actions.openReductions)}>
                             <ListItemIcon>
-                                <TrendingDown fontSize="small" />
+                                <SwapVert fontSize="small" />
                             </ListItemIcon>
-                            <ListItemText>Redução temporária</ListItemText>
+                            <ListItemText>Buff ou Debuff</ListItemText>
                         </MenuItem>
                         <MenuItem onClick={afterClosing(actions.openNotification)}>
                             <ListItemIcon>

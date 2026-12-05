@@ -9,20 +9,21 @@ import { readReductions, REDUCIBLE_STATS, type ReducibleStat, type TempReduction
 import { enqueueSnackbar } from 'notistack';
 import { useState, type ReactElement } from 'react';
 
-/** Campo vazio vale 0 (sem redução); só inteiros de 0 a 9999 */
-const toAmount = (text: string): number => Math.min(9999, Math.max(0, Math.floor(Number(text) || 0)));
+/** O campo mostra o modificador (+ soma, − tira); a ficha guarda quanto está tirado, o sinal oposto. Vazio vale 0 */
+const toAmount = (text: string): number => 0 - Math.min(9999, Math.max(-9999, Math.trunc(Number(text) || 0)));
+const toText = (amount: number | undefined): string => (amount ? String(-amount) : '');
 
 /**
- * O mestre põe e tira reduções temporárias de uma ficha. Os campos mostram o **total** reduzido de cada coisa; zerar devolve.
+ * O mestre aplica buffs e debuffs numa ficha. Os campos mostram o modificador **total** de cada coisa (+ aumenta, − reduz); zerar desfaz.
  * Monte só enquanto estiver aberto, para os campos partirem do que a ficha tem agora.
  */
 export default function TempReductionsDialog({ charsheet, onClose }: { charsheet: Required<CharsheetDTO>; onClose: () => void }): ReactElement {
     const [ current ] = useState(() => readReductions(charsheet));
     const [ stats, setStats ] = useState<Record<ReducibleStat, string>>(() => ({
-        maxLp: String(current.maxLp ?? ''), maxMp: String(current.maxMp ?? ''), maxAp: String(current.maxAp ?? '')
+        maxLp: toText(current.maxLp), maxMp: toText(current.maxMp), maxAp: toText(current.maxAp)
     }));
     const [ expertises, setExpertises ] = useState<Record<string, string>>(() =>
-        Object.fromEntries(Object.entries(current.expertises ?? {}).map(([ name, amount ]) => [ name, String(amount) ]))
+        Object.fromEntries(Object.entries(current.expertises ?? {}).map(([ name, amount ]) => [ name, toText(amount) ]))
     );
     const [ saving, setSaving ] = useState(false);
 
@@ -35,7 +36,7 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
             enqueueSnackbar(message, { variant: 'success' });
             onClose();
         } catch (error) {
-            enqueueSnackbar(errorMessage(error, 'Erro ao aplicar a redução'), { variant: 'error' });
+            enqueueSnackbar(errorMessage(error, 'Erro ao aplicar o buff ou debuff'), { variant: 'error' });
             setSaving(false);
         }
     };
@@ -52,19 +53,19 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
             maxMp: toAmount(stats.maxMp),
             maxAp: toAmount(stats.maxAp),
             expertises: expertiseRequest(name => toAmount(expertises[name] ?? ''))
-        }, `Reduções de ${charsheet.name} atualizadas`);
+        }, `Buffs e debuffs de ${charsheet.name} atualizados`);
     };
 
     const restoreAll = async (): Promise<void> => {
-        await send({ maxLp: 0, maxMp: 0, maxAp: 0, expertises: expertiseRequest(() => 0) }, `Reduções de ${charsheet.name} removidas`);
+        await send({ maxLp: 0, maxMp: 0, maxAp: 0, expertises: expertiseRequest(() => 0) }, `Buffs e debuffs de ${charsheet.name} removidos`);
     };
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>Redução temporária: {charsheet.name}</DialogTitle>
+            <DialogTitle>Buff ou Debuff: {charsheet.name}</DialogTitle>
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <Typography variant="body2" color="text.secondary">
-                    Digite quanto tirar no total. A redução fica até você zerar o campo. Devolver não cura LP nem MP.
+                    Digite o modificador total: positivo é buff (+5), negativo é debuff (-5). Vale até você zerar o campo. Aumentar o máximo não cura LP nem MP.
                 </Typography>
 
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, pt: 0.5 }}>
@@ -74,7 +75,7 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                             size="small"
                             type="number"
                             label={label}
-                            inputProps={{ min: 0, max: 9999 }}
+                            inputProps={{ min: -9999, max: 9999 }}
                             value={stats[key]}
                             onChange={(event) => { const { value } = event.target; setStats(previous => ({ ...previous, [key]: value })); }}
                         />
@@ -88,13 +89,13 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                             type="number"
                             fullWidth
                             label={name}
-                            inputProps={{ min: 0, max: 9999 }}
+                            inputProps={{ min: -9999, max: 9999 }}
                             value={amount}
                             onChange={(event) => { const { value } = event.target; setExpertises(previous => ({ ...previous, [name]: value })); }}
                         />
                         <IconButton
                             size="small"
-                            aria-label={`Tirar a redução de ${name}`}
+                            aria-label={`Tirar o ajuste de ${name}`}
                             onClick={() => { setExpertises(previous => Object.fromEntries(Object.entries(previous).filter(([ other ]) => other !== name))); }}
                         >
                             <DeleteIcon fontSize="small" />
@@ -105,15 +106,15 @@ export default function TempReductionsDialog({ charsheet, onClose }: { charsheet
                 <TextField
                     select
                     size="small"
-                    label="Reduzir uma perícia"
+                    label="Ajustar uma perícia"
                     value=""
-                    onChange={(event) => { const name = event.target.value; setExpertises(previous => ({ ...previous, [name]: '1' })); }}
+                    onChange={(event) => { const name = event.target.value; setExpertises(previous => ({ ...previous, [name]: '' })); }}
                 >
                     {available.map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}
                 </TextField>
             </DialogContent>
             <DialogActions>
-                <Button color="warning" disabled={saving} onClick={() => { void restoreAll(); }} sx={{ mr: 'auto' }}>Restaurar tudo</Button>
+                <Button color="warning" disabled={saving} onClick={() => { void restoreAll(); }} sx={{ mr: 'auto' }}>Desfazer tudo</Button>
                 <Button onClick={onClose}>Cancelar</Button>
                 <Button variant="contained" disabled={saving} onClick={() => { void apply(); }}>Aplicar</Button>
             </DialogActions>

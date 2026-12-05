@@ -7,7 +7,7 @@ import { InventoryDetailsBody } from '../InventoryDetailsDialog';
 import { inventoryDetails } from '../inventoryDetails';
 import InventoryTab from '../InventoryTab';
 import SkillsTab from '../SkillsTab';
-import { collectSkills, skillsOfTab } from '../skillTabs';
+import { collectSkills, searchSkills, skillsOfTab } from '../skillTabs';
 
 const render = (element: ReactElement): string =>
     renderToStaticMarkup(<ThemeProvider theme={theme}>{element}</ThemeProvider>).replace(/<style[\s\S]*?<\/style>/g, '');
@@ -62,6 +62,14 @@ describe('abas de habilidades', () => {
         expect(skillsOfTab(entries, 'subclass')).toHaveLength(0);
         expect(skillsOfTab(entries, 'bonus')).toHaveLength(1);
         expect(skillsOfTab(entries, 'lineage')).toHaveLength(1);
+    });
+
+    it('a busca olha nome, descrição e origem, sem acento nem caixa', () => {
+        const names = (query: string): string[] => searchSkills(entries, query).map(entry => entry.skill.name);
+        expect(names('magia simbolica')).toEqual([ 'Magia Simbólica' ]);
+        expect(names('ROGUELITE')).toEqual([ 'Rápido no Gatilho' ]);
+        expect(names('alem dos limites')).toEqual([ 'Poder Sobre-humano' ]);
+        expect(names('  ')).toHaveLength(4);
     });
 
     it('a lista editada vale no lugar da salva, inclusive vazia', () => {

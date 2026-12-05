@@ -25,7 +25,12 @@ class CharsheetService extends Service<DbCharsheet, 'userId'> {
         return (await this.post({ param: `${charsheetId}/stats`, body: campaignId ? { ...deltas, campaignId } : deltas })).data
     }
 
-    /** Reduções temporárias de máximos e perícias: cada número é o total a ficar tirado (0 devolve), ver `utils/tempReductions.ts` */
+    /** Sobrecura (lp), Sobremana (mp) e Sobrescudo (ap): quanto cada um fica acima do máximo; 0 tira */
+    async setOverVitals(charsheetId: string, over: VitalDeltas, campaignId?: string) {
+        return (await this.post({ param: `${charsheetId}/stats`, body: campaignId ? { over, campaignId } : { over } })).data
+    }
+
+    /** Buffs e debuffs de máximos e perícias: cada número é o total a ficar tirado (negativo soma; 0 devolve), ver `utils/tempReductions.ts` */
     async setReductions(charsheetId: string, reductions: TempReductions) {
         return (await this.post({ param: `${charsheetId}/reductions`, body: reductions })).data
     }

@@ -391,6 +391,10 @@ Tabelas do livro coladas pelo dono em 30/11/2026 (**regras e contas com teste; a
 
 LP, MP e AP máximos e perícias podem ser reduzidos pelo menu do cartão do jogador e pelo resumo ("Redução temporária"; **entrou sem teste de rota, build ou tela: a primeira coisa a conferir se algo estranhar**). Regra pura em `utils/tempReductions.ts`, rota `POST /api/charsheet/[id]/reductions` (transação). A redução é aplicada **no valor gravado** (`stats.max*` e `expertises.<nome>.value`) e `reductions` na ficha guarda quanto está tirado; por isso barras, cura, combate e rolagens já a respeitam. O pedido diz o **total** reduzido (0 devolve). LP e MP atuais só são cortados para caber no máximo novo (devolver não cura); o AP atual anda junto com o máximo. Sem duração automática: o mestre devolve. Não vale para criaturas.
 
+## Buff, debuff e pontos temporários do mestre
+
+05/12/2026 (**sem teste de rota nem tela: a primeira coisa a conferir se algo estranhar**). **"Redução temporária" virou "Buff ou Debuff"** (menu do cartão e resumo): o mestre digita o modificador **total** de LP, MP, AP máximos e perícias (positivo aumenta, negativo reduz, 0 desfaz). O formato gravado não mudou: `reductions` guarda quanto está tirado, **negativo = buff**. Aumentar o máximo não cura; quando o máximo cai, o que já passava dele continua; o AP atual anda junto. **Sobrecura, Sobremana e Sobrescudo** são os pontos acima do máximo (não há campo novo): o painel "Temporários" (`windows/OverVitalsPanel`, no resumo e na janela do jogador em combate) define o valor por `POST /api/charsheet/[id]/stats` com `{ over: { lp, mp, ap } }` (`applyOverVital`: > 0 leva o atual a máximo + valor, **completando quem está ferido**; 0 tira o excesso). Fora de combate o botão do jogador não corta mais o que passa do dobro do máximo.
+
 ## Campanha do mestre: janelas e barra do grupo
 
 O mestre gerencia fichas e criaturas em **janelas flutuantes** (estilo BG3), em `components/campaign/gmDashboard/windows/`. Escopo combinado com o dono:

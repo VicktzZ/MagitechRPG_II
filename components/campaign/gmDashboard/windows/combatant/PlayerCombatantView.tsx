@@ -10,7 +10,7 @@ import type { ActionSlot } from '@utils/combat/engine/actionBudget';
 import { isInDifficultTerrain, type CombatEnvironment } from '@utils/combat/environment';
 import type { SheetMetrics } from '@utils/charsheetMetrics';
 import { filterAndSortExpertises } from '@utils/expertiseList';
-import type { VitalKey } from '@utils/vitals';
+import type { VitalDeltas, VitalKey } from '@utils/vitals';
 import type { ReactElement, ReactNode } from 'react';
 import ActionBlocksNotice from '../../../ActionBlocksNotice';
 import ActionPips from '../../../ActionPips';
@@ -21,6 +21,7 @@ import { hasStealthEffect } from '@utils/combat/stealth';
 import ExpertiseListControls, { ExpertiseNoResults, useExpertiseListState } from '../../../ExpertiseListControls';
 import CreatureExpertiseButton from '../../dashboard/CreatureExpertiseButton';
 import { useCharsheetPointsView } from '../../useCharsheetPointsView';
+import OverVitalsPanel from '../OverVitalsPanel';
 import VitalsPanel from '../VitalsPanel';
 import AbilitiesPanel from './AbilitiesPanel';
 import { charsheetVitalRows } from '../vitalRows';
@@ -45,6 +46,8 @@ interface PlayerCombatantViewProps {
     metrics: SheetMetrics;
     /** Dano ou cura rápidos: variação (negativa = dano ou gasto) de um ponto vital da ficha */
     onAdjustVital: (key: VitalKey, delta: number) => void;
+    /** Define Sobrecura, Sobremana e Sobrescudo (pontos acima do máximo) */
+    onSetOver?: (over: VitalDeltas) => void;
     /** O mestre gasta ou devolve uma ação da rodada */
     onToggleAction: (slot: ActionSlot, available: boolean) => void;
     /** O mestre dá ou tira ações Padrão, Bônus e de Movimento (agora e por rodada) */
@@ -74,7 +77,7 @@ function describeEffect(effect: NonNullable<Combatant['effects']>[number]): stri
  * ações da rodada, o limite de MP por turno, os efeitos aplicados e as perícias, que o mestre rola pelo jogador. A ficha inteira abre pelos atalhos de seção.
  */
 export function PlayerCombatantView({
-    charsheet, combatant, inTurn, imageUrl, metrics, onAdjustVital, onToggleAction, onGrantActions, onSetMpSpent, onResetMpLimit, onApplyEffect, onOpenSection, onRollExpertise, onRest, environment
+    charsheet, combatant, inTurn, imageUrl, metrics, onAdjustVital, onSetOver, onToggleAction, onGrantActions, onSetMpSpent, onResetMpLimit, onApplyEffect, onOpenSection, onRollExpertise, onRest, environment
 }: PlayerCombatantViewProps): ReactElement {
     const view = useCharsheetPointsView(charsheet);
     const list = useExpertiseListState();
@@ -116,6 +119,8 @@ export function PlayerCombatantView({
             <AmbientNotice environment={environment} combatantId={combatant.id} effects={combatant.effects} />
 
             {vitalRows.length > 0 && <VitalsPanel charsheetName={charsheet.name} rows={vitalRows} onAdjust={onAdjustVital} />}
+
+            {vitalRows.length > 0 && onSetOver && <OverVitalsPanel charsheetName={charsheet.name} rows={vitalRows} onSet={onSetOver} />}
 
             <Box>
                 <Heading>Ações da rodada</Heading>

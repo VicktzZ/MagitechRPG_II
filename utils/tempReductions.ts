@@ -1,12 +1,12 @@
 /**
- * Reduções temporárias que o mestre põe numa ficha: LP, MP e AP máximos e perícias.
+ * Buffs e debuffs temporários que o mestre põe numa ficha: LP, MP e AP máximos e perícias.
  *
- * A redução é aplicada **no próprio valor gravado** (máximo e perícia), então barras, cura, combate e rolagens já a respeitam
- * sem saber dela. `reductions` guarda quanto está tirado de cada coisa, para devolver depois. O pedido diz o **total** da
- * redução (não uma variação): repetir o mesmo pedido não tira duas vezes, e 0 devolve.
+ * O ajuste é aplicado **no próprio valor gravado** (máximo e perícia), então barras, cura, combate e rolagens já o respeitam
+ * sem saber dele. `reductions` guarda quanto está **tirado** de cada coisa (positivo = debuff, **negativo = buff**), para devolver
+ * depois. O pedido diz o **total** (não uma variação): repetir o mesmo pedido não aplica duas vezes, e 0 desfaz.
  *
- * LP e MP atuais só são cortados para caber no máximo novo (devolver a redução não cura). O AP é armadura: o atual anda junto
- * com o máximo, na ida e na volta.
+ * LP e MP atuais não sobem com buff nem cura; quando o máximo cai, são cortados para caber nele, mas o que já passava do máximo
+ * (Sobrecura, Sobremana) continua. O AP é armadura: o atual anda junto com o máximo, na ida e na volta.
  */
 
 export const REDUCIBLE_STATS = [
@@ -26,27 +26,27 @@ const asRecord = (value: unknown): Record<string, unknown> =>
     (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {});
 
 const isAmount = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_REDUCTION;
+    typeof value === 'number' && Number.isInteger(value) && Math.abs(value) <= MAX_REDUCTION;
 
 const toNumber = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-/** O que está tirado da ficha agora (só valores maiores que zero) */
+/** O que está tirado (positivo) ou somado (negativo) na ficha agora; zeros ficam de fora */
 export function readReductions(sheet: unknown): TempReductions {
     const stored = asRecord(asRecord(sheet)['reductions']);
     const result: TempReductions = {};
 
     for (const { key } of REDUCIBLE_STATS) {
         const amount = toNumber(stored[key]);
-        if (amount > 0) result[key] = amount;
+        if (amount !== 0) result[key] = amount;
     }
 
-    const expertises = Object.entries(asRecord(stored['expertises'])).filter(([ , amount ]) => toNumber(amount) > 0);
+    const expertises = Object.entries(asRecord(stored['expertises'])).filter(([ , amount ]) => toNumber(amount) !== 0);
     if (expertises.length > 0) result.expertises = Object.fromEntries(expertises) as Record<string, number>;
 
     return result;
 }
 
-/** O pedido do cliente, conferido; `null` se algo está fora do formato (inteiros de 0 a 9999) */
+/** O pedido do cliente, conferido; `null` se algo está fora do formato (inteiros de -9999 a 9999) */
 export function parseReductionRequest(body: unknown): TempReductions | null {
     const source = asRecord(body);
     const allowed: string[] = [ ...REDUCIBLE_STATS.map(stat => stat.key), 'expertises' ];
@@ -96,14 +96,15 @@ export function planReductions(sheet: unknown, wanted: TempReductions): Reductio
 
         const max = original - next;
         const before = toNumber(stats[current]);
+        const over = Math.max(0, before - toNumber(stats[key]));
         const after = current === 'ap'
-            ? Math.min(max, Math.max(0, before - (next - have)))
-            : next > have ? Math.min(before, Math.max(0, max)) : before;
+            ? Math.max(0, before - (next - have))
+            : next > have ? Math.min(before, Math.max(0, max) + over) : before;
 
         fields[`stats.${key}`] = max;
         if (after !== before) fields[`stats.${current}`] = after;
 
-        if (next > 0) reductions[key] = next;
+        if (next !== 0) reductions[key] = next;
         else delete reductions[key];
     }
 
@@ -119,7 +120,7 @@ export function planReductions(sheet: unknown, wanted: TempReductions): Reductio
 
             const record = asRecord(expertise);
             expertises[name] = { ...record, value: toNumber(record['value']) + have - next };
-            if (next > 0) taken[name] = next;
+            if (next !== 0) taken[name] = next;
             else delete taken[name];
             changed = true;
         }
@@ -136,10 +137,11 @@ export function planReductions(sheet: unknown, wanted: TempReductions): Reductio
     return { fields, reductions };
 }
 
-/** "LP máximo −10", "Luta −2": o que está reduzido, para mostrar na tela */
+/** "LP máximo −10", "Luta +2": o que está mexido, para mostrar na tela */
 export function describeReductions(reductions: TempReductions): string[] {
+    const signed = (amount: number): string => (amount > 0 ? `−${amount}` : `+${-amount}`);
     return [
-        ...REDUCIBLE_STATS.flatMap(({ key, label }) => (reductions[key] ? [ `${label} −${reductions[key]}` ] : [])),
-        ...Object.entries(reductions.expertises ?? {}).map(([ name, amount ]) => `${name} −${amount}`)
+        ...REDUCIBLE_STATS.flatMap(({ key, label }) => (reductions[key] ? [ `${label} ${signed(reductions[key]!)}` ] : [])),
+        ...Object.entries(reductions.expertises ?? {}).map(([ name, amount ]) => `${name} ${signed(amount)}`)
     ];
 }
