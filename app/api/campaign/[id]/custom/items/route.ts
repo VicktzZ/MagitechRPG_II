@@ -5,16 +5,15 @@ import { triggerPusher } from '@utils/pusher';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { v4 as uuidv4 } from 'uuid';
-import { assertMaxLength, badRequest, handleRouteError, readJsonBody, requireCampaignGM, requireUser, TEXT_LIMITS } from '@utils/api';
+import { assertMaxLength, badRequest, handleRouteError, readJsonBody, requireCampaignGMOrApiKey, TEXT_LIMITS } from '@utils/api';
 
 const ITEM_TYPES = [ 'weapon', 'armor', 'item' ] as const;
 
 export async function POST(req: Request, { params }: { params: { id: string } }): Promise<Response> {
     try {
         const { id } = params;
-        const user = await requireUser();
-        // Itens customizados da campanha são criados pelo mestre
-        const { campaign } = await requireCampaignGM(id, user);
+        // Itens customizados da campanha são criados pelo mestre (ou automação com API key interna, ex.: MCP)
+        const { campaign } = await requireCampaignGMOrApiKey(id, req);
 
         const body: CreateCustomItemDTO = await readJsonBody(req);
 

@@ -80,6 +80,7 @@ interface RateRule {
 
 const RATE_RULES = {
     login: { limit: 10, windowMs: 60_000 },
+    mcp: { limit: 60, windowMs: 60_000 },
     heavy: { limit: 10, windowMs: 60_000 },
     write: { limit: 120, windowMs: 60_000 },
     read: { limit: 300, windowMs: 60_000 }
@@ -119,6 +120,7 @@ function getClientIp(request: NextRequest): string {
 }
 
 function pickRateRule(pathname: string, method: string): [string, RateRule] {
+    if (pathname.startsWith('/api/mcp')) return ['mcp', RATE_RULES.mcp]
     if (pathname.startsWith('/api/auth/callback/credentials') || pathname.startsWith('/api/auth/signin')) {
         return ['login', RATE_RULES.login]
     }
@@ -140,6 +142,7 @@ const ONE_MB = 1024 * 1024
 
 function maxBodyBytes(pathname: string): number {
     if (pathname.startsWith('/api/pusher/')) return 16 * 1024
+    if (pathname.startsWith('/api/mcp')) return 256 * 1024
     if (/^\/api\/campaign\/[^/]+\/(messages|notes)$/.test(pathname)) return 64 * 1024
     // Teto geral = limite de 1 MiB de um documento do Firestore
     return ONE_MB
@@ -199,9 +202,10 @@ export async function middleware(request: NextRequest) {
     //    Rotas de admin e a de criaturas customizadas também aceitam API key interna (automação do
     //    mestre, ex.: MCP) — a presença do header só libera a sessão aqui; a validação de verdade
     //    (comparação em tempo constante) acontece na rota via requireCampaignGMOrApiKey/requireAdminOrApiKey.
-    const isPublic = pathname.startsWith('/api/auth/')
+    //    `/api/mcp` não tem sessão de navegador: a rota exige a chave do MCP (Bearer) e responde 404 sem ela configurada.
+    const isPublic = pathname.startsWith('/api/auth/') || pathname === '/api/mcp'
     const acceptsApiKey =
-        pathname.startsWith('/api/admin/') || /\/api\/campaign\/[^/]+\/(custom\/creatures|fichas)$/.test(pathname)
+        pathname.startsWith('/api/admin/') || /\/api\/campaign\/[^/]+\/(custom\/creatures|custom\/items|fichas)$/.test(pathname)
     const carriesApiKey = acceptsApiKey && request.headers.has('x-api-key')
 
     if (!isPublic && !carriesApiKey) {

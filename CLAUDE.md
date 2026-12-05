@@ -71,6 +71,14 @@ explícita do dono: criar apenas ids novos, abortar se houver colisão de id ou 
 Para alterar um lote já gravado, conferir antes que os documentos ainda estão na versão anterior do
 lote (senão alguém editou à mão), sobrescrever só os ids do lote e reler para conferir.
 
+## MCP remoto (`/api/mcp`)
+
+Endpoint MCP em produção (Streamable HTTP, sem sessão; **código novo, sem teste em navegador nem em produção: a primeira coisa a conferir se algo estranhar**). Código em `app/api/mcp/route.ts`, `utils/mcp/config.ts` (puro, chave e lista) e `utils/mcp/server.ts` (ferramentas); testes em `utils/mcp/__tests__`. O servidor stdio local (`scripts/mcp-server.ts`, `.mcp.json`) continua para o dev.
+- **Ligar**: variáveis na Vercel (`env.d.ts`): `MCP_API_KEY` (≥ 32 caracteres, **separada** da `INTERNAL_API_KEY`; sem ela a rota responde 404), `MCP_ALLOWED_CAMPAIGNS` (ids ou códigos separados por vírgula; **vazia = nenhuma campanha**, falha fechada), `MCP_READ_ONLY=true` (desliga as ferramentas que gravam) e `MCP_API_KEY_PREVIOUS` (rotação: ponha a nova em `MCP_API_KEY`, a antiga aqui, tire depois). O endpoint também precisa da `INTERNAL_API_KEY`: as ferramentas chamam os handlers das rotas por um pedido interno, então valem as mesmas validações e regras de criatura e item. Cliente: `POST https://<domínio>/api/mcp` com `Authorization: Bearer <MCP_API_KEY>`. Gere a chave com `openssl rand -hex 32`.
+- **Segurança**: chave comparada por hash em tempo constante; o middleware libera a sessão só em `/api/mcp` (rate limit próprio de 60/min por IP, **por instância**, e corpo de até 256 KB); toda ferramenta de campanha confere a lista (campanha inexistente e não liberada dão a mesma resposta); cada chamada gera uma linha JSON no log (`mcp`, ferramenta, campanha, `ok`, ms; **sem o conteúdo**). Não há OAuth, então conectores que exigem OAuth (claude.ai) não servem; clientes que aceitam cabeçalho fixo sim.
+- **Ferramentas**: leitura (`list_campaigns`, `list_charsheets`, `list_creatures`, `search_spells`, `search_powers`) e escrita (`create_creature`, `update_creature`, `add_creature_dice`, `create_campaign_item`). **Fora de propósito:** criar magias, poderes, fichas e campanhas, e apagar qualquer coisa. `dices` da criatura usa `sanitizeCreatureDices` (até 20); no `update_creature` substitui a lista, `add_creature_dice` acrescenta. `POST custom/items` agora também aceita a `INTERNAL_API_KEY` (como `custom/creatures`); `DELETE` do item continua só com sessão.
+- **Limite conhecido**: a chave age como o mestre de qualquer campanha da lista (não é por usuário); `add_creature_dice` lê e regrava a criatura (duas chamadas simultâneas podem se sobrescrever).
+
 ## Campanha: testes pedidos pelo mestre e tempo real
 
 - **Teste ("Solicitar teste")** não usa Pusher. O mestre grava o pedido em `campaign.session.testRequest`
