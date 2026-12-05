@@ -1,13 +1,9 @@
 import { PusherEvent } from '@enums';
-import { CreateCustomItemDTO } from '@models/dtos';
 import { campaignRepository } from '@repositories';
 import { triggerPusher } from '@utils/pusher';
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
+import { isCustomItemType, validateCustomItem } from '@utils/customItem';
 import { v4 as uuidv4 } from 'uuid';
 import { assertMaxLength, badRequest, handleRouteError, readJsonBody, requireCampaignGM, requireUser, TEXT_LIMITS } from '@utils/api';
-
-const ITEM_TYPES = [ 'weapon', 'armor', 'item' ] as const;
 
 export async function POST(req: Request, { params }: { params: { id: string } }): Promise<Response> {
     try {
@@ -16,23 +12,27 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Itens customizados da campanha são criados pelo mestre
         const { campaign } = await requireCampaignGM(id, user);
 
-        const body: CreateCustomItemDTO = await readJsonBody(req);
+        const body: { type?: unknown; item?: unknown } = await readJsonBody(req);
+        const { type, item } = body;
+        if (!isCustomItemType(type)) {
+            throw badRequest('"type" deve ser weapon, armor ou item');
+        }
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            throw badRequest('"item" é obrigatório');
+        }
 
-        const dto = plainToInstance(CreateCustomItemDTO, body);
-        const errors = await validate(dto);
-
+        // Pela classe do tipo pedido (ver `validateCustomItem`)
+        const errors = await validateCustomItem(type, item);
         if (errors.length > 0) {
             return Response.json({ message: 'BAD REQUEST', errors }, { status: 400 });
         }
 
-        const { type, item } = body;
-        if (!ITEM_TYPES.includes(type)) {
-            throw badRequest('"type" deve ser weapon, armor ou item');
-        }
         assertMaxLength((item as any)?.name, TEXT_LIMITS.name, 'item.name');
 
+        // `type` dentro do item acompanha o pedido (o formulário de item não o manda)
         const newItem = {
             ...item,
+            type,
             id: uuidv4()
         };
 

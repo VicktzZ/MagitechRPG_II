@@ -17,9 +17,16 @@ export type FlatBaseOption = BaseOption & { group: string; key: string };
 
 /** Achata os grupos mantendo a ordem (o `groupBy` do Autocomplete precisa dos grupos juntos). Grupo ausente (`false`) sai */
 export function flattenBaseOptions(groups: Array<BaseOptionGroup | false | null | undefined>): FlatBaseOption[] {
+    const seen = new Map<string, number>();
     return groups.flatMap(group => group
-        // o grupo entra na chave: um item personalizado pode ter o mesmo nome de um item padrão
-        ? group.options.map(option => ({ ...option, group: group.header, key: `${group.header}:${option.id ?? option.value}` }))
+        ? group.options.map(option => {
+            // o grupo entra na chave: um item personalizado pode ter o mesmo nome de um item padrão
+            const base = `${group.header}:${option.id ?? option.value}`;
+            // o catálogo tem nomes repetidos no mesmo grupo (duas "Armadura simples de couro"): sem isto a chave se repete e a lista erra
+            const count = (seen.get(base) ?? 0) + 1;
+            seen.set(base, count);
+            return { ...option, group: group.header, key: count === 1 ? base : `${base}#${count}` };
+        })
         : []);
 }
 

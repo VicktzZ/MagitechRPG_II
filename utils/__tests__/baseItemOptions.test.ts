@@ -14,6 +14,13 @@ describe('opções do campo base do inventário', () => {
         expect(options[0]).toMatchObject({ id: 'c1', isDeleteEnabled: true });
     });
 
+    it('nome repetido no mesmo grupo também ganha chave própria (o catálogo tem duas "Armadura simples de couro")', () => {
+        const repeated = flattenBaseOptions([
+            { header: 'Leve', options: [ { value: 'Couro', label: 'Couro' }, { value: 'Couro', label: 'Couro' }, { value: 'Malha', label: 'Malha' } ] }
+        ]);
+        expect(repeated.map(option => option.key)).toEqual([ 'Leve:Couro', 'Leve:Couro#2', 'Leve:Malha' ]);
+    });
+
     it('busca sem acento nem caixa, e busca vazia devolve tudo', () => {
         expect(filterBaseOptions(options, 'ARPAO').map(option => option.label)).toEqual([ 'Arpão' ]);
         expect(filterBaseOptions(options, 'tungstenio agulha').map(option => option.label)).toEqual([ 'Agulha de tungstênio' ]);
