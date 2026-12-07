@@ -104,6 +104,12 @@ export class Campaign {
      */
     revealSpellStages?: boolean
 
+    /**
+     * Opção do mestre: ids das fichas cujo consumo das barras personalizadas (`customResources`) está DESATIVADO.
+     * Sem o campo todos consomem. Ver `utils/customBarsConsumption.ts`.
+     */
+    customBarsLocked?: string[]
+
     constructor(campaign?: Partial<Campaign>) {
         Object.assign(this, campaign)
     }

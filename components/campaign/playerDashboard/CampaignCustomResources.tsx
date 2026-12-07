@@ -1,6 +1,7 @@
 'use client';
 
-import { useCampaignCurrentCharsheetContext } from '@contexts';
+import { useCampaignContext, useCampaignCurrentCharsheetContext } from '@contexts';
+import { canConsumeCustomBars } from '@utils/customBarsConsumption';
 import { color as tokenColor } from '@themes/tokens'
 import { Add, Remove } from '@mui/icons-material';
 import {
@@ -27,7 +28,10 @@ function textOn(background: string): string {
 
 export default function CampaignCustomResources(): ReactElement | null {
     const { charsheet, updateCharsheet } = useCampaignCurrentCharsheetContext();
+    const { campaign } = useCampaignContext();
     const [ resourceDefs, setResourceDefs ] = useState<CustomResource[]>([]);
+    // O mestre pode desativar o consumo (por personagem): valor e barra seguem à vista, os controles travam
+    const canConsume = canConsumeCustomBars(campaign, charsheet?.id);
 
     useEffect(() => {
         if (!charsheet?.systemId) return;
@@ -54,6 +58,7 @@ export default function CampaignCustomResources(): ReactElement | null {
         (charsheet?.customResourceMaxes )?.[def.key] ?? def.max;
 
     const handleChange = (key: string, rawValue: number, def: CustomResource) => {
+        if (!canConsume) return;
         const maxVal = personalMaxOf(def);
         const clamped = Math.max(def.min, Math.min(maxVal, isNaN(rawValue) ? def.min : rawValue));
         const updated: Record<string, number> = { ...(charsheet?.customResources ?? {}), [key]: clamped };
@@ -66,6 +71,11 @@ export default function CampaignCustomResources(): ReactElement | null {
 
     return (
         <Box>
+            {!canConsume && (
+                <Typography variant="body2" color="text.secondary" mb={1.5}>
+                    O mestre desativou o consumo das barras personalizadas: o valor aparece, mas não dá para gastar nem recuperar.
+                </Typography>
+            )}
             <Box display="flex" flexDirection="column" gap={2.5}>
                 {resourceDefs.map(def => {
                     const personalMax = personalMaxOf(def);
@@ -123,6 +133,8 @@ export default function CampaignCustomResources(): ReactElement | null {
                                 <Box display="flex" alignItems="center" gap={0.5}>
                                     <IconButton
                                         size="small"
+                                        disabled={!canConsume}
+                                        aria-label={`Diminuir ${def.name}`}
                                         onClick={() => handleChange(def.key, value - 1, def)}
                                         sx={{ width: 28, height: 28 }}
                                     >
@@ -131,6 +143,7 @@ export default function CampaignCustomResources(): ReactElement | null {
                                     <TextField
                                         size="small"
                                         type="number"
+                                        disabled={!canConsume}
                                         value={value}
                                         onChange={e => handleChange(def.key, parseInt(e.target.value), def)}
                                         inputProps={{
@@ -145,6 +158,8 @@ export default function CampaignCustomResources(): ReactElement | null {
                                     </Typography>
                                     <IconButton
                                         size="small"
+                                        disabled={!canConsume}
+                                        aria-label={`Aumentar ${def.name}`}
                                         onClick={() => handleChange(def.key, value + 1, def)}
                                         sx={{ width: 28, height: 28 }}
                                     >
